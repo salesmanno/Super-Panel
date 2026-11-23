@@ -21,7 +21,7 @@ window.fetch=async(url,options={})=>{
    if(failPreview)return {ok:false,status:503,json:async()=>({success:false,message:'Kunne ikke hente firmaprofil'})};
    return result({company:{name:'Danseklubben',header_bg_color:'#2d5598',header_text_color:'#ffffff',header_height:'88px',logo_height:'42px',font_family:'Georgia, serif'},warnings:[]});
  }
- if(action==='bootstrap')return result({products,methods:[],tax_registered:0,csrf_token:'fixture',cart:{items:[],total_minor:0}});
+ if(action==='bootstrap')return result({products,methods:[],tax_registered:0,online_product_payment_available:true,csrf_token:'fixture',cart:{items:[],total_minor:0}});
  if(action==='orders')return result({orders:[]});
  if(action==='register_state')return result({register_state:{registers:[],cashier_name:'Test'}});
  if(action==='product_save'){
@@ -52,8 +52,9 @@ const checks = `(async()=>{
  const form=document.querySelector('#sales-product-form');
  check(form && !document.querySelector('#sales-dialog').hidden,'Card opens existing product editor');
  check(form.elements.name.value==='Klubbskjorte','Editor populated with selected product');
+ check(!form.elements.visibility.querySelector('option[value="online"]').disabled,'Test-mode configured gateway allows choosing online visibility');
  form.elements.name.value='Ny klubbskjorte';
- // Existing online payment guard deliberately retained; switch to kiosk to test save without gateway.
+ // Product configuration works with an active test-mode gateway; checkout eligibility remains a separate concern.
  form.elements.visibility.value='kiosk';
  form.elements.visibility.dispatchEvent(new Event('change',{bubbles:true}));
  document.querySelector('#sales-save-product').click();
@@ -62,7 +63,9 @@ const checks = `(async()=>{
  check(document.querySelector('#sales-dialog').hidden,'Successful save closes editor');
  check(root.textContent.includes('Ny klubbskjorte'),'Simulator reflects saved changes');
  root.querySelector('#soo-create').click();
- check(document.querySelector('#sales-product-form').elements.name.value==='','Ny vare opens existing create form');
+ const createForm=document.querySelector('#sales-product-form');
+ check(createForm.elements.name.value==='','Ny vare opens existing create form');
+ check(!createForm.elements.visibility.querySelector('option[value="online"]').disabled,'Test-mode setup keeps online visibility available for a new product');
  document.querySelector('[data-close-dialog]').click();
  root.querySelector('[data-soo-viewport="phone"]').click();
  check(root.querySelector('.soo-phone-view'),'Phone preview selectable');

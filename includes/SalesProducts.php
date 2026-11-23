@@ -50,6 +50,32 @@ trait SalesProducts {
         if (!$this->provider->configured($row,$this->company)) throw new RuntimeException('Vipps-nøkkelsettet i Økonomi er ufullstendig eller ugyldig');
         return $row;
     }
+    private function hasConfiguredOnlineProductGateway(): bool {
+        $rows=$this->q('SELECT g.id,c.id AS configuration_id,c.company_id,c.gateway_type,c.test_mode,
+            c.client_id,c.client_secret_encrypted,c.subscription_key,c.merchant_serial_number,
+            c.test_client_id,c.test_client_secret,c.test_subscription_key,c.test_merchant_serial_number
+            FROM economy_payment_gateways g
+            JOIN economy_configuration_data c ON c.id=g.configuration_id AND c.company_id=g.company_id
+            WHERE g.company_id=? AND g.is_active=1 AND c.is_active=1
+            ORDER BY g.created_at,g.id',[$this->company])->fetchAll(PDO::FETCH_ASSOC);
+        foreach($rows as $row) {
+            if(self::salesPaymentType($row['gateway_type'])!=='vipps')continue;
+            // Product setup only needs a valid configuration for its selected
+            // environment. A test gateway is valid for configuring online
+            // products, but remains unavailable to the live checkout flow.
+            if((int)$row['test_mode']===1) {
+                $row['client_id']=$row['test_client_id'];
+                $row['client_secret_encrypted']=$row['test_client_secret'];
+                $row['subscription_key']=$row['test_subscription_key'];
+                $row['merchant_serial_number']=$row['test_merchant_serial_number'];
+            }
+            if($this->provider->configured($row,$this->company))return true;
+        }
+        return false;
+    }
+    private function onlineProductPaymentAvailable(): bool {
+        return $this->salesEconomyAccess() && $this->hasConfiguredOnlineProductGateway();
+    }
     public function paymentMethods(): array {
         $result=[['id'=>null,'method_type'=>'cash','method_name'=>'Kontant','available'=>true,'is_demo'=>false,'reason'=>null]];
         try {
@@ -75,14 +101,16 @@ trait SalesProducts {
         }
     }
     private function requireOnlinePayment(): void {
-        $methods=$this->paymentMethods();
-        if ($methods['method_error']) throw new RuntimeException($methods['method_error']);
-        foreach($methods['methods'] as $method) if ($method['method_type']==='vipps' && $method['available']) return;
-        throw new InvalidArgumentException('Nettvarer krever en aktiv, konfigurert og brukbar nettbetalingsmetode i Økonomi. Kontant alene er ikke tilstrekkelig.');
+        if(!$this->salesEconomyAccess())
+            throw new DomainException('Økonomimodulen må være aktiv for bedriften og tilgjengelig for brukeren');
+        if(!$this->hasConfiguredOnlineProductGateway())
+            throw new InvalidArgumentException('Nettvarer krever en aktiv Vipps-konfigurasjon med komplette nøkler for valgt test- eller produksjonsmodus.');
     }
     public function productList(): array {
         $rows=$this->q("SELECT p.*,EXISTS(SELECT 1 FROM dynamic_form_fields f WHERE f.company_id=p.company_id AND f.entity_type='sales_product' AND f.entity_id=p.id AND f.is_visible=1) AS _has_fields FROM sales_products p WHERE p.company_id=? ORDER BY p.name,p.id",[$this->company])->fetchAll(PDO::FETCH_ASSOC);
-        return ['products'=>array_map(fn($row)=>$this->productView($row),$rows),'tax_registered'=>$this->taxRegistered]+$this->paymentMethods();
+        return ['products'=>array_map(fn($row)=>$this->productView($row),$rows),
+            'tax_registered'=>$this->taxRegistered,
+            'online_product_payment_available'=>$this->onlineProductPaymentAvailable()]+$this->paymentMethods();
     }
     public function onlinePreview(): array {
         require_once __DIR__.'/announcement_preview.php';

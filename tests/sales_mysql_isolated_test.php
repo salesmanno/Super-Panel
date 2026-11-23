@@ -54,7 +54,7 @@ try {
         "CREATE TABLE email_templates(id CHAR(36) PRIMARY KEY,company_id CHAR(36),template_key VARCHAR(100),is_active INT,subject_template TEXT,body_template TEXT)",
         "CREATE TABLE email_queue(id CHAR(36) PRIMARY KEY,company_id CHAR(36),recipient_email VARCHAR(255),from_email VARCHAR(255),subject TEXT,body LONGTEXT,template_id CHAR(36),module_source VARCHAR(50),source_id CHAR(36),status VARCHAR(30),priority INT,scheduled_at DATETIME,created_at DATETIME,updated_at DATETIME)",
         "CREATE TABLE economy_bank_accounts(id CHAR(36),company_id CHAR(36),is_active INT,account_number VARCHAR(50))",
-        "CREATE TABLE economy_configuration_data(id CHAR(36) PRIMARY KEY,company_id CHAR(36),config_name VARCHAR(100),gateway_type VARCHAR(30),test_mode INT,is_active INT,client_id VARCHAR(20),client_secret_encrypted TEXT,subscription_key TEXT,merchant_serial_number VARCHAR(20),public_key TEXT,private_key_encrypted TEXT)",
+        "CREATE TABLE economy_configuration_data(id CHAR(36) PRIMARY KEY,company_id CHAR(36),config_name VARCHAR(100),gateway_type VARCHAR(30),test_mode INT,is_active INT,client_id VARCHAR(255),client_secret_encrypted TEXT,subscription_key TEXT,merchant_serial_number VARCHAR(255),test_client_id VARCHAR(255),test_client_secret TEXT,test_subscription_key TEXT,test_merchant_serial_number VARCHAR(255),public_key TEXT,private_key_encrypted TEXT)",
         "CREATE TABLE economy_payment_gateways(id CHAR(36) PRIMARY KEY,company_id CHAR(36),configuration_id CHAR(36),gateway_name VARCHAR(30),is_active INT,created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
         "CREATE TABLE dynamic_form_fields(id CHAR(36) PRIMARY KEY,company_id CHAR(36),entity_type VARCHAR(50),entity_id CHAR(36),field_name VARCHAR(100),field_label VARCHAR(255),field_type VARCHAR(50),is_required INT,is_visible INT,default_value TEXT,options TEXT,validation_rules TEXT,sort_order INT,created_at DATETIME DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
         "CREATE TABLE output_products(id CHAR(36) PRIMARY KEY,company_id CHAR(36),module_id CHAR(36),product_type VARCHAR(30),product_id CHAR(36),is_visible INT,is_public INT,is_marketplace_featured INT,marketplace_priority INT,discount_percent DECIMAL(5,2),created_by CHAR(36))",
@@ -78,13 +78,13 @@ try {
     $setup->exec("INSERT INTO tenant_admin_modules VALUES('admin','sales-module',1),('admin-b','sales-module',1),('admin','economy-module',1),('admin-b','economy-module',1)");
     $setup->exec("INSERT INTO tenant_company_modules VALUES('a','sales-module',1),('b','sales-module',1),('a','economy-module',1),('b','economy-module',1)");
     $setup->exec("INSERT INTO email_configs VALUES('mail-a','a',0,'sender@example.invalid')");
-    $setup->exec("INSERT INTO economy_configuration_data VALUES('cfg-a','a','Vipps','vipps',0,1,'fixture','fixture','fixture','fixture',NULL,NULL),('cfg-b','b','Vipps B','vipps',0,1,'fixture','fixture','fixture','fixture',NULL,NULL)");
+    $setup->exec("INSERT INTO economy_configuration_data VALUES('cfg-a','a','Vipps','vipps',0,1,'fixture','fixture','fixture','fixture',NULL,NULL,NULL,NULL,NULL,NULL),('cfg-b','b','Vipps B','vipps',0,1,'fixture','fixture','fixture','fixture',NULL,NULL,NULL,NULL,NULL,NULL)");
     $setup->exec("INSERT INTO economy_payment_gateways(id,company_id,configuration_id,gateway_name,is_active) VALUES('gateway-a','a','cfg-a','vipps',1),('gateway-b','b','cfg-b','vipps',1)");
     $_SESSION=['company_id'=>'a','tenant_admin_id'=>'admin'];
     $db=new AuditedPDO($dsn,'root','',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
     class SalesFixtureVipps extends SalesVipps {
         public array $payments=[],$requests=[];public bool $outage=false,$captureNow=true;
-        public function configured(array $c,string $company): bool{return $company==='a' && $c['configuration_id']==='cfg-a';}
+        public function configured(array $c,string $company): bool{return $company==='a' && in_array($c['configuration_id']??'', ['cfg-a','cfg-test'],true);}
         public function binding(array $c,string $company): string{return hash('sha256',$company.'|'.$c['configuration_id']);}
         public function request(array $c,string $company,string $method,string $path,?array $body=null,?string $key=null): array {
             $this->requests[]=[$method,$path,$key,$body];
@@ -126,13 +126,14 @@ try {
     $setup->exec("UPDATE economy_payment_gateways SET gateway_name='Resepsjonen' WHERE id='gateway-a'");
     $methods=array_column($sales->paymentMethods()['methods'],null,'id');
     salesAssert($methods['gateway-a']['available'] && $methods['gateway-a']['method_type']==='vipps','Authoritative normalized configuration type identifies Vipps regardless of gateway display name');
-    $setup->exec("INSERT INTO economy_configuration_data(id,company_id,config_name,gateway_type,test_mode,is_active) VALUES('cfg-off','a','Deaktivert','vipps',0,0),('cfg-test','a','Test','vipps',1,1),('cfg-card','a','Kort','card',0,1)");
+    $setup->exec("INSERT INTO economy_configuration_data(id,company_id,config_name,gateway_type,test_mode,is_active,test_client_id,test_client_secret,test_subscription_key,test_merchant_serial_number) VALUES('cfg-off','a','Deaktivert','vipps',0,0,NULL,NULL,NULL,NULL),('cfg-test','a','Test','vipps',1,1,'test-client','test-secret','test-subscription','test-msn'),('cfg-card','a','Kort','card',0,1,NULL,NULL,NULL,NULL)");
     $setup->exec("INSERT INTO economy_payment_gateways(id,company_id,configuration_id,gateway_name,is_active) VALUES('gateway-missing','a','missing','Mangler',1),('gateway-foreign','a','cfg-b','Feilkoblet',1),('gateway-off','a','cfg-off','Av',1),('gateway-test','a','cfg-test','Test',1),('gateway-card','a','cfg-card','Terminal',1),('gateway-inactive','a','cfg-a','Inaktiv',0),('gateway-a-2','a','cfg-a','Andre kasse',1)");
     $methods=array_column($sales->paymentMethods()['methods'],null,'id');
     foreach(['gateway-missing','gateway-foreign','gateway-off','gateway-test','gateway-card'] as $id)
         salesAssert(isset($methods[$id]) && !$methods[$id]['available'] && $methods[$id]['reason'],'Incomplete/unsupported active gateway stays visible with a reason: '.$id);
     salesAssert(!isset($methods['gateway-b']) && !isset($methods['gateway-inactive']),'Inactive and foreign-company gateways are not offered');
     salesAssert($methods['gateway-card']['method_type']==='stripe' && $methods['gateway-a-2']['available'],'Aliases normalize and multiple configured gateways keep separate identities');
+    salesAssert($sales->productList()['online_product_payment_available']===true,'A complete active Vipps test configuration enables online product setup');
     $setup->exec("UPDATE tenant_company_modules SET is_active=0 WHERE company_id='a' AND module_id='economy-module'");
     salesAssert(!$sales->paymentMethods()['methods'][1]['available'],'Company Economy activation is required');
     $setup->exec("UPDATE tenant_company_modules SET is_active=1 WHERE company_id='a' AND module_id='economy-module'");
@@ -145,6 +146,7 @@ try {
     salesAssert((int)$setup->query('SELECT COUNT(*) FROM audit_logs')->fetchColumn()===$before,'No audit for unchanged product save');
     salesAssert($same['barcode']===$product['barcode'],'No regeneration on save');
     $setup->exec("UPDATE economy_configuration_data SET client_secret_encrypted=NULL WHERE id='cfg-a'");
+    $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id='gateway-test'");
     $blocked=new SalesService($db,'a','admin','blocked-cart',new SalesVipps());
     salesFixtureRegister($blocked);
     salesAssert($blocked->paymentMethods()['methods'][0]['available'],'Cash default even when global cash=0 and Vipps configuration is incomplete');
@@ -176,6 +178,14 @@ try {
     salesAssert($sales->saveProduct($base+['visibility'=>'online'])['product']['visibility']==='online','A second usable gateway still permits online products');
     $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id='gateway-a-2'");
     salesReject(fn()=>$sales->saveProduct(['id'=>$pid,'expected_revision'=>$product['revision'],'visibility'=>'both']),'Deactivated gateway blocks editing product into online');
+    $setup->exec("UPDATE economy_payment_gateways SET is_active=1 WHERE id IN ('gateway-a','gateway-a-2')");
+    $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id IN ('gateway-a','gateway-a-2')");
+    $setup->exec("UPDATE economy_payment_gateways SET is_active=1 WHERE id='gateway-test'");
+    $testModeOnline=$sales->saveProduct($base+['name'=>'Testmodus nettvare','visibility'=>'online'])['product'];
+    salesAssert($testModeOnline['visibility']==='online','Active test-mode Vipps configuration permits online product creation');
+    $testPaymentMethods=array_column($sales->paymentMethods()['methods'],null,'id');
+    salesAssert(!$testPaymentMethods['gateway-test']['available'],'Test-mode gateway remains unavailable for live checkout methods');
+    $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id='gateway-test'");
     $setup->exec("UPDATE economy_payment_gateways SET is_active=1 WHERE id IN ('gateway-a','gateway-a-2')");
     $db->beginTransaction();
     entityFormSave($db,'a','sales_product',$pid,[
