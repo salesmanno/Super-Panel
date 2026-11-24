@@ -35,32 +35,49 @@ try {
         $paymentMethod = requireActivePaymentMethod($db,(string)$companyId,$data['paymentMethod']??null);
     }
     
-    foreach (['email' => 'E-postadressen', 'phone' => 'Telefonnummeret'] as $type => $label) {
+    $existingCustomer = null;
+    foreach (['email', 'phone'] as $type) {
         $value = trim((string) ($data[$type] ?? ''));
         if ($value === '') continue;
-        if ($type === 'email' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
-            throw new InvalidArgumentException('E-postadressen er ugyldig.');
-        }
+        tenantCustomerValidateContact($type, $value);
         $existing = tenantCustomerFindByContact($db, (string) $companyId, $type, $value, true);
         if ($existing) {
-            $name = trim(($existing['first_name'] ?? '') . ' ' . ($existing['last_name'] ?? ''));
-            $memberCheck = $db->prepare(
-                'SELECT id FROM membership_members WHERE company_id = ? AND customer_id = ? LIMIT 1'
-            );
-            $memberCheck->execute([$companyId, $existing['id']]);
-            $isMember = (bool) $memberCheck->fetchColumn();
-            $message = $type === 'email'
-                ? ($isMember ? "E-post er allerede registrert på eksisterende medlem: $name" : "E-post er allerede registrert på kunde: $name")
-                : ($isMember ? "Mobilnummer er allerede registrert på medlem: $name" : "Mobilnummer er allerede registrert på kunde: $name");
-            $db->rollBack();
-            echo json_encode(['success' => false, 'message' => $message]);
-            exit;
+            if ($existingCustomer && $existingCustomer['id'] !== $existing['id']) {
+                throw new InvalidArgumentException('E-post og telefon tilhører forskjellige kunder. Kontroller kontaktopplysningene før registrering.');
+            }
+            $existingCustomer = $existing;
         }
     }
-    
-    $customerId = null;
-    
-    {
+
+    $customerId = $existingCustomer['id'] ?? null;
+    if ($existingCustomer) {
+        // Shared household contacts must not silently register the wrong person.
+        $normalizeName = static fn($value) => mb_strtolower(
+            preg_replace('/\s+/u', ' ', trim((string) $value)), 'UTF-8'
+        );
+        foreach (['first_name', 'last_name'] as $namePart) {
+            if ($normalizeName($existingCustomer[$namePart]) !== $normalizeName($data[$namePart])) {
+                throw new InvalidArgumentException('Kontaktopplysningene er knyttet til en kunde med et annet navn. Kontroller at du registrerer riktig person.');
+            }
+        }
+        $memberCheck = $db->prepare(
+            'SELECT id, member_code FROM membership_members
+             WHERE company_id = ? AND customer_id = ? AND membership_plan_id = ? LIMIT 1 FOR UPDATE'
+        );
+        $memberCheck->execute([$companyId, $customerId, $data['membership_plan_id']]);
+        $existingMember = $memberCheck->fetch(PDO::FETCH_ASSOC);
+        if ($existingMember) {
+            $db->commit();
+            echo json_encode([
+                'success' => true,
+                'message' => 'Kunden har allerede denne medlemskapsplanen. Eksisterende medlemskap er beholdt; ingen ny betaling eller fornyelse er registrert.',
+                'member_id' => $existingMember['id'],
+                'member_code' => $existingMember['member_code'],
+                'already_member' => true,
+            ]);
+            exit;
+        }
+    } else {
         // Create new customer in tenant_customers
         $customerId = bin2hex(random_bytes(18));
         $customerCode = 'CUST-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
@@ -183,7 +200,7 @@ try {
     
     echo json_encode([
         'success' => true,
-        'message' => 'Medlem lagt til',
+        'message' => $existingCustomer ? 'Medlem lagt til med eksisterende kundeopplysninger.' : 'Medlem lagt til',
         'member_id' => $memberId,
         'member_code' => $memberCode
     ]);

@@ -1042,7 +1042,7 @@ async function submitMember() {
         const result = await response.json();
         
         if (result.success) {
-            toast.success(toastId, 'Medlem lagt til', `${memberData.first_name} ${memberData.last_name} er nå registrert`);
+            toast.success(toastId, result.already_member ? 'Medlemskapet finnes allerede' : 'Medlem lagt til', result.message || `${memberData.first_name} ${memberData.last_name} er nå registrert`);
             bootstrap.Modal.getInstance(document.getElementById('createMemberModal')).hide();
             form.reset();
             document.getElementById('selected-plan-id').value = '';
