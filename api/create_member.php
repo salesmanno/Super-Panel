@@ -50,6 +50,7 @@ try {
     }
 
     $customerId = $existingCustomer['id'] ?? null;
+    $existingMember = null;
     if ($existingCustomer) {
         // Shared household contacts must not silently register the wrong person.
         $normalizeName = static fn($value) => mb_strtolower(
@@ -61,12 +62,17 @@ try {
             }
         }
         $memberCheck = $db->prepare(
-            'SELECT id, member_code FROM membership_members
-             WHERE company_id = ? AND customer_id = ? AND membership_plan_id = ? LIMIT 1 FOR UPDATE'
+            'SELECT id, member_code, share_code, status, membership_plan_id, cancellation_active
+             FROM membership_members
+             WHERE company_id = ? AND customer_id = ? LIMIT 1 FOR UPDATE'
         );
-        $memberCheck->execute([$companyId, $customerId, $data['membership_plan_id']]);
+        $memberCheck->execute([$companyId, $customerId]);
         $existingMember = $memberCheck->fetch(PDO::FETCH_ASSOC);
-        if ($existingMember) {
+        if ($existingMember && !in_array($existingMember['status'], ['cancelled', 'inactive', 'expired'], true)
+            && !(int)$existingMember['cancellation_active']) {
+            if ($existingMember['membership_plan_id'] !== $data['membership_plan_id']) {
+                throw new InvalidArgumentException('Kunden har allerede et medlemskap på en annen plan. Endre planen på det eksisterende medlemskapet.');
+            }
             $db->commit();
             echo json_encode([
                 'success' => true,
@@ -151,13 +157,26 @@ try {
     }
     
     // Generate member code and share code
-    $memberCode = 'MBR-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
-    $shareCode = strtoupper(substr(bin2hex(random_bytes(8)), 0, 12));
-    $memberId = bin2hex(random_bytes(18));
+    $memberCode = $existingMember['member_code'] ?? ('MBR-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6)));
+    $shareCode = $existingMember['share_code'] ?? strtoupper(substr(bin2hex(random_bytes(8)), 0, 12));
+    $memberId = $existingMember['id'] ?? bin2hex(random_bytes(18));
     
     
     // Create membership record
-    $stmt = $db->prepare("
+    if ($existingMember) {
+        $stmt = $db->prepare("
+            UPDATE membership_members
+            SET membership_plan_id = ?, status = 'active', join_date = ?, expiration_date = ?,
+                payment_status = ?, paymentMethod = ?, cancellation_active = 0,
+                cancellation_reasoning = NULL, auto_renew = 1
+            WHERE id = ? AND company_id = ? AND customer_id = ?
+        ");
+        $stmt->execute([
+            $validPlanId, $joinDate, $expirationDate, $paymentStatus, $paymentMethod,
+            $memberId, $companyId, $customerId,
+        ]);
+    } else {
+        $stmt = $db->prepare("
         INSERT INTO membership_members (
             id, company_id, customer_id, membership_plan_id, member_code, share_code,
             status, join_date, expiration_date, payment_status, paymentMethod, auto_renew, created_at
@@ -176,6 +195,7 @@ try {
         $paymentStatus,
         $paymentMethod
     ]);
+    }
     
     // Log to unified_ledger when payment is confirmed as paid
     if ($paymentStatus === 'paid' && $planPrice > 0) {
@@ -200,7 +220,8 @@ try {
     
     echo json_encode([
         'success' => true,
-        'message' => $existingCustomer ? 'Medlem lagt til med eksisterende kundeopplysninger.' : 'Medlem lagt til',
+        'message' => $existingMember ? 'Eksisterende medlemskap er reaktivert med valgt periode og betalingsstatus.'
+            : ($existingCustomer ? 'Medlem lagt til med eksisterende kundeopplysninger.' : 'Medlem lagt til'),
         'member_id' => $memberId,
         'member_code' => $memberCode
     ]);

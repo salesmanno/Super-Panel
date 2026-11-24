@@ -29,8 +29,9 @@ $schemaMigration = file_get_contents($root . '/db_migrations/tenant_customer_con
 $db->exec($schemaMigration);
 $db->exec("CREATE TABLE membership_members(
     id CHAR(36) PRIMARY KEY,company_id CHAR(36),customer_id CHAR(36),membership_plan_id CHAR(36),
-    status VARCHAR(20),auto_renew TINYINT,cancellation_active TINYINT DEFAULT 0,expiration_date DATE,
-    member_code VARCHAR(100),share_code VARCHAR(100),join_date DATE,payment_status VARCHAR(20),paymentMethod VARCHAR(20),created_at DATETIME);
+    status VARCHAR(20),auto_renew TINYINT,cancellation_active TINYINT DEFAULT 0,cancellation_reasoning TEXT,expiration_date DATE,
+    member_code VARCHAR(100),share_code VARCHAR(100),join_date DATE,payment_status VARCHAR(20),paymentMethod VARCHAR(20),created_at DATETIME,
+    UNIQUE KEY company_customer(company_id,customer_id));
     CREATE TABLE tenant_companies(id CHAR(36) PRIMARY KEY);
     INSERT INTO tenant_companies VALUES('company-a');
     CREATE TABLE membership_plans(id CHAR(36),company_id CHAR(36),name VARCHAR(100),price DECIMAL(12,2),billing_cycle VARCHAR(20));
@@ -209,10 +210,20 @@ try {
     contactCheck(!$result['success'], 'shared contact with different name cannot silently reuse wrong person');
     $db->exec("INSERT INTO membership_plans VALUES('plan-b','company-a','Second plan',100,'yearly')");
     [$status,$result] = $request('create_member.php', array_replace($reuse, ['membership_plan_id'=>'plan-b']));
-    contactCheck($result['success'] && (int)$db->query("SELECT COUNT(*) FROM membership_members WHERE customer_id='reuse-customer'")->fetchColumn() === 2, 'existing customer can hold a different membership plan');
+    contactCheck(!$result['success'] && (int)$db->query("SELECT COUNT(*) FROM membership_members WHERE customer_id='reuse-customer'")->fetchColumn() === 1, 'different plan cannot duplicate company customer membership');
     $db->exec("INSERT INTO membership_plans VALUES('plan-c','company-a','Contact plan',100,'yearly')");
     [$status,$result] = $request('create_member.php', array_replace($intake, ['membership_plan_id'=>'plan-c']));
-    contactCheck($result['success'] && $db->query("SELECT customer_id FROM membership_members WHERE id=" . $db->quote($result['member_id']))->fetchColumn() === $createdCustomer['id'], 'contact-table customer reused for new membership plan');
+    contactCheck(!$result['success'], 'contact-table match also protects existing plan');
+    $db->exec("UPDATE membership_members SET status='cancelled', cancellation_active=1,
+        cancellation_reasoning='Fixture cancellation', expiration_date='2026-03-02'
+        WHERE customer_id='reuse-customer'");
+    [$status,$result] = $request('create_member.php', array_replace($reuse, ['join_date'=>'2026-11-24']));
+    contactCheck($status === 200 && $result['success'] && $result['member_id'] === $reusedMemberId, 'cancelled member reactivated in place without unique key failure');
+    $reactivated = $db->query("SELECT * FROM membership_members WHERE id=" . $db->quote($reusedMemberId))->fetch(PDO::FETCH_ASSOC);
+    contactCheck($reactivated['status'] === 'active' && (int)$reactivated['cancellation_active'] === 0 && $reactivated['cancellation_reasoning'] === null, 'reactivated member becomes visible in normal member list');
+    contactCheck($reactivated['join_date'] === '2026-11-24' && $reactivated['expiration_date'] === '2027-11-24' && $reactivated['payment_status'] === 'unpaid', 'reactivation applies submitted period without inventing payment');
+    [$status,$result] = $request('create_member.php', array_replace($reuse, ['join_date'=>'2026-11-24']));
+    contactCheck($result['success'] && $result['already_member'], 'retry after reactivation stays idempotent');
     [$status,$result] = $request('create_member.php', array_replace($intake, ['first_name'=>'Other','last_name'=>'Company','email'=>'foreign-reuse@example.test','phone'=>'']));
     contactCheck($result['success'] && $db->query("SELECT customer_id FROM membership_members WHERE id=" . $db->quote($result['member_id']))->fetchColumn() !== 'foreign-reuse', 'customer matching never reuses another company customer');
     [$status,$result] = $request('create_member.php', array_replace($intake, ['email'=>'OFFICE@example.test','phone'=>'']));
