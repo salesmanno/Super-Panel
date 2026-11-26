@@ -23,6 +23,7 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
             <h1 id="exp-preview-heading">Kobler til nettsiden</h1>
             <p id="exp-preview-status">Oppretter en sikker, tellingsfri visning.</p>
             <button type="button" id="exp-preview-retry" hidden>Prøv igjen</button>
+            <a id="exp-preview-legacy" href="/pages/company_dashboard.php?portal_view=legacy" target="_top" hidden>Åpne i legacy</a>
         </section>
     </div>
     <button type="button" id="exp-preview-enable" aria-label="Enable – vis kontrolløya og aktiver admin">Enable <span aria-hidden="true">↗</span></button>

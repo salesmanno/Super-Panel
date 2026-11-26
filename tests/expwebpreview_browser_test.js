@@ -26,7 +26,7 @@ const portal=https.createServer(tls,(req,res)=>{
     <body class="portal-wpreview portal-expwebpreview"><section id="portal-website-preview">
     <div id="exp-preview-stage"><iframe id="exp-preview-frame" name="exp-preview-frame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" hidden></iframe>
     <section id="exp-preview-loading" role="status"><div class="exp-loader-mark"><span></span><span></span><span></span></div>
-    <p class="exp-eyebrow">EKTE KUNDESIDE · FORHÅNDSVISNING</p><h1 id="exp-preview-heading"></h1><p id="exp-preview-status"></p><button id="exp-preview-retry" hidden>Prøv igjen</button></section></div>
+    <p class="exp-eyebrow">EKTE KUNDESIDE · FORHÅNDSVISNING</p><h1 id="exp-preview-heading"></h1><p id="exp-preview-status"></p><button id="exp-preview-retry" hidden>Prøv igjen</button><a id="exp-preview-legacy" href="/pages/company_dashboard.php?portal_view=legacy" target="_top" hidden>Åpne i legacy</a></section></div>
     <div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">＋ Ny</button><button id="exp-preview-disable">Disable</button></div>
     <button id="exp-preview-enable">Enable ↗</button><div id="exp-preview-badge"><span></span><span id="exp-preview-state"></span></div>
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
@@ -79,6 +79,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         const frame=document.getElementById('exp-preview-frame');
         await wait(()=>document.body.classList.contains('exp-is-ready'));
         check(getComputedStyle(document.getElementById('exp-preview-enable')).display==='none','Enable is hidden while island is active');
+        check(document.getElementById('exp-preview-legacy').hidden,'legacy option is hidden on successful connection');
         const metrics=()=>fetch('${customerOrigin}/metrics').then(r=>r.json());
         // Customer fixture exposes read-only, loopback test metrics through CORS below.
         const initial=await metrics();
@@ -129,6 +130,9 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(document.body.classList.contains('exp-is-disabled'),'disabled state survives XHR-triggered reload');
         check(getComputedStyle(document.querySelector('.pwp-island')).display==='none','island stays hidden after reload');
         document.getElementById('exp-preview-enable').click();
+        window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'error',message:'Fixture connection failed'}}));
+        check(!document.getElementById('exp-preview-legacy').hidden,'connection failure offers legacy');
+        check(document.getElementById('exp-preview-legacy').target==='_top','legacy opens outside loading wrapper');
         return {passed:true,width:innerWidth,checks:'real cross-origin iframe, bridge, Disable/Enable, committed/noop/failed save, reload coalescing, same URL, scroll, no counting, forged origin'};
     })()`;
     await browser(portalOrigin,checks,[1280,390],{outputDir:dir,ignoreCertificateErrors:true});

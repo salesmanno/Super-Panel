@@ -27,6 +27,7 @@ Portalen:
 - Støtter både fetch- og XHR-baserte skjema. Endringer samles før én ny innlasting av renderen; adminportalen og åpent skjema blir stående.
 - Ber kundesidens bro om `location.reload()`, slik at gjeldende sti, query og hash bevares. Broen gjenoppretter scrollposisjon hvis samme adresse fremdeles finnes.
 - Fornyer tillatelsen via Prøv igjen ved utløp. Den gjenbrukes ikke på en annen bedrift eller etter utlogging.
+- Ved feil eller tidsavbrudd tilbys «Åpne i legacy». Lenken åpner `/pages/company_dashboard.php?portal_view=legacy` i hele vinduet, uten å endre `tenant_admins.view_mode`. Ingen automatisk overgang til tellende kundeside skjer.
 
 **Viktig avgrensning:** Portalen er ikke alene nok. Det er ikke mulig å bevise tellingsfritak med et kosmetisk overlay. Endringene under må installeres i kundesideprosjektet og kontrolleres før normal bruk.
 

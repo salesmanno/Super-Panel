@@ -24,7 +24,7 @@
     let settled = false, shown = false, failed = false;
     const timeout = setTimeout(() => {
         if (shown) return;
-        status.textContent = 'Innlastingen tar lengre tid enn forventet. Du kan åpne portalen for å se status.';
+        status.textContent = 'Innlastingen tar lengre tid enn forventet. Du kan åpne i legacy.';
         fallback.hidden = false;
     }, 35000);
     function reveal() {
@@ -50,6 +50,7 @@
             || !['ready','error'].includes(event.data.state)) return;
         settled = true;
         failed = event.data.state === 'error';
+        if (failed) fallback.hidden = false;
         status.textContent = failed ? 'Viser tilkoblingsstatus …' : 'Nettsiden er klar …';
         reveal();
     });

@@ -15,9 +15,12 @@ const server = http.createServer((req,res) => {
             <div id="company-loading-animation">Bedriftsdata
                 <div class="progress-bar-fill"></div>
                 <p id="company-render-status">Laster …</p>
-                <a hidden id="company-render-fallback">Status</a>
+                <a hidden id="company-render-fallback" href="/pages/company_dashboard.php?portal_view=legacy" target="_top">Åpne i legacy</a>
             </div>
-            <script>window.portalPreloadFinished=false;${controller}</script>
+            <script>window.portalPreloadFinished=false;
+            const originalTimeout=window.setTimeout;
+            window.setTimeout=(fn,ms,...args)=>{if(ms===35000)window.triggerLoadTimeout=fn;return originalTimeout(fn,ms,...args)};
+            ${controller}</script>
         </body></html>`);
     }
 });
@@ -31,11 +34,20 @@ const server = http.createServer((req,res) => {
         for(let n=0;n<100&&!frame.contentWindow.signal;n++)await new Promise(r=>setTimeout(r,20));
         check(!!frame.contentWindow.signal,'render starts underneath animation before data completes');
         check(!animation.hidden&&frame.inert,'portal is not interactive while loading');
+        if(location.search.includes('timeout')){
+            triggerLoadTimeout();
+            check(!document.getElementById('company-render-fallback').hidden,'timeout offers legacy without automatic navigation');
+            check(!animation.hidden,'timeout retains loading/error surface until user chooses');
+            return{passed:true,width:innerWidth,checks:'load timeout offers explicit legacy fallback'};
+        }
         const identity=frame.contentWindow.renderIdentity;
         window.dispatchEvent(new MessageEvent('message',{origin:location.origin,source:window,data:{scope:'salesman-login-render',version:1,state:'ready'}}));
         check(!animation.hidden,'untrusted source cannot dismiss animation');
         frame.contentWindow.signal(location.search.includes('error')?'error':'ready');
         await new Promise(r=>setTimeout(r,80));
+        const fallback=document.getElementById('company-render-fallback');
+        check(fallback.hidden!==location.search.includes('error'),'legacy option appears on renderer failure only');
+        check(new URL(fallback.href).searchParams.get('portal_view')==='legacy'&&fallback.target==='_top','fallback exits wrapper into legacy');
         check(!animation.hidden,'renderer readiness does not skip company data');
         window.portalPreloadFinished=true;window.dispatchEvent(new Event('portal:preload-finished'));
         check(animation.hidden&&!frame.inert,'finished data and renderer reveal the same portal');
@@ -46,4 +58,5 @@ const server = http.createServer((req,res) => {
     })()`;
     await browser(origin,checks,[1280,390]);
     await browser(origin+'/?error=1',checks,[390]);
+    await browser(origin+'/?timeout=1',checks,[390]);
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

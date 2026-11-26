@@ -16,6 +16,8 @@
 .exp-loader-mark span:nth-child(3) { animation-delay:.3s; opacity:.5; }
 #exp-preview-loading.is-error .exp-loader-mark span { animation:none; height:15px; background:#b57935; }
 #exp-preview-retry { border:0; padding:12px 24px; border-radius:999px; background:#173654; color:white; font:700 13px "DM Sans","Segoe UI",sans-serif; cursor:pointer; margin-top:15px; }
+#exp-preview-legacy { margin-top:16px; color:#173654; font-weight:700; text-underline-offset:4px; }
+#exp-preview-legacy:focus-visible { outline:3px solid #72b8f2; outline-offset:4px; }
 .portal-expwebpreview #portal-website-preview .pwp-island { bottom:calc(30px + env(safe-area-inset-bottom)); z-index:1040; max-width:calc(100vw - 22px); overflow-x:auto; }
 #portal-website-preview .pwp-island #exp-preview-disable { border-left:1px solid #ffffff40; border-radius:0 999px 999px 0; color:#bacddd; }
 #exp-preview-enable { position:fixed; top:calc(14px + env(safe-area-inset-top)); right:16px; z-index:1041; display:none; align-items:center; gap:14px; border:1px solid #ffffff90; border-radius:999px; padding:11px 16px; color:#fff; background:#173654f2; box-shadow:0 4px 18px #10293d30; font:700 12px "DM Sans","Segoe UI",sans-serif; cursor:pointer; }

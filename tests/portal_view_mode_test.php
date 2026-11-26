@@ -27,6 +27,13 @@ foreach (['wpreview'=>'wpreview', 'expwebpreview'=>'expwebpreview', 'legacy'=>'l
     expectPreview($db->statement->bound === ['test-admin'], 'Must read the authenticated user');
 }
 $db = new PreviewModeDatabase(false);
+foreach (['legacy', 'wpreview', 'expwebpreview'] as $stored) {
+    expectPreview(portalEffectiveViewMode($stored, ['portal_view'=>'legacy']) === 'legacy', 'Legacy fallback must work from every stored mode');
+    expectPreview(portalEffectiveViewMode($stored, []) === $stored, 'Stored preference must remain the default');
+    foreach (['wpreview', 'expwebpreview', 'LEGACY', ['legacy']] as $invalid) {
+        expectPreview(portalEffectiveViewMode($stored, ['portal_view'=>$invalid]) === $stored, 'Request must not opt into preview or accept malformed values');
+    }
+}
 expectPreview(portalViewMode($db, 'test-admin') === 'legacy', 'Missing user must not opt in');
 $error = new PDOException('Missing column');
 $error->errorInfo = ['42S22', 1054, 'Missing column'];

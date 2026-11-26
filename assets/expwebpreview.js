@@ -9,6 +9,7 @@
     const status = document.getElementById('exp-preview-status');
     const heading = document.getElementById('exp-preview-heading');
     const retry = document.getElementById('exp-preview-retry');
+    const legacy = document.getElementById('exp-preview-legacy');
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
     let timeout, expiryTimer, reloadTimer, lastLocation = '/', lastPage = 'home', pendingRefresh = false;
@@ -35,6 +36,7 @@
         heading.textContent = 'Nettsiden er ikke klar for preview';
         status.textContent = message;
         retry.hidden = false;
+        if (legacy) legacy.hidden = false;
         badge.textContent = 'Tilkobling ikke bekreftet';
         notifyLoginRender('error');
     }
@@ -44,6 +46,7 @@
         heading.textContent = 'Henter den faktiske nettsiden';
         status.textContent = message;
         retry.hidden = true;
+        if (legacy) legacy.hidden = true;
         timeout = setTimeout(() => fail('Kundesiden svarte ikke med bekreftet, tellingsfri preview. Installer kundesidekoblingen før denne visningen brukes.'), 20000);
     }
     async function start() {

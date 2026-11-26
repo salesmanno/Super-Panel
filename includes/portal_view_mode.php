@@ -18,6 +18,12 @@ function portalViewMode(PDO $db, string $adminId): string
     }
 }
 
+/** A request may downgrade the view, never opt into a mode or change preferences. */
+function portalEffectiveViewMode(string $storedMode, array $request): string
+{
+    return ($request['portal_view'] ?? null) === 'legacy' ? 'legacy' : $storedMode;
+}
+
 function portalPreviewModules(array $userModules, array $companyModules): array
 {
     $active = array_column($companyModules, null, 'module_key');

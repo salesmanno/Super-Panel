@@ -28,7 +28,7 @@ $companySubdomain = $_SESSION['subdomain'] ?? null;
 $companyIsActive = false;
 try {
     $db = getDBConnection();
-    if ($db) $portalMode = portalViewMode($db, (string)$_SESSION['tenant_admin_id']);
+    if ($db) $portalMode = portalEffectiveViewMode(portalViewMode($db, (string)$_SESSION['tenant_admin_id']), $_GET);
     if ($db && isset($_SESSION['company_id'])) {
         $isSupervisor = tenantIsSupervisor($db, (string) $_SESSION['company_id']);
         $auditVisible = $isSupervisor;

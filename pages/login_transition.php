@@ -290,7 +290,7 @@ try {
         </div>
         <?php if ($renderDuringTransition): ?>
         <p id="company-render-status" role="status" aria-live="polite" style="color:var(--transition-fg);margin-top:20px">Laster bedriftsdata og nettsiden …</p>
-        <a id="company-render-fallback" href="/pages/company_dashboard.php" hidden style="color:var(--transition-fg)">Åpne portalen og se tilkoblingsstatus</a>
+        <a id="company-render-fallback" href="/pages/company_dashboard.php?portal_view=legacy" target="_top" hidden style="color:var(--transition-fg)">Åpne i legacy</a>
         <?php endif; ?>
     </div>
     
