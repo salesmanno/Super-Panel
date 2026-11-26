@@ -19,7 +19,7 @@ const server = http.createServer((req,res) => {
             </div>
             <script>window.portalPreloadFinished=false;
             const originalTimeout=window.setTimeout;
-            window.setTimeout=(fn,ms,...args)=>{if(ms===35000)window.triggerLoadTimeout=fn;return originalTimeout(fn,ms,...args)};
+            window.setTimeout=(fn,ms,...args)=>{if(ms===90000)window.triggerLoadTimeout=fn;return originalTimeout(fn,ms,...args)};
             ${controller}</script>
         </body></html>`);
     }

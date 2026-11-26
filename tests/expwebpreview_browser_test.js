@@ -10,7 +10,10 @@ let portalOrigin,customerOrigin,loads=0,tracked=0;
 let profile={about_us:'Om klubben',address_street:'Testveien 1',address_zip:'4000',address_city:'Stavanger',address_country:'Norge'};
 const css=fs.readFileSync('assets/portal-website-preview.css','utf8')+fs.readFileSync('assets/expwebpreview.css','utf8');
 const controller=fs.readFileSync('assets/expwebpreview.js','utf8');
-const bridge=fs.readFileSync('docs/expwebpreview-customer/bridge.js','utf8');
+// The deployed customer bridge waits for layout frames before announcing ready.
+// A display:none iframe cannot finish that handshake reliably.
+const bridge=fs.readFileSync('docs/expwebpreview-customer/bridge.js','utf8')
+    .replace('        ready=true;', "        post('layout-waiting');\n        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));\n        ready=true;");
 const inlineEditor=fs.readFileSync('docs/expwebpreview-customer/inline-editor.js','utf8');
 const contentClient=fs.readFileSync('assets/portal-preview-content.js','utf8');
 const portal=https.createServer(tls,(req,res)=>{
@@ -52,6 +55,15 @@ const portal=https.createServer(tls,(req,res)=>{
     window.selections=[];window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true};
     window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>'edit',open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data.testState)window.testState=event.data.testState;});
+    window.addEventListener('message',event=>{
+        if(event.origin!=='${customerOrigin}'||event.data.type!=='layout-waiting')return;
+        const frame=document.getElementById('exp-preview-frame');
+        window.layoutWaitCovered=!frame.hidden&&frame.inert&&frame.getAttribute('aria-hidden')==='true'
+            &&!document.getElementById('exp-preview-loading').hidden;
+    });
+    window.previewTimeouts=[];
+    const originalTimeout=window.setTimeout;
+    window.setTimeout=(fn,ms,...args)=>{if(ms>=20000&&ms<=90000)previewTimeouts.push(ms);return originalTimeout(fn,ms,...args);};
     ${contentClient}
     ${controller}
     </script>`);
@@ -106,6 +118,9 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         const check=(ok,message)=>{if(!ok)throw Error(message);};
         const frame=document.getElementById('exp-preview-frame');
         await wait(()=>document.body.classList.contains('exp-is-ready'));
+        check(window.layoutWaitCovered,'layout frames run behind the loader while interaction stays blocked');
+        check(!frame.inert&&!frame.hasAttribute('aria-hidden'),'confirmed preview becomes accessible');
+        check(previewTimeouts.includes(75000)&&!previewTimeouts.includes(20000),'portal allows the customer 50-second content gate to settle');
         check(getComputedStyle(document.getElementById('exp-preview-enable')).display==='none','Enable is hidden while island is active');
         check(document.getElementById('exp-preview-legacy').hidden,'legacy option is hidden on successful connection');
         const metrics=()=>fetch('${customerOrigin}/metrics').then(r=>r.json());

@@ -26,7 +26,9 @@
         if (shown) return;
         status.textContent = 'Innlastingen tar lengre tid enn forventet. Du kan åpne i legacy.';
         fallback.hidden = false;
-    }, 35000);
+    // The inner portal allows 75s for verification and the customer's content
+    // readiness gate. Offer the outer timeout only after that can settle.
+    }, 90000);
     function reveal() {
         if (shown || !settled || !window.portalPreloadFinished) return;
         shown = true;

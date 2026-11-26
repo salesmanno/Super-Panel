@@ -52,18 +52,24 @@
     }
     function wait(message) {
         clearTimeout(timeout);
+        // Keep layout/animation frames running while the opaque loader covers
+        // the customer page. display:none deadlocks bridges awaiting layout.
+        frame.hidden = false;
+        frame.inert = true;
+        frame.setAttribute('aria-hidden', 'true');
         loading.hidden = false; loading.classList.remove('is-error');
         heading.textContent = 'Henter den faktiske nettsiden';
         status.textContent = message;
         retry.hidden = true;
         if (legacy) legacy.hidden = true;
-        timeout = setTimeout(() => fail('Kundesiden svarte ikke med bekreftet, tellingsfri preview. Installer kundesidekoblingen før denne visningen brukes.'), 20000);
+        // The customer's content gate may wait 50s, in addition to verification
+        // and page requests. Do not time out before that gate can respond.
+        timeout = setTimeout(() => fail('Kundesiden bekreftet ikke ferdig, tellingsfri preview innen 75 sekunder. Prøv igjen, eller åpne i legacy. Hvis feilen fortsetter, må kundesidens preview-kobling kontrolleres.'), 75000);
     }
     async function start() {
         if (starting) return;
         starting = true; ready = false;
         inlineRequests.clear();inlineDirty=false;
-        frame.hidden = true;
         wait('Bekrefter bedrift og oppretter en sikker forbindelse.');
         try {
             const response = await nativeFetch('/api/expwebpreview_start.php', {
@@ -123,6 +129,8 @@
             if (m.trackingSuppressed !== true || m.writesBlocked !== true) { fail('Kundesiden bekreftet ikke nødvendige preview-sperrer.'); return; }
             clearTimeout(timeout); ready = true;
             loading.hidden = true; frame.hidden = false;
+            frame.inert = false;
+            frame.removeAttribute('aria-hidden');
             document.body.classList.add('exp-is-ready');
             enable(!disabled);
             notifyLoginRender('ready');
