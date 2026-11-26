@@ -17,6 +17,11 @@
     if (account) root.appendChild(account);
     const brand = data.company?.header_bg_color;
     if (brand && CSS.supports('color', brand)) document.documentElement.style.setProperty('--exp-brand', brand);
+    function notifyLoginRender(state) {
+        if (window.parent !== window) window.parent.postMessage({
+            scope:'salesman-login-render', version:1, state
+        }, location.origin);
+    }
     function tell(type, detail = {}) {
         if (!connection) return;
         frame.contentWindow.postMessage({scope:'salesman-exp-preview', version:1, channel:connection.channel, type, ...detail}, connection.origin);
@@ -31,6 +36,7 @@
         status.textContent = message;
         retry.hidden = false;
         badge.textContent = 'Tilkobling ikke bekreftet';
+        notifyLoginRender('error');
     }
     function wait(message) {
         clearTimeout(timeout);
@@ -103,6 +109,7 @@
             loading.hidden = true; frame.hidden = false;
             document.body.classList.add('exp-is-ready');
             enable(!disabled);
+            notifyLoginRender('ready');
             if (pendingRefresh) refresh();
         }
         if (m.type === 'location' || m.type === 'ready') {

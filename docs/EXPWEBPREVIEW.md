@@ -21,7 +21,8 @@ Portalen:
 - Leser bedriftens faktiske, validerte subdomene og POST-er en kortlivet, tilfeldig tillatelse til `/__expwebpreview/entry.php` på kundesiden.
 - Laster ALDRI ordinær `/` som reserve når preview-støtte mangler. Bare riktig origins klar-signal med riktig kanal viser rammen.
 - Beholder den eksisterende øya, handlingene, Ny-menyen, tilganger og den felles modalen.
-- Har Disable og alltid synlig Enable i øvre høyre hjørne. Disable skjuler øya og slår av administrativ klikkfangst, ikke tellingsfritaket.
+- Ved innlogging lastes portalen og den faktiske kundesiden parallelt med bedriftsdata, bak den eksisterende bedriftsfargede animasjonen. Samme ferdiglastede visning avdekkes når data er ferdig forsøkt hentet og kundesiden har bekreftet preview. Ved tilkoblingsfeil avdekkes portalens feilflate; ingen ordinær kundeside brukes som reserve.
+- Har Disable i øya. Enable vises fast i øvre høyre hjørne bare mens øya er deaktivert, og skjules igjen ved aktivering. Disable skjuler øya og slår av administrativ klikkfangst, ikke tellingsfritaket.
 - Leser `X-Portal-Changed: 1` fra vellykkede JSON-svar på samme origin. Signalet sendes fra den eksisterende audit-/transaksjonsflyten først når faktiske endringer er committed. Avbrutt, uendret eller tilbakerullet lagring gir ikke et nytt signal.
 - Støtter både fetch- og XHR-baserte skjema. Endringer samles før én ny innlasting av renderen; adminportalen og åpent skjema blir stående.
 - Ber kundesidens bro om `location.reload()`, slik at gjeldende sti, query og hash bevares. Broen gjenoppretter scrollposisjon hvis samme adresse fremdeles finnes.
@@ -152,7 +153,7 @@ Hvis rammeverket bruker andre origins for API-er må de tilpasses eksplisitt –
 - Test forfalsket/utløpt markør, utlogging, bedriftsbytte, feil origin og manglende bro. Ingen skal få en tellende reservevisning.
 - Test nytt arrangement, skjuling, prioritet, pris-/fordelsendring og nettsideinnstillinger. Kundesiden skal hente ferske data, samme adresse og gjenopprettet scroll; øya skal beholde sin tilstand.
 - Test Avbryt, uendret lagring og feilet lagring: ingen oppfriskning.
-- Test mobil og desktop; Enable skal ikke forsvinne når kundesiden scroller eller footeren endres.
+- Test mobil og desktop; Enable skal bare vises mens øya er deaktivert, og da ikke forsvinne når kundesiden scroller eller footeren endres.
 
 ## Gjenstående installasjonsavhengighet
 

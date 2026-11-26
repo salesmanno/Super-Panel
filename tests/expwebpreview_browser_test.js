@@ -78,6 +78,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         const check=(ok,message)=>{if(!ok)throw Error(message);};
         const frame=document.getElementById('exp-preview-frame');
         await wait(()=>document.body.classList.contains('exp-is-ready'));
+        check(getComputedStyle(document.getElementById('exp-preview-enable')).display==='none','Enable is hidden while island is active');
         const metrics=()=>fetch('${customerOrigin}/metrics').then(r=>r.json());
         // Customer fixture exposes read-only, loopback test metrics through CORS below.
         const initial=await metrics();
@@ -97,6 +98,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(selections.length===1,'disabled selection goes to customer handler');
         document.getElementById('exp-preview-enable').click();
         check(currentPage==='services','Enable preserves current service page and New-menu context');
+        check(getComputedStyle(document.getElementById('exp-preview-enable')).display==='none','Enable hides again after activation');
         command('scroll');
         await new Promise(r=>setTimeout(r,100));
         await fetch('/api/change-noop',{method:'POST'});

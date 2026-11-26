@@ -1,0 +1,49 @@
+// Isolated login animation/renderer lifecycle; no authentication or live data.
+const http = require('node:http');
+const fs = require('node:fs');
+const browser = require('./chromium_fixture');
+const controller = fs.readFileSync('assets/expwebpreview-transition.js','utf8');
+const server = http.createServer((req,res) => {
+    res.setHeader('Content-Type','text/html; charset=utf-8');
+    if (req.url === '/pages/company_dashboard.php') {
+        res.end(`<html lang="no"><title>Bedriftsportal</title><body>Ferdig rendret kundeside<script>
+            window.renderIdentity=Math.random();
+            window.signal=state=>parent.postMessage({scope:'salesman-login-render',version:1,state},location.origin);
+        </script></body></html>`);
+    } else {
+        res.end(`<html lang="no"><body style="background:#2d5598">
+            <div id="company-loading-animation">Bedriftsdata
+                <div class="progress-bar-fill"></div>
+                <p id="company-render-status">Laster …</p>
+                <a hidden id="company-render-fallback">Status</a>
+            </div>
+            <script>window.portalPreloadFinished=false;${controller}</script>
+        </body></html>`);
+    }
+});
+(async () => {
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    const checks=`(async()=>{
+        const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+        const frame=document.getElementById('company-render-frame');
+        const animation=document.getElementById('company-loading-animation');
+        for(let n=0;n<100&&!frame.contentWindow.signal;n++)await new Promise(r=>setTimeout(r,20));
+        check(!!frame.contentWindow.signal,'render starts underneath animation before data completes');
+        check(!animation.hidden&&frame.inert,'portal is not interactive while loading');
+        const identity=frame.contentWindow.renderIdentity;
+        window.dispatchEvent(new MessageEvent('message',{origin:location.origin,source:window,data:{scope:'salesman-login-render',version:1,state:'ready'}}));
+        check(!animation.hidden,'untrusted source cannot dismiss animation');
+        frame.contentWindow.signal(location.search.includes('error')?'error':'ready');
+        await new Promise(r=>setTimeout(r,80));
+        check(!animation.hidden,'renderer readiness does not skip company data');
+        window.portalPreloadFinished=true;window.dispatchEvent(new Event('portal:preload-finished'));
+        check(animation.hidden&&!frame.inert,'finished data and renderer reveal the same portal');
+        check(frame.contentWindow.renderIdentity===identity,'no second navigation or render');
+        check(location.pathname==='/pages/company_dashboard.php','address points to portal after reveal');
+        check(frame.style.opacity==='1'&&frame.style.pointerEvents==='auto','render is visible and interactive');
+        return{passed:true,width:innerWidth,checks:'parallel rendering, loading gate, source validation, same DOM, error surface'};
+    })()`;
+    await browser(origin,checks,[1280,390]);
+    await browser(origin+'/?error=1',checks,[390]);
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

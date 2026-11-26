@@ -17,9 +17,12 @@ $preloadEndpoints = [];
 $preloadContext = '';
 $headerBgColor = '#2d5598';
 $headerForeground = '#ffffff';
+$renderDuringTransition = false;
 
 if (!$pending) {
 try {
+    require_once __DIR__ . '/../includes/portal_view_mode.php';
+    $renderDuringTransition = portalViewMode($db, (string) $_SESSION['tenant_admin_id']) === 'expwebpreview';
     $stmt = $db->prepare("SELECT c.name, c.logo_url,
         (SELECT w.header_bg_color FROM tenant_website_general w WHERE w.company_id=c.id LIMIT 1) AS header_bg_color
         FROM tenant_companies c WHERE c.id = ?");
@@ -263,7 +266,7 @@ try {
     </main>
     <script src="/assets/company_choice.js?v=<?= filemtime(__DIR__.'/../assets/company_choice.js') ?>"></script>
     <?php else: ?>
-    <div class="transition-container">
+    <div class="transition-container" id="company-loading-animation">
         <div class="logo-wrapper">
             <img src="<?= htmlspecialchars($logoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="Logo" onerror="this.onerror=null;this.src='/attached_assets/salesman-removebg-preview_1761762992662.png'">
         </div>
@@ -285,11 +288,16 @@ try {
         <div class="progress-bar-wrapper">
             <div class="progress-bar-fill"></div>
         </div>
+        <?php if ($renderDuringTransition): ?>
+        <p id="company-render-status" role="status" aria-live="polite" style="color:var(--transition-fg);margin-top:20px">Laster bedriftsdata og nettsiden …</p>
+        <a id="company-render-fallback" href="/pages/company_dashboard.php" hidden style="color:var(--transition-fg)">Åpne portalen og se tilkoblingsstatus</a>
+        <?php endif; ?>
     </div>
     
     <script>
         const apiEndpoints = <?= json_encode($preloadEndpoints, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         const preloadContext = <?= json_encode($preloadContext, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        const renderDuringTransition = <?= $renderDuringTransition ? 'true' : 'false' ?>;
 
         const preloadedData = {};
         let completed = 0;
@@ -298,7 +306,7 @@ try {
         let redirected = false;
 
         function setProgress(pct) {
-            if (progressFill) progressFill.style.width = pct + '%';
+            if (progressFill) progressFill.style.width = (renderDuringTransition ? Math.round(pct * .8) : pct) + '%';
         }
 
         function doRedirect() {
@@ -311,7 +319,12 @@ try {
                     sessionStorage.setItem('dashboardPreloadTime', Date.now().toString());
                 }
             } catch (e) { /* Storage may be disabled by the browser. */ }
-            window.location.href = '/pages/company_dashboard.php';
+            if (renderDuringTransition) {
+                window.portalPreloadFinished = true;
+                window.dispatchEvent(new Event('portal:preload-finished'));
+            } else {
+                window.location.href = '/pages/company_dashboard.php';
+            }
         }
 
         async function preloadData() {
@@ -339,6 +352,9 @@ try {
 
         preloadData().then(() => clearTimeout(hardTimeout));
     </script>
+    <?php if ($renderDuringTransition): ?>
+    <script src="/assets/expwebpreview-transition.js?v=<?= filemtime(__DIR__.'/../assets/expwebpreview-transition.js') ?>"></script>
+    <?php endif; ?>
     <?php endif; ?>
 </body>
 </html>
