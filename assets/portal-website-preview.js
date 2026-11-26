@@ -449,6 +449,14 @@
             ['announcements','Nyhetsadministrasjon']
         ];
     }
+    const adminLinks = document.getElementById('pwp-admin-links');
+    if (adminLinks) {
+        for (const [key,label] of settingChoices().filter(([key])=>['staff','access','website','email','economy','sales'].includes(key))) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.dataset.pwpOpenSetting = key; button.textContent = label;
+            adminLinks.insertBefore(button,adminLinks.querySelector('a'));
+        }
+    }
     function selectSetting(key) {
         const choices = settingChoices();
         if (!choices.some(([value]) => value === key)) return;
@@ -570,12 +578,19 @@
         }
         const modeButton = event.target.closest('[data-pwp-mode]');
         if (modeButton) {
+            if(!document.dispatchEvent(new CustomEvent('exp-preview:before-mode',{cancelable:true,detail:{mode:modeButton.dataset.pwpMode}})))return;
             mode = modeButton.dataset.pwpMode;
             root.querySelectorAll('[data-pwp-mode]').forEach(button => button.setAttribute('aria-pressed', String(button === modeButton)));
+            document.dispatchEvent(new CustomEvent('exp-preview:mode',{detail:{mode}}));
             return; // Do not rerender or change the preview on mode selection.
         }
         const settingButton = event.target.closest('[data-pwp-setting]');
         if (settingButton) { selectSetting(settingButton.dataset.pwpSetting); return; }
+        const adminSetting = event.target.closest('[data-pwp-open-setting]');
+        if (adminSetting) {
+            if (!workspace.canLeaveSettings()) return;
+            page = 'about'; render(); selectSetting(adminSetting.dataset.pwpOpenSetting); return;
+        }
         const story = event.target.closest('[data-news-id]');
         if (story && openWorkspace('announcements')) {
             const id = story.dataset.newsId;
@@ -661,6 +676,7 @@
     document.addEventListener('exp-preview:catalogue-refresh', refreshCatalogue);
     if (data.experimental) {
         window.PortalLivePreview = {
+            editingMode:()=>mode,
             async open(type, id) {
                 // Resolve from the server-backed company catalogue, never trust iframe labels.
                 if (type === 'news') {

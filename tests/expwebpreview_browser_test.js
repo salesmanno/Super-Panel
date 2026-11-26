@@ -7,10 +7,27 @@ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',di
 const tls={key:fs.readFileSync(dir+'/key.pem'),cert:fs.readFileSync(dir+'/cert.pem')};
 const channel='a'.repeat(48), token='b'.repeat(64);
 let portalOrigin,customerOrigin,loads=0,tracked=0;
+let profile={about_us:'Om klubben',address_street:'Testveien 1',address_zip:'4000',address_city:'Stavanger',address_country:'Norge'};
 const css=fs.readFileSync('assets/portal-website-preview.css','utf8')+fs.readFileSync('assets/expwebpreview.css','utf8');
 const controller=fs.readFileSync('assets/expwebpreview.js','utf8');
 const bridge=fs.readFileSync('docs/expwebpreview-customer/bridge.js','utf8');
+const inlineEditor=fs.readFileSync('docs/expwebpreview-customer/inline-editor.js','utf8');
+const contentClient=fs.readFileSync('assets/portal-preview-content.js','utf8');
 const portal=https.createServer(tls,(req,res)=>{
+    if(req.url==='/api/portal_preview_content.php'){
+        res.setHeader('Content-Type','application/json');
+        if(req.method==='POST'){
+            let raw='';req.on('data',chunk=>raw+=chunk);req.on('end',()=>{
+                const input=JSON.parse(raw);
+                if(input.values.address_city==='REJECT'){res.statusCode=422;res.end(JSON.stringify({success:false,message:'Kontroller adressen.'}));return;}
+                const changed=Object.entries(input.values).some(([key,value])=>profile[key]!==value);
+                profile={...profile,...input.values};
+                if(changed)res.setHeader('X-Portal-Changed','1');
+                res.end(JSON.stringify({success:true,values:profile}));
+            });
+        }else res.end(JSON.stringify({success:true,values:profile}));
+        return;
+    }
     if(req.url==='/api/expwebpreview_start.php'){
         res.setHeader('Content-Type','application/json');
         res.end(JSON.stringify({success:true,entry:customerOrigin+'/__expwebpreview/entry.php',
@@ -30,11 +47,12 @@ const portal=https.createServer(tls,(req,res)=>{
     <div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">＋ Ny</button><button id="exp-preview-disable">Disable</button></div>
     <button id="exp-preview-enable">Enable ↗</button><div id="exp-preview-badge"><span></span><span id="exp-preview-state"></span></div>
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
-    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',company:{header_bg_color:'#294f87'}})}</script>
+    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,modules:[],company:{header_bg_color:'#294f87'}})}</script>
     </section><script>
     window.selections=[];window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true};
-    window.currentPage='home';window.PortalLivePreview={open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
+    window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>'edit',open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data.testState)window.testState=event.data.testState;});
+    ${contentClient}
     ${controller}
     </script>`);
 });
@@ -52,13 +70,14 @@ const customer=https.createServer(tls,(req,res)=>{
     const config={channel,portalOrigin,expiresAt:Math.floor(Date.now()/1000)+1200,trackingSuppressed:true,writesBlocked:true};
     res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
     res.end(`<!doctype html><html data-exp-page="services"><meta name="viewport" content="width=device-width">
-    <script id="exp-customer-context" type="application/json">${JSON.stringify(config)}</script><script>${bridge}</script>
+    <script id="exp-customer-context" type="application/json">${JSON.stringify(config)}</script><script>${inlineEditor}</script><script>${bridge}</script>
     <style>body{margin:0;background:#dfedf9;color:#16364d;font-family:system-ui}header{background:#294f87;color:white;padding:45px 30px}nav{padding:20px;background:white}
     main{padding:35px;max-width:1000px;margin:auto}article{display:flex;gap:22px;padding:25px;border:1px solid #b4c8db;background:#ffffff6b;border-radius:12px;margin-bottom:18px}h1{font-size:30px}article strong{font-size:22px}article .image{width:100px;height:100px;background:#294f8720;border-radius:8px}button{border:0;padding:12px 18px;background:#294f87;color:white;border-radius:6px}a{color:#294f87}</style>
-    <header><h2>Testbedrift · ekte kundeside</h2></header><nav><a data-exp-nav="home" href="/">Hjem</a> · <a data-exp-nav="services" href="/services">Tjenester</a></nav>
+    <header data-exp-header style="height:96px;box-sizing:border-box;padding:12px"><button data-exp-logo>Testbedrift · logo</button></header><nav><a data-exp-nav="home" href="/">Hjem</a> · <a data-exp-nav="services" href="/services">Tjenester</a></nav>
     <main><h1>Tjenester</h1><p>Original visning i en egen origin. Ingen rekonstruerte kundekort.</p>
     <article data-exp-type="events" data-exp-id="event-1" tabindex="0"><div class="image"></div><div><strong>Et arrangement</strong><p>Fredag 27. november · 19:00</p><button id="ordinary">Se arrangement</button></div></article>
     <article><div class="image"></div><div><strong>Utleie</strong><p>Lokaler og tjenester fra bedriften.</p></div></article>
+    <p data-exp-edit="about">${profile.about_us}</p><div data-exp-edit="address" style="height:120px;background:#abc">Kart</div>
     <div style="height:1300px"></div><p id="anchor">Mer innhold</p></main>
     <script>
     document.getElementById('ordinary').onclick=()=>{fetch('/api/count')};
@@ -66,7 +85,16 @@ const customer=https.createServer(tls,(req,res)=>{
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
       if(event.data.testCommand==='select')document.getElementById('ordinary').click();
       if(event.data.testCommand==='scroll')scrollTo(0,420);
-      if(event.data.testCommand==='report')parent.postMessage({testState:{path:location.pathname+location.search+location.hash,scroll:scrollY}},'${portalOrigin}');
+      if(event.data.testCommand==='logo')document.querySelector('[data-exp-logo]').click();
+      if(event.data.testCommand==='wheel'){scrollTo(0,0);dispatchEvent(new WheelEvent('wheel',{deltaY:-30}));}
+      if(event.data.testCommand==='resize')document.querySelector('header').style.height='128px';
+      if(event.data.testCommand==='about')document.querySelector('[data-exp-edit="about"]').click();
+      if(event.data.testCommand==='type-about'){const node=document.querySelector('[data-exp-edit="about"]');node.textContent=event.data.value;node.dispatchEvent(new Event('input',{bubbles:true}));}
+      if(event.data.testCommand==='save-about')document.querySelector('[aria-label="Rediger Om oss"] button').click();
+      if(event.data.testCommand==='address')document.querySelector('[aria-label="Endre adresse på kartet"]').click();
+      if(event.data.testCommand==='type-address'){for(const input of document.querySelectorAll('[aria-label="Adresse på kartet"] input')){input.value=event.data.values[input.name];input.dispatchEvent(new Event('input',{bubbles:true}));}}
+      if(event.data.testCommand==='save-address')document.querySelector('[aria-label="Adresse på kartet"] button').click();
+      if(event.data.testCommand==='report')parent.postMessage({testState:{path:location.pathname+location.search+location.hash,scroll:scrollY,editing:document.querySelector('[data-exp-edit="about"]').hasAttribute('contenteditable'),addressFields:document.querySelectorAll('[aria-label="Adresse på kartet"] input').length,editStatus:document.querySelector('[aria-label="Adresse på kartet"] [role="status"]')?.textContent}},'${portalOrigin}');
     });
     </script>`);
 });
@@ -85,7 +113,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         const initial=await metrics();
         frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'admin',enabled:true},'${customerOrigin}');
         // Drive the real bridge via a fixture-only command listener, not DOM access across origins.
-        const command=type=>frame.contentWindow.postMessage({testCommand:type},'${customerOrigin}');
+        const command=(type,extra={})=>frame.contentWindow.postMessage({testCommand:type,...extra},'${customerOrigin}');
         command('select');
         await wait(()=>selections.length===1);
         check(selections[0].id==='event-1','correct source object selected');
@@ -98,6 +126,35 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         await new Promise(r=>setTimeout(r,150));
         check(selections.length===1,'disabled selection goes to customer handler');
         document.getElementById('exp-preview-enable').click();
+        const checkInline=async()=>{
+        const beforeInline=await metrics();
+        check(document.getElementById('exp-preview-state').textContent==='admin','admin mode name is short');
+        command('logo');await wait(()=>adminOpened===1);
+        command('wheel');await wait(()=>adminOpened===2);
+        command('resize');await wait(()=>document.getElementById('portal-website-preview').style.getPropertyValue('--pwp-preview-header-height')==='128px');
+        const report=async()=>{window.testState=null;command('report');await wait(()=>!!window.testState);return testState;};
+        command('about');await wait(async()=>(await report()).editing);
+        const aboutValue='Ny Om oss '+innerWidth;
+        command('type-about',{value:aboutValue});
+        await fetch('/api/change',{method:'POST'});
+        await new Promise(resolve=>setTimeout(resolve,700));
+        check((await metrics()).loads===beforeInline.loads&&(await report()).editing,'automatic reload must wait for active inline editing');
+        check(document.getElementById('exp-preview-loading').hidden,'deferred reload must not cover the active editor with a loading screen');
+        command('save-about');
+        await wait(async()=>!(await report()).editing);
+        await wait(async()=>(await metrics()).loads===beforeInline.loads+1);
+        await wait(()=>document.getElementById('exp-preview-loading').hidden);
+        check((await fetch('/api/portal_preview_content.php').then(r=>r.json())).values.about_us===aboutValue,'inline about text persisted through portal');
+        command('address');await wait(async()=>(await report()).addressFields===4);
+        command('type-address',{values:{address_street:'Ny gate 2',address_zip:'5000',address_city:'REJECT',address_country:'Norge'}});
+        command('save-address');await wait(async()=>(await report()).editStatus==='Kontroller adressen.');
+        check((await report()).addressFields===4,'failed address save keeps editable fields');
+        command('type-address',{values:{address_street:'Ny gate 2',address_zip:'5000',address_city:'Bergen '+innerWidth,address_country:'Norge'}});
+        command('save-address');await wait(async()=>(await report()).addressFields===0);
+        await wait(async()=>(await metrics()).loads===beforeInline.loads+2);
+        await wait(()=>document.getElementById('exp-preview-loading').hidden);
+        check((await fetch('/api/portal_preview_content.php').then(r=>r.json())).values.address_street==='Ny gate 2','map address persisted through portal');
+        };
         check(currentPage==='services','Enable preserves current service page and New-menu context');
         check(getComputedStyle(document.getElementById('exp-preview-enable')).display==='none','Enable hides again after activation');
         command('scroll');
@@ -130,10 +187,12 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(document.body.classList.contains('exp-is-disabled'),'disabled state survives XHR-triggered reload');
         check(getComputedStyle(document.querySelector('.pwp-island')).display==='none','island stays hidden after reload');
         document.getElementById('exp-preview-enable').click();
+        await checkInline();
+        check((await metrics()).tracked===0,'inline editing must not write customer counters');
         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'error',message:'Fixture connection failed'}}));
         check(!document.getElementById('exp-preview-legacy').hidden,'connection failure offers legacy');
         check(document.getElementById('exp-preview-legacy').target==='_top','legacy opens outside loading wrapper');
-        return {passed:true,width:innerWidth,checks:'real cross-origin iframe, bridge, Disable/Enable, committed/noop/failed save, reload coalescing, same URL, scroll, no counting, forged origin'};
+        return {passed:true,width:innerWidth,checks:'cross-origin renderer, logo/scroll header, dynamic height, inline text/address save and errors, Disable/Enable, reload/scroll preservation, no counting, forged origin'};
     })()`;
     await browser(portalOrigin,checks,[1280,390],{outputDir:dir,ignoreCertificateErrors:true});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{portal.close();customer.close();});

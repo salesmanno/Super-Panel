@@ -11,7 +11,7 @@ const server = http.createServer((req,res) => {
             window.signal=state=>parent.postMessage({scope:'salesman-login-render',version:1,state},location.origin);
         </script></body></html>`);
     } else {
-        res.end(`<html lang="no"><body style="background:#2d5598">
+        res.end(`<html lang="no"><body style="background:#2d5598;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0">
             <div id="company-loading-animation">Bedriftsdata
                 <div class="progress-bar-fill"></div>
                 <p id="company-render-status">Laster …</p>
@@ -30,6 +30,7 @@ const server = http.createServer((req,res) => {
     const checks=`(async()=>{
         const check=(ok,msg)=>{if(!ok)throw Error(msg)};
         const frame=document.getElementById('company-render-frame');
+        const withMotion=location.search.includes('motion');
         const animation=document.getElementById('company-loading-animation');
         for(let n=0;n<100&&!frame.contentWindow.signal;n++)await new Promise(r=>setTimeout(r,20));
         check(!!frame.contentWindow.signal,'render starts underneath animation before data completes');
@@ -49,7 +50,13 @@ const server = http.createServer((req,res) => {
         check(fallback.hidden!==location.search.includes('error'),'legacy option appears on renderer failure only');
         check(new URL(fallback.href).searchParams.get('portal_view')==='legacy'&&fallback.target==='_top','fallback exits wrapper into legacy');
         check(!animation.hidden,'renderer readiness does not skip company data');
+        const beforeY=animation.getBoundingClientRect().top;
         window.portalPreloadFinished=true;window.dispatchEvent(new Event('portal:preload-finished'));
+        if(withMotion){
+            check(!animation.hidden&&frame.inert,'crossfade keeps the branded animation until the transition completes');
+            check(Math.abs(animation.getBoundingClientRect().top-beforeY)<15,'logo must not jump when crossfade starts');
+            await new Promise(r=>setTimeout(r,650));
+        }
         check(animation.hidden&&!frame.inert,'finished data and renderer reveal the same portal');
         check(frame.contentWindow.renderIdentity===identity,'no second navigation or render');
         check(location.pathname==='/pages/company_dashboard.php','address points to portal after reveal');
@@ -59,4 +66,5 @@ const server = http.createServer((req,res) => {
     await browser(origin,checks,[1280,390]);
     await browser(origin+'/?error=1',checks,[390]);
     await browser(origin+'/?timeout=1',checks,[390]);
+    await browser(origin+'/?motion=1',checks,[390],{reducedMotion:false});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

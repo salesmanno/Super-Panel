@@ -48,10 +48,15 @@
         afterClose = options.onClose || null;
         transient = options.transient === true;
         document.getElementById('pwp-dialog-title').textContent = title;
-        const wrapper = document.createElement('div');
-        wrapper.className = options.className || '';
-        body.appendChild(wrapper);
-        mounted = mount(element, wrapper);
+        if (options.className === 'news-control-room') {
+            mounted = mount(element, body);
+            element.classList.add('news-control-room');
+        } else {
+            const wrapper = document.createElement('div');
+            wrapper.className = options.className || '';
+            body.appendChild(wrapper);
+            mounted = mount(element, wrapper);
+        }
         dialog.show(); // Non-blocking: the customer-side body remains usable.
         body.scrollTop = 0;
         document.body.classList.add('pwp-dialog-open');
@@ -168,6 +173,10 @@
         clearAbout();
         const revision = settingRevision;
         host.replaceChildren();
+        if (key === 'about' && window.PortalPreviewContent) {
+            aboutEditor = window.PortalPreviewContent.mount(host);
+            return;
+        }
         if (key === 'access') {
             const description = document.createElement('p');
             description.textContent = 'Administrer bedriftens ansattknyttede brukere og delegerte modultilganger.';

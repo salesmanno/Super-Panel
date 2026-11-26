@@ -1,0 +1,419 @@
+/*
+ * Preview-mounted news composer: remove the legacy card-within-a-card framing
+ * while leaving the actual article sheet, controls and their handlers intact.
+ * Load after portal-website-preview.css.
+ */
+body.portal-wpreview #pwp-dialog-body .news-control-room {
+    --news-editor-rule: #d7e2df;
+    --news-editor-soft: #edf5f2;
+    box-sizing: border-box;
+    color: var(--ink, #17324d);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room *,
+body.portal-wpreview #pwp-dialog-body .news-control-room *::before,
+body.portal-wpreview #pwp-dialog-body .news-control-room *::after {
+    box-sizing: border-box;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room > .container-fluid {
+    min-width: 0;
+    padding: 0 !important;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-subtabs {
+    gap: .45rem;
+    margin: 0 0 1.25rem;
+    padding: 0 0 .7rem !important;
+    border-bottom: 1px solid var(--news-editor-rule);
+    scrollbar-width: thin;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-subtab {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: .55rem .9rem;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: #536c78;
+    background: transparent;
+    font-size: .82rem;
+    font-weight: 650;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-subtab:hover {
+    color: #1c5553;
+    background: #edf5f2;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-subtab.active,
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-subtab[aria-selected="true"] {
+    border-color: #c9ddd8;
+    color: #205b56;
+    background: #eaf3f0;
+    box-shadow: inset 0 -2px var(--teal, #087f8c);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-heading {
+    align-items: flex-end;
+    padding: .1rem 0 1.1rem;
+    border-bottom: 1px solid var(--news-editor-rule);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-heading h2 {
+    margin: .2rem 0 .35rem;
+    color: #173b42;
+    font-size: clamp(1.55rem, 2.6vw, 2rem);
+    letter-spacing: -.035em;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-heading p {
+    color: #627780;
+    font-size: .88rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-kicker {
+    color: var(--teal, #087f8c);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-badge,
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-local {
+    border-color: #c9ddd8;
+    color: #35655e;
+    background: #eef6f3;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(270px, .82fr);
+    gap: clamp(1.2rem, 2.5vw, 2.1rem);
+    margin-top: 1rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room :is(.news-compose-main, .news-compose-side) {
+    min-width: 0;
+    gap: 1.1rem;
+}
+
+/* The shared window already supplies a title and a guarded close action. */
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-heading,
+body.portal-wpreview #pwp-dialog-body .news-control-room #cancelAnnouncement,
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-step,
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-card > .news-compose-card-head > div:first-child {
+    display: none !important;
+}
+
+/* The article remains a paper-like live preview; only its redundant shell goes. */
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card,
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-card {
+    min-width: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-head {
+    min-height: 42px;
+    padding: .55rem 0 .7rem;
+    border: 0;
+    border-bottom: 1px solid var(--news-editor-rule);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-head strong {
+    color: #244652;
+    font-size: .86rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-head small {
+    color: #71848a;
+    font-size: .72rem;
+    font-weight: 400;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-step {
+    width: auto;
+    height: auto;
+    min-width: 1.45rem;
+    padding: .1rem .3rem;
+    border-radius: 4px;
+    color: #52736b;
+    background: transparent;
+    font-size: .66rem;
+    letter-spacing: .04em;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body {
+    padding: .9rem 0 1.15rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body .form-label {
+    margin-bottom: .35rem;
+    color: #3f5c64;
+    font-size: .76rem;
+    font-weight: 680;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body :is(.form-control, .form-select) {
+    min-height: 42px;
+    border-color: #cbd9d8;
+    border-radius: 6px;
+    color: #203e49;
+    background-color: #fff;
+    box-shadow: none;
+    font-size: .87rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body :is(.form-control, .form-select):focus {
+    border-color: var(--teal, #087f8c);
+    box-shadow: 0 0 0 3px rgba(8, 127, 140, .12);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body :is(.form-control, .form-select)::placeholder {
+    color: #87989b;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body .form-check {
+    min-height: 1.5rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body .form-check-label {
+    color: #465f66;
+    font-size: .82rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-body .form-check-input {
+    width: 1rem;
+    height: 1rem;
+    margin-top: .15rem;
+    accent-color: var(--teal, #087f8c);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-reader-wrap {
+    min-width: 0;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-reader {
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid #e6e3da;
+    border-radius: 3px;
+    box-shadow: 0 7px 22px rgba(40, 48, 48, .09);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-reader.mobile {
+    width: min(100%, 390px);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-card > .news-compose-card-head {
+    padding-top: .2rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-card .btn-group {
+    gap: .3rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-card .btn-group .btn {
+    min-height: 34px;
+    padding: .35rem .65rem;
+    border-color: #cad9d7;
+    border-radius: 6px !important;
+    color: #49646a;
+    background: transparent;
+    font-size: .75rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-card .btn-group .btn.active {
+    border-color: #a9c9c1;
+    color: #205b56;
+    background: #eaf3f0;
+    box-shadow: none;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .announcement-image-editor {
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .announcement-image-preview {
+    border-radius: 5px;
+    background: #f0f3ef;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .announcement-image-placeholder {
+    min-height: 116px;
+    border: 1px dashed #c6d5d0;
+    border-radius: 5px;
+    color: #72847e;
+    background: #f5f8f5;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .announcement-image-url {
+    padding: .7rem 0 0;
+    border: 0;
+    background: transparent;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element-list {
+    gap: .25rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element {
+    min-height: 42px;
+    padding: .4rem .45rem;
+    border: 0;
+    border-radius: 5px;
+    color: #3b5960;
+    background: transparent;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element:hover,
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element.active {
+    border-color: transparent;
+    background: #edf5f2;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element.active {
+    box-shadow: inset 3px 0 var(--teal, #087f8c);
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element-title {
+    font-size: .78rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element-actions button {
+    min-width: 30px;
+    min-height: 30px;
+    color: #55716f;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-element-actions button:hover:not(:disabled) {
+    color: #1e5752;
+    background: #dfece7;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-selected {
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--news-editor-rule);
+    border-radius: 0;
+    background: transparent;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-selected-head {
+    padding: .7rem 0;
+    border: 0;
+    color: #3d5d62;
+    background: transparent;
+    font-size: .78rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-selected-body {
+    padding: 0 0 .8rem;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-selected-body [contenteditable="true"] {
+    border-color: #cbd9d8;
+    border-radius: 6px;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-footer {
+    position: static;
+    gap: .55rem;
+    padding: .9rem 0 0;
+    border-top: 1px solid var(--news-editor-rule);
+    background: transparent;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-footer .btn {
+    min-height: 40px;
+    border-radius: 6px;
+    font-size: .82rem;
+    font-weight: 650;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room .nc-mobile-inspector {
+    display: none;
+}
+
+body.portal-wpreview #pwp-dialog-body .news-control-room :is(button, a, input, select, textarea, [contenteditable="true"]):focus-visible {
+    outline: 2px solid #39817c;
+    outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.1rem;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-main,
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-side {
+        gap: .85rem;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-side {
+        grid-row: 2;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-main {
+        grid-row: 1;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-reader {
+        min-height: 0;
+        padding: 1.1rem;
+    }
+}
+
+@media (max-width: 575px) {
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-heading {
+        align-items: flex-start;
+        gap: .65rem;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-heading h2 {
+        font-size: 1.55rem;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-preview-badge {
+        white-space: normal;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-card-head {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-reader {
+        padding: .9rem;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-footer {
+        position: sticky;
+        bottom: -1px;
+        z-index: 2;
+        flex-wrap: wrap;
+        margin: .25rem -1rem -1rem;
+        padding: .7rem 1rem;
+        background: #f7faf9;
+    }
+
+    body.portal-wpreview #pwp-dialog-body .news-control-room .news-compose-footer .btn {
+        flex: 1 1 auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.portal-wpreview #pwp-dialog-body .news-control-room *,
+    body.portal-wpreview #pwp-dialog-body .news-control-room *::before,
+    body.portal-wpreview #pwp-dialog-body .news-control-room *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+    }
+}

@@ -4,12 +4,38 @@
     const node = document.getElementById('exp-customer-context');
     if (!node || window.parent === window) return;
     const config = JSON.parse(node.textContent);
-    let admin = true, ready = false, wheel = 0, touch = null;
+    let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
     const nativeFetch = window.fetch.bind(window);
     const path = () => location.pathname + location.search + location.hash;
     const page = () => document.documentElement.dataset.expPage || document.body?.dataset.expPage || 'home';
     const post = (type, extra = {}) => parent.postMessage({scope:'salesman-exp-preview',version:1,
         channel:config.channel,type,path:path(),page:page(),...extra},config.portalOrigin);
+    const editor = window.ExpPreviewInlineEditor?.(post);
+    const header = () => document.querySelector('[data-exp-header],#site-header,header.site-header,body > header') || document.querySelector('header');
+    const headerHeight = () => header()?.getBoundingClientRect().height || 0;
+    const fieldButtons = new Map();
+    function syncFields(){
+        for(const node of document.querySelectorAll('[data-exp-edit="address"]')){
+            let button=fieldButtons.get(node);
+            if(!button){
+                button=document.createElement('button');button.type='button';button.setAttribute('aria-label','Endre adresse på kartet');
+                Object.assign(button.style,{position:'absolute',inset:'0',width:'100%',height:'100%',background:'transparent',border:'0',cursor:'pointer',zIndex:'3'});
+                const label=document.createElement('span');label.textContent='Endre adresse';
+                Object.assign(label.style,{position:'absolute',bottom:'10px',right:'10px',padding:'8px 12px',borderRadius:'6px',background:'#fff',color:'#18374c',boxShadow:'0 2px 12px #17365425'});
+                button.appendChild(label);
+                if(getComputedStyle(node).position==='static')node.style.position='relative';
+                node.appendChild(button);fieldButtons.set(node,button);
+            }
+            button.hidden=!(admin&&canEdit&&editor);
+        }
+    }
+    window.displayAdminHeader=()=>{if(admin)post('displayAdminHeader');};
+    document.addEventListener('keydown',event=>{
+        if(admin&&['Enter',' '].includes(event.key)&&event.target instanceof Element
+            &&event.target.matches('[data-exp-admin-header],[data-exp-logo]')){
+            event.preventDefault();post('displayAdminHeader');
+        }
+    },true);
     const storageKey = 'exp-preview-scroll:'+config.channel;
     const link = value => {
         const url = new URL(value,location.href);
@@ -51,14 +77,23 @@
     };
     document.addEventListener('click', event => {
         if (!(event.target instanceof Element)) return;
+        if(editor?.owns(event.target))return;
+        const logo=event.target.closest('[data-exp-admin-header],[data-exp-logo],header .company-logo,header a img');
+        if(admin&&logo){event.preventDefault();event.stopImmediatePropagation();post('displayAdminHeader');return;}
+        const field=event.target.closest('[data-exp-edit]');
+        if(admin&&canEdit&&field&&editor){
+            event.preventDefault();event.stopImmediatePropagation();editor.select(field);return;
+        }
         const card = event.target.closest('[data-exp-type][data-exp-id]');
         if (admin && card) {
+            if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault(); event.stopImmediatePropagation();
             post('select',{objectType:card.dataset.expType,id:card.dataset.expId});
             return;
         }
         const anchor = event.target.closest('a[href]');
         if (!anchor) return;
+        if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
         const url = link(anchor.href);
         if (!url || anchor.hasAttribute('download')) {
             event.preventDefault(); event.stopImmediatePropagation(); post('blocked'); return;
@@ -77,9 +112,18 @@
         const m = event.data;
         if (event.source !== parent || event.origin !== config.portalOrigin || !m
             || m.scope !== 'salesman-exp-preview' || m.version !== 1 || m.channel !== config.channel) return;
-        if (m.type === 'admin') admin = m.enabled === true;
-        if (m.type === 'reload' && ready) { remember(); location.reload(); }
+        if (m.type === 'admin') {
+            admin = m.enabled === true;canEdit=m.canEdit===true;
+            if(!admin||!canEdit)editor?.cancel();
+            syncFields();
+        }
+        if (typeof m.type==='string'&&m.type.startsWith('edit-')) editor?.receive(m);
+        if (m.type === 'reload' && ready) {
+            if(editor&&!editor.reload()){post('reload-deferred');return;}
+            remember(); location.reload();
+        }
         if (m.type === 'navigate' && ['home','services'].includes(m.page)) {
+            if(editor&&!editor.canLeave()){post('blocked');return;}
             const anchor = document.querySelector(`a[data-exp-nav="${m.page}"]`);
             const destination = anchor && link(anchor.href);
             if (destination) location.assign(destination.href);
@@ -101,14 +145,17 @@
     window.addEventListener('scroll',()=>{if(ready)remember();},{passive:true});
     window.addEventListener('wheel',event => {
         if (!admin || scrollY > 1 || event.deltaY >= 0) { wheel=0; return; }
-        wheel += Math.min(100,-event.deltaY);
-        if (wheel > 90) { post('pull-top'); wheel=0; }
+        if(performance.now()-lastWheel>500)wheel=0;
+        lastWheel=performance.now();
+        const unit=event.deltaMode===1?16:event.deltaMode===2?innerHeight:1;
+        wheel += Math.min(100,-event.deltaY*unit);
+        if (wheel >= 28) { post('pull-top'); wheel=0; }
     },{passive:true});
     window.addEventListener('touchstart',event=>{
         touch = admin && scrollY <= 1 && event.touches.length === 1 ? event.touches[0].clientY : null;
     },{passive:true});
     window.addEventListener('touchmove',event=>{
-        if (touch !== null && scrollY <= 1 && event.touches[0]?.clientY-touch>85) { post('pull-top'); touch=null; }
+        if (touch !== null && scrollY <= 1 && event.touches[0]?.clientY-touch>36) { post('pull-top'); touch=null; }
     },{passive:true});
     window.addEventListener('load',async () => {
         if (document.fonts?.ready) await document.fonts.ready;
@@ -120,7 +167,9 @@
             }
         } catch {}
         ready=true;
-        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked});
+        syncFields();
+        if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',{headerHeight:headerHeight()})).observe(header());
+        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,headerHeight:headerHeight()});
     },{once:true});
     setTimeout(()=>{ post('error',{message:'Preview-tillatelsen er utløpt. Koble til på nytt fra portalen.'}); },Math.max(0,config.expiresAt*1000-Date.now()));
 })();

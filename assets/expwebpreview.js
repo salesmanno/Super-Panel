@@ -12,16 +12,26 @@
     const legacy = document.getElementById('exp-preview-legacy');
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
+    let inlineDirty=false;
+    const inlineRequests = new Map();
     let timeout, expiryTimer, reloadTimer, lastLocation = '/', lastPage = 'home', pendingRefresh = false;
     const nativeFetch = window.fetch.bind(window);
-    const account = root.querySelector('.pwp-account');
-    if (account) root.appendChild(account);
+    root.querySelector('.pwp-account')?.remove();
     const brand = data.company?.header_bg_color;
+    const contentEditingAllowed = data.is_supervisor === true || data.modules?.some(module=>module.module_key==='ditt_nettsted');
     if (brand && CSS.supports('color', brand)) document.documentElement.style.setProperty('--exp-brand', brand);
     function notifyLoginRender(state) {
         if (window.parent !== window) window.parent.postMessage({
             scope:'salesman-login-render', version:1, state
         }, location.origin);
+    }
+    function notify(message) {
+        let node=document.getElementById('exp-preview-notice');
+        if(!node){node=document.createElement('p');node.id='exp-preview-notice';node.setAttribute('role','alert');root.appendChild(node);}
+        node.textContent=message;
+        node.hidden=false;
+        clearTimeout(notify.timeout);
+        notify.timeout=setTimeout(()=>{node.hidden=true;},6500);
     }
     function tell(type, detail = {}) {
         if (!connection) return;
@@ -37,7 +47,7 @@
         status.textContent = message;
         retry.hidden = false;
         if (legacy) legacy.hidden = false;
-        badge.textContent = 'Tilkobling ikke bekreftet';
+        badge.textContent = disabled ? 'kundemodus' : 'admin';
         notifyLoginRender('error');
     }
     function wait(message) {
@@ -52,6 +62,7 @@
     async function start() {
         if (starting) return;
         starting = true; ready = false;
+        inlineRequests.clear();inlineDirty=false;
         frame.hidden = true;
         wait('Bekrefter bedrift og oppretter en sikker forbindelse.');
         try {
@@ -88,8 +99,10 @@
         document.getElementById('pwp-create-menu').hidden = true;
         document.getElementById('pwp-new').setAttribute('aria-expanded','false');
         if (ready) {
-            tell('admin', {enabled:!disabled});
-            badge.textContent = disabled ? 'Kundemodus · uten telling' : 'Admin · uten telling';
+            tell('admin', {enabled:!disabled,canEdit:!!contentEditingAllowed && window.PortalLivePreview?.editingMode?.()!=='read'});
+            badge.textContent = disabled ? 'kundemodus' : 'admin';
+            const trigger = document.getElementById('exp-preview-badge');
+            if (trigger instanceof HTMLButtonElement) trigger.disabled = disabled;
         }
     }
     function refresh() {
@@ -126,16 +139,57 @@
             } catch { /* Ignore malformed navigation, never use it as a destination. */ }
         }
         if (m.type === 'error') fail(typeof m.message === 'string' ? m.message.slice(0,300) : 'Kundesiden kunne ikke lastes.');
-        if (m.type === 'pull-top' && !disabled) root.querySelector('[data-pwp-admin-open]')?.click();
+        if(m.type==='reload-deferred'&&ready){
+            clearTimeout(timeout);
+            loading.hidden=true;
+        }
+        if (['pull-top','displayAdminHeader'].includes(m.type) && !disabled) {
+            if (window.PortalAdminHeader) window.PortalAdminHeader.open();
+            else root.querySelector('[data-pwp-admin-open]')?.click();
+        }
+        if (['ready','layout'].includes(m.type) && Number.isFinite(m.headerHeight) && m.headerHeight >= 24 && m.headerHeight <= 480) {
+            root.style.setProperty('--pwp-preview-header-height', `${m.headerHeight}px`);
+        }
         if (m.type === 'blocked') {
-            badge.textContent = 'Forhåndsvisning · innsending er sperret';
+            notify('Innsending er sperret i forhåndsvisningen.');
+        }
+        if(m.type==='editing-state'){
+            inlineDirty=m.dirty===true;
+            if(m.active===false)inlineRequests.clear();
+        }
+        if(m.type==='reload-request'&&ready)refresh();
+        if (m.type === 'edit-field' && ready && !disabled && ['about','address'].includes(m.kind)
+            && typeof m.requestId==='string' && m.requestId.length<=80) {
+            try {
+                if (!contentEditingAllowed) throw new Error('Du har ikke tilgang til bedriftsinnstillingene.');
+                const values = await window.PortalPreviewContent.load();
+                inlineRequests.clear();
+                inlineRequests.set(m.requestId,{kind:m.kind,expires:Date.now()+600000,busy:false});
+                tell('edit-start',{kind:m.kind,requestId:m.requestId,values});
+            } catch(error) {tell('edit-result',{requestId:m.requestId,success:false,message:error.message});}
+        }
+        if (m.type === 'edit-save' && ready && !disabled && ['about','address'].includes(m.kind)
+            && typeof m.requestId==='string' && m.requestId.length<=80 && m.values && typeof m.values==='object') {
+            const active=inlineRequests.get(m.requestId);
+            try {
+                if (!contentEditingAllowed) throw new Error('Du har ikke tilgang til bedriftsinnstillingene.');
+                if(!active||active.kind!==m.kind||active.expires<Date.now())throw new Error('Åpne redigeringen på nytt.');
+                if(active.busy)return;
+                active.busy=true;
+                await window.PortalPreviewContent.save(m.kind,m.values);
+                inlineRequests.delete(m.requestId);
+                tell('edit-result',{requestId:m.requestId,success:true});
+            } catch(error) {
+                if(active)active.busy=false;
+                tell('edit-result',{requestId:m.requestId,success:false,message:error.message});
+            }
         }
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
             && ['news','events','rental','membership','sales','reservations'].includes(m.objectType)) {
             try {
                 await window.PortalLivePreview.open(m.objectType, m.id);
             } catch (error) {
-                badge.textContent = error.message || 'Objektet kunne ikke åpnes.';
+                notify(error.message || 'Objektet kunne ikke åpnes.');
             }
         }
     });
@@ -178,9 +232,19 @@
             if (ready) tell('navigate',{page:event.detail.page});
         }
     });
+    document.addEventListener('exp-preview:mode',event=>{
+        if (ready) tell('admin',{enabled:!disabled,canEdit:!!contentEditingAllowed&&event.detail.mode==='edit'});
+    });
+    document.addEventListener('exp-preview:before-mode',event=>{
+        if(event.detail.mode==='edit')return;
+        if(inlineDirty&&!confirm('Du har ulagrede endringer. Vil du forkaste dem?')){event.preventDefault();return;}
+        tell('edit-cancel');
+    });
     document.getElementById('exp-preview-disable').addEventListener('click', () => {
         if (document.getElementById('pwp-dialog')?.open) return;
         if (!window.PortalWorkspace?.canLeaveSettings()) return;
+        if(inlineDirty&&!confirm('Du har ulagrede endringer. Vil du forkaste dem?'))return;
+        tell('edit-cancel');
         window.PortalLivePreview?.leaveSettings(lastPage);
         root.querySelector('[data-pwp-admin-close]')?.click();
         enable(false);

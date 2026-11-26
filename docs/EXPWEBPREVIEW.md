@@ -40,6 +40,7 @@ Kopier filene i `docs/expwebpreview-customer/` til en mappe `/__expwebpreview/` 
 - `bootstrap.php`
 - `entry.php`
 - `bridge.js`
+- `inline-editor.js`
 - Kopier `config.example.php` til `config.php`.
 
 Sett `portal_origin` til den nøyaktige, betrodde portaladressen. Ikke bestem den fra innkommende Origin/Referer.
@@ -121,6 +122,26 @@ Sett `<html data-exp-page="home">` / `"services"` etter gjeldende side. For deta
 HTML-escape markørverdiene med eksisterende praksis.
 Med Admin PÅ stoppes kundens ordinære klikk før riktig adminhandling åpnes. Med Disable går de ordinære lenkene gjennom.
 
+#### Header, Om oss-tekst og kart
+
+Legg disse markørene på de eksisterende elementene, uten å bygge om kundesiden:
+
+```html
+<header data-exp-header>… <a href="/" data-exp-logo>Eksisterende firmalogo</a> …</header>
+<div data-exp-edit="about">Eksisterende Om oss-tekst</div>
+<div data-exp-edit="address">Eksisterende kart eller kart-iframe</div>
+```
+
+`data-exp-header` skal omfatte den faktiske headeren som adminlaget skal dekke. Broen måler høyden ved innlasting og ved størrelsesendring. Klikk på logo, `displayAdminHeader()` eller en kort oppoverbevegelse fra sidens topp åpner adminlaget. Vanlig scrolling nedover skal ikke åpne det.
+
+Merk bare tekstområdet med `data-exp-edit="about"`, ikke hele Om oss-siden. I administrativ redigeringsmodus kan teksten redigeres på stedet med Lagre/Avbryt. Kartets wrapper får «Endre adresse», som åpner gateadresse, postnummer, poststed og land direkte ved kartet. Disse feltene sendes til portalen; kundesidens egne API-er får fortsatt ikke skriverettigheter i preview.
+
+Portalen bruker `/api/portal_preview_content.php`, eksisterende innlogging, bedrifts-/modultilgang og CSRF-kontroll. Teksten lagres i `tenant_companies.about_us`, adressen i `tenant_companies.address_street`, `address_zip`, `address_city`, `address_country`. Bruk disse samme kildene når teksten og kartadressen rendres. Ingen nye kolonner trengs. Vanlig Om oss-innhold sendes som ren tekst ved redigering; en uendret eksisterende HTML-verdi beholdes ved uendret lagring.
+
+Escape ren tekst ved HTML-rendering med eksisterende sikre funksjoner; ikke kjør eller sett ny tekst direkte som HTML. Bygg kartadressen med korrekt URL-koding, ikke ubehandlet strengkonkatenering.
+
+Oppdater både `bootstrap.php`, `bridge.js` og den nye `inline-editor.js` på kundesiden. Det holder ikke å oppdatere bare portalen. Med Disable eller Se på skal tekst og kart ikke få redigeringskontroller. Ulagret redigering skal ikke bli overskrevet av automatisk refresh.
+
 ### 6. Injiser broen FØR kundesidens egne skript
 
 Etter gyldig serverkontroll, i `<head>`:
@@ -155,6 +176,7 @@ Hvis rammeverket bruker andre origins for API-er må de tilpasses eksplisitt –
 - Test nytt arrangement, skjuling, prioritet, pris-/fordelsendring og nettsideinnstillinger. Kundesiden skal hente ferske data, samme adresse og gjenopprettet scroll; øya skal beholde sin tilstand.
 - Test Avbryt, uendret lagring og feilet lagring: ingen oppfriskning.
 - Test mobil og desktop; Enable skal bare vises mens øya er deaktivert, og da ikke forsvinne når kundesiden scroller eller footeren endres.
+- Test logo-/scrollåpning og dynamisk headerhøyde, inline tekstlagring, kartets adressefelter, Avbryt, feilet lagring og uendret lagring. Bekreft at brukere uten nettsidetilgang ikke kan lagre.
 
 ## Gjenstående installasjonsavhengighet
 

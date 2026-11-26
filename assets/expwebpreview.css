@@ -18,12 +18,13 @@
 #exp-preview-retry { border:0; padding:12px 24px; border-radius:999px; background:#173654; color:white; font:700 13px "DM Sans","Segoe UI",sans-serif; cursor:pointer; margin-top:15px; }
 #exp-preview-legacy { margin-top:16px; color:#173654; font-weight:700; text-underline-offset:4px; }
 #exp-preview-legacy:focus-visible { outline:3px solid #72b8f2; outline-offset:4px; }
+#exp-preview-notice { position:fixed; z-index:1042; top:calc(var(--pwp-preview-header-height,80px) + 12px); left:16px; max-width:calc(100vw - 32px); box-sizing:border-box; padding:12px 16px; border:1px solid #d3b58d; border-radius:8px; color:#633b17; background:#fff8ed; box-shadow:0 3px 18px #17365420; font:500 13px/1.5 "DM Sans","Segoe UI",sans-serif; }
 .portal-expwebpreview #portal-website-preview .pwp-island { bottom:calc(30px + env(safe-area-inset-bottom)); z-index:1040; max-width:calc(100vw - 22px); overflow-x:auto; }
 #portal-website-preview .pwp-island #exp-preview-disable { border-left:1px solid #ffffff40; border-radius:0 999px 999px 0; color:#bacddd; }
 #exp-preview-enable { position:fixed; top:calc(14px + env(safe-area-inset-top)); right:16px; z-index:1041; display:none; align-items:center; gap:14px; border:1px solid #ffffff90; border-radius:999px; padding:11px 16px; color:#fff; background:#173654f2; box-shadow:0 4px 18px #10293d30; font:700 12px "DM Sans","Segoe UI",sans-serif; cursor:pointer; }
 .exp-is-disabled #exp-preview-enable { display:flex; }
 #exp-preview-enable:focus-visible,#exp-preview-retry:focus-visible { outline:3px solid #72b8f2; outline-offset:3px; }
-#exp-preview-badge { position:fixed; left:16px; top:calc(18px + env(safe-area-inset-top)); z-index:1034; pointer-events:none; display:flex; gap:7px; align-items:center; padding:7px 11px; border-radius:99px; border:1px solid #d7e4ec; background:#ffffffed; color:#365369; box-shadow:0 2px 12px #17365412; font:600 10px "DM Sans","Segoe UI",sans-serif; }
+#exp-preview-badge { position:fixed; left:16px; top:calc(18px + env(safe-area-inset-top)); z-index:1034; cursor:pointer; display:flex; gap:7px; align-items:center; padding:7px 11px; border-radius:99px; border:1px solid #d7e4ec; background:#ffffffed; color:#365369; box-shadow:0 2px 12px #17365412; font:600 10px "DM Sans","Segoe UI",sans-serif; }
 #exp-preview-badge > span:first-child { width:6px; height:6px; border-radius:50%; background:#bd8a3f; }
 .exp-is-ready #exp-preview-badge > span:first-child { background:#36826a; }
 .exp-is-disabled #portal-website-preview .pwp-island,.exp-is-disabled #pwp-create-menu { display:none !important; }

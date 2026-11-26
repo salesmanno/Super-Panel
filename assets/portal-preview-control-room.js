@@ -38,7 +38,7 @@
         lastWheel = now;
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
         wheelDistance += Math.min(120, -event.deltaY * unit);
-        if (wheelDistance >= 64 && !panel.classList.contains('is-open')) setOpen(true);
+        if (wheelDistance >= 28 && !panel.classList.contains('is-open')) setOpen(true);
     }, {passive:true});
     window.addEventListener('touchstart', event => {
         touch = event.touches.length === 1 && atTop() && !excluded(event.target)
@@ -48,21 +48,30 @@
         if (!touch || event.touches.length !== 1) return;
         const point = event.touches[0];
         if (Math.abs(point.clientX - touch.x) > 45 || point.clientY < touch.y || !atTop()) { touch = null; return; }
-        if (point.clientY - touch.y >= 72) { setOpen(true); touch = null; }
+        if (point.clientY - touch.y >= 36) { setOpen(true); touch = null; }
     }, {passive:true});
     window.addEventListener('touchend', () => { touch = null; }, {passive:true});
     window.addEventListener('touchcancel', () => { touch = null; }, {passive:true});
     root.addEventListener('click', event => {
         const open = event.target.closest('[data-pwp-admin-open]');
         if (open) setOpen(true, open);
-        if (event.target.closest('[data-pwp-admin-close]') || (panel.contains(event.target) && event.target.closest('[data-pwp-page]'))) setOpen(false);
+        if (event.target.closest('[data-pwp-admin-close]') || (panel.contains(event.target) && event.target.closest('[data-pwp-page],[data-pwp-open-setting]'))) setOpen(false);
     });
     document.addEventListener('pointerdown', event => {
         if (panel.classList.contains('is-open') && !panel.contains(event.target) && !event.target.closest('[data-pwp-admin-open]')) setOpen(false);
     });
     document.addEventListener('keydown', event => {
+        if (['Enter',' '].includes(event.key) && event.target instanceof Element && event.target.matches('[data-pwp-admin-open]')) {
+            event.preventDefault(); setOpen(true,event.target); return;
+        }
         if (event.key === 'Escape' && panel.classList.contains('is-open')) {
             setOpen(false); event.stopImmediatePropagation();
         }
     }, true);
+    window.PortalAdminHeader = {open:()=>setOpen(true),close:()=>setOpen(false)};
+    window.displayAdminHeader = () => setOpen(true);
+    const header = root.querySelector('.pwp-brand');
+    if (header && !document.body.classList.contains('portal-expwebpreview') && typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => root.style.setProperty('--pwp-preview-header-height', `${header.getBoundingClientRect().height}px`)).observe(header);
+    }
 })();

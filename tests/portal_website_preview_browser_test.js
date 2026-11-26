@@ -3,7 +3,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const chromiumFixture = require('./chromium_fixture');
-const account = spawnSync('php',['-r','$adminName="Test Administrator";include "includes/portal_preview_account.php";'],{encoding:'utf8'});
+const account = spawnSync('php',['-r','$adminName="Test Administrator";$previewData=["company"=>["name"=>"Testbedrift"]];include "includes/portal_preview_control_room.php";'],{encoding:'utf8'});
 if (account.status) throw new Error(account.stderr);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-website-preview-'));
 const fixture = path.join(dir, 'index.html');
@@ -20,9 +20,9 @@ const data = {
   ], errors:[]
 };
 fs.writeFileSync(fixture, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<style>${fs.readFileSync('assets/portal-website-preview.css','utf8')}${fs.readFileSync('assets/portal-preview-settings.css','utf8')}${fs.readFileSync('assets/entity-form-fields.css','utf8')}</style>
+<style>${fs.readFileSync('assets/portal-website-preview.css','utf8')}${fs.readFileSync('assets/portal-preview-settings.css','utf8')}${fs.readFileSync('assets/portal-admin-header.css','utf8')}${fs.readFileSync('assets/portal-news-editor.css','utf8')}${fs.readFileSync('assets/entity-form-fields.css','utf8')}</style>
 <body class="portal-wpreview">
-<section id="portal-website-preview"><header class="pwp-brand"><div class="pwp-brand-identity"><img id="pwp-logo" hidden><strong id="pwp-company-name"></strong></div>${account.stdout}</header>
+<section id="portal-website-preview">${account.stdout}<header class="pwp-brand"><div class="pwp-brand-identity"><img id="pwp-logo" data-pwp-admin-open hidden><strong id="pwp-company-name"></strong></div></header>
 <nav class="pwp-site-nav"><button data-pwp-page="home">Hjem</button><button data-pwp-page="services">Tjenester</button><button data-pwp-page="about">Om oss</button></nav>
 <div id="pwp-errors"></div><div id="pwp-content" style="min-height:1200px"></div><footer><span id="pwp-footer-company"></span><span id="pwp-contact"></span></footer>
 <div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button data-pwp-mode="benefits">Fordeler</button><button data-pwp-mode="fields">Skjemafelt</button><button id="pwp-new">＋ Ny</button></div>
@@ -73,7 +73,7 @@ document.getElementById('member-plan-filter').addEventListener('change',event=>{
 document.getElementById('fixture-members').textContent=event.target.value==='plan-member'?'Medlem ordinær':'Medlem ordinær, Medlem Styre';
 });
 document.querySelectorAll('#news-create-tab,#subtabs-events a,[data-bs-target="#createPlanModal"],#sales-new-product').forEach(b=>b.onclick=e=>{e.preventDefault();actions.push(b.id||b.getAttribute('href')||b.dataset.bsTarget)});
-</script><script>${fs.readFileSync('assets/portal-preview-workspace.js','utf8')}</script><script>${fs.readFileSync('assets/portal-website-preview.js','utf8')}</script>`);
+</script><script>${fs.readFileSync('assets/portal-preview-control-room.js','utf8')}</script><script>${fs.readFileSync('assets/portal-preview-workspace.js','utf8')}</script><script>${fs.readFileSync('assets/portal-website-preview.js','utf8')}</script>`);
 const checks = `(async()=>{
  const assert=(v,m)=>{if(!v)throw Error(m)};
  const click=s=>document.querySelector(s).click();
@@ -143,15 +143,16 @@ const checks = `(async()=>{
   assert(document.getElementById('pwp-dialog').open&&document.getElementById('pwp-dialog-title').textContent.includes('Fordeler offer-rental'),'Benefits must use the shared window for this product');
   click('[data-pwp-mode="read"]');click('[data-service-id="offer-rental"]');await tick();
   assert(actions.includes('read-rental:rental-one'),'Read rental must show that exact object');
-  assert(document.querySelector('.pwp-header-logout')&&!document.querySelector('.pwp-site-nav a[href*="logout"]'),'Logout is not exclusively in the header');
+  assert(document.querySelector('#pwp-control-room a[href*="logout"]')&&!document.querySelector('.pwp-site-nav a[href*="logout"]'),'Logout is not exclusively in the administrative header');
   const island=document.querySelector('.pwp-island').getBoundingClientRect();
   assert(island.left>=0&&island.right<=innerWidth,'Action island overflows on mobile');
   assert(island.height<52,'Action island no longer matches compact single-row mockup');
-  click('.pwp-account summary');
-  assert(document.querySelector('.pwp-account').open,'User menu did not open');
-  assert(getComputedStyle(document.querySelector('.pwp-header-logout')).textDecorationLine==='none','Logout should be a menu action, not an underlined bare link');
-  document.querySelector('.pwp-account summary').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-  assert(!document.querySelector('.pwp-account').open,'Escape did not close account menu');
+  assert(!document.querySelector('.pwp-account'),'Round floating account button must be absent');
+  displayAdminHeader();
+  assert(document.getElementById('pwp-control-room').classList.contains('is-open'),'Explicit admin header opener failed');
+  assert(Math.abs(document.getElementById('pwp-control-room').getBoundingClientRect().height-document.querySelector('.pwp-brand').getBoundingClientRect().height)<2,'Admin header must follow measured preview header height');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert(!document.getElementById('pwp-control-room').classList.contains('is-open'),'Escape did not close admin header');
   click('[data-pwp-page="about"]');await tick();
   assert(document.querySelector('.pwp-settings-layout'),'About must render the integrated settings workspace');
   assert(document.querySelector('.pwp-island').inert,'Island should not receive focus on About');

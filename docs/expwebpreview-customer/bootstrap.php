@@ -111,5 +111,6 @@ function expCustomerClient(): void {
         'expiresAt'=>$context['expires_at'],'trackingSuppressed'=>true,'writesBlocked'=>true];
     echo '<script id="exp-customer-context" type="application/json">',
         json_encode($client,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT),'</script>',
+        '<script src="/__expwebpreview/inline-editor.js"></script>',
         '<script src="/__expwebpreview/bridge.js"></script>';
 }

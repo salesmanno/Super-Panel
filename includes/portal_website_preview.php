@@ -11,6 +11,8 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
 <link rel="stylesheet" href="/assets/portal-website-preview.css?v=<?= filemtime(__DIR__.'/../assets/portal-website-preview.css') ?>">
 <link rel="stylesheet" href="/assets/entity-form-fields.css?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.css') ?>">
 <link rel="stylesheet" href="/assets/portal-preview-settings.css?v=<?= filemtime(__DIR__.'/../assets/portal-preview-settings.css') ?>">
+<link rel="stylesheet" href="/assets/portal-admin-header.css?v=<?= filemtime(__DIR__.'/../assets/portal-admin-header.css') ?>">
+<link rel="stylesheet" href="/assets/portal-news-editor.css?v=<?= filemtime(__DIR__.'/../assets/portal-news-editor.css') ?>">
 <section id="portal-website-preview" aria-label="Kundesidelignende administrasjon">
     <?php if ($previewData['experimental']): ?>
     <link rel="stylesheet" href="/assets/expwebpreview.css?v=<?= filemtime(__DIR__.'/../assets/expwebpreview.css') ?>">
@@ -27,12 +29,11 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
         </section>
     </div>
     <button type="button" id="exp-preview-enable" aria-label="Enable – vis kontrolløya og aktiver admin">Enable <span aria-hidden="true">↗</span></button>
-    <div id="exp-preview-badge"><span></span><span id="exp-preview-state">Kobler til</span></div>
+    <button type="button" id="exp-preview-badge" data-pwp-admin-open aria-controls="pwp-control-room" aria-expanded="false"><span aria-hidden="true"></span><span id="exp-preview-state">admin</span></button>
     <?php endif; ?>
     <?php include __DIR__.'/portal_preview_control_room.php'; ?>
     <header class="pwp-brand">
-        <div class="pwp-brand-identity"><img id="pwp-logo" alt="" hidden><strong id="pwp-company-name"></strong></div>
-        <?php include __DIR__ . '/portal_preview_account.php'; ?>
+        <div class="pwp-brand-identity"><img id="pwp-logo" alt="Åpne administrasjon" data-pwp-admin-open role="button" tabindex="0" hidden><strong id="pwp-company-name"></strong></div>
     </header>
     <nav class="pwp-site-nav" aria-label="Sidenavigasjon">
         <button type="button" data-pwp-page="about">Om oss</button>

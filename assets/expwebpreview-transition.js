@@ -19,7 +19,7 @@
     frame.setAttribute('aria-hidden', 'true');
     Object.assign(frame.style, {
         position:'fixed', inset:'0', width:'100%', height:'100%', border:'0',
-        opacity:'0', pointerEvents:'none', background:'transparent'
+        opacity:'0', pointerEvents:'none', background:'transparent', zIndex:'1'
     });
     let settled = false, shown = false, failed = false;
     const timeout = setTimeout(() => {
@@ -33,12 +33,24 @@
         clearTimeout(timeout);
         const progress = document.querySelector('.progress-bar-fill');
         if (progress) progress.style.width = '100%';
-        animation.hidden = true;
-        frame.inert = false;
-        frame.removeAttribute('aria-hidden');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const duration = reduced ? 0 : 420;
+        animation.style.position = 'relative';
+        animation.style.zIndex = '2';
+        animation.style.pointerEvents = 'none';
+        frame.style.transition = `opacity ${duration}ms ease`;
         frame.style.opacity = '1';
-        frame.style.pointerEvents = 'auto';
-        document.body.style.display = 'block';
+        const finish = () => {
+            animation.hidden = true;
+            frame.inert = false;
+            frame.removeAttribute('aria-hidden');
+            frame.style.pointerEvents = 'auto';
+            document.body.style.display = 'block';
+        };
+        if (duration && typeof animation.animate === 'function') {
+            animation.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-6px)'}],
+                {duration,easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'}).finished.then(finish,finish);
+        } else finish();
         document.title = frame.contentDocument?.title || 'Bedriftsportal';
         // No navigation: the same dashboard and customer DOM remain alive.
         history.replaceState(null, '', '/pages/company_dashboard.php');

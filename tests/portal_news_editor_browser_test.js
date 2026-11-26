@@ -18,7 +18,7 @@ for (const file of ['announcement_ranking','news_video']) {
   moduleHtml=moduleHtml.replace(`<script src="/assets/${file}.js"></script>`,`<script>${fs.readFileSync(`assets/${file}.js`,'utf8')}</script>`);
 }
 fs.writeFileSync(path.join(dir,'fixture.html'),`<!doctype html><meta charset="utf-8">
-<style>${fs.readFileSync('assets/portal-website-preview.css','utf8')}</style>
+<style>${fs.readFileSync('assets/portal-website-preview.css','utf8')}${fs.readFileSync('assets/portal-news-editor.css','utf8')}</style>
 <body class="portal-wpreview"><section id="portal-website-preview" style="--pwp-body:#e4effa;--pwp-header:#254f85;--pwp-text:#fff">
 <header class="pwp-site-header"><img id="pwp-logo"><span id="pwp-company-name"></span></header>
 <nav class="pwp-site-nav"><button data-pwp-page="home">Hjem</button><button data-pwp-page="services">Tjenester</button></nav>
@@ -51,6 +51,8 @@ const checks=`(async()=>{
  const modal=document.getElementById('pwp-dialog');
  check(modal.open,'Real news editor failed to open');
  check(modal.contains(original),'Editor must be the original form, not a copy');
+  check(document.getElementById('news-create-panel').parentElement.id==='pwp-dialog-body','News editor must be directly inside the common window, without a nested wrapper');
+  check(getComputedStyle(document.querySelector('.news-compose-heading')).display==='none','Duplicate editor title should not create another nested header');
  check(document.getElementById('announcement-id').value==='real-story','Wrong news story loaded');
  const box=modal.getBoundingClientRect();
  check(box.top>=0&&box.bottom<=innerHeight&&box.left>=0&&box.right<=innerWidth,'Dialog is outside viewport: '+JSON.stringify({top:box.top,bottom:box.bottom,left:box.left,right:box.right,width:innerWidth,height:innerHeight}));
