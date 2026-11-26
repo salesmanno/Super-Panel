@@ -21,7 +21,7 @@ class PreviewModeDatabase extends PDO {
 function expectPreview(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
-foreach (['wpreview'=>'wpreview', 'legacy'=>'legacy', 'WPREVIEW'=>'legacy', ''=>'legacy', 'other'=>'legacy'] as $value=>$expected) {
+foreach (['wpreview'=>'wpreview', 'expwebpreview'=>'expwebpreview', 'legacy'=>'legacy', 'WPREVIEW'=>'legacy', ''=>'legacy', 'other'=>'legacy'] as $value=>$expected) {
     $db = new PreviewModeDatabase($value);
     expectPreview(portalViewMode($db, 'test-admin') === $expected, 'Incorrect opt-in behaviour');
     expectPreview($db->statement->bound === ['test-admin'], 'Must read the authenticated user');

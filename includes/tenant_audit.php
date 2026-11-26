@@ -242,6 +242,9 @@ function tenantAuditRecord(
             json_encode($safeAfter, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             in_array($outcome, ['failed','rolled_back'], true) ? 'error' : 'info', $module,
         ]);
+        if ($outcome === 'success' && $before !== $after && method_exists($db, 'markWebsitePreviewChanged')) {
+            $db->markWebsitePreviewChanged();
+        }
     } catch (Throwable $error) {
         // Do not expose SQL parameters, exception strings, or sensitive values.
         error_log('Tenant audit write failed; resource=' . $resource . '; audit_ref=' . $id);

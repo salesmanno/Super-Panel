@@ -6,11 +6,28 @@ $previewData = portalWebsitePreviewData($db, (string)$_SESSION['company_id'], $a
 $previewData['payment_csrf'] = entityFormCsrfToken();
 $previewKeys = array_column($previewData['modules'], 'module_key');
 $previewData['is_supervisor'] = $isSupervisor;
+$previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
 ?>
 <link rel="stylesheet" href="/assets/portal-website-preview.css?v=<?= filemtime(__DIR__.'/../assets/portal-website-preview.css') ?>">
 <link rel="stylesheet" href="/assets/entity-form-fields.css?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.css') ?>">
 <link rel="stylesheet" href="/assets/portal-preview-settings.css?v=<?= filemtime(__DIR__.'/../assets/portal-preview-settings.css') ?>">
 <section id="portal-website-preview" aria-label="Kundesidelignende administrasjon">
+    <?php if ($previewData['experimental']): ?>
+    <link rel="stylesheet" href="/assets/expwebpreview.css?v=<?= filemtime(__DIR__.'/../assets/expwebpreview.css') ?>">
+    <div id="exp-preview-stage">
+        <iframe id="exp-preview-frame" name="exp-preview-frame" title="Bedriftens faktiske kundeside – tellingsfri forhåndsvisning"
+            referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" hidden></iframe>
+        <section id="exp-preview-loading" role="status" aria-live="polite">
+            <div class="exp-loader-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+            <p class="exp-eyebrow">EKTE KUNDESIDE · FORHÅNDSVISNING</p>
+            <h1 id="exp-preview-heading">Kobler til nettsiden</h1>
+            <p id="exp-preview-status">Oppretter en sikker, tellingsfri visning.</p>
+            <button type="button" id="exp-preview-retry" hidden>Prøv igjen</button>
+        </section>
+    </div>
+    <button type="button" id="exp-preview-enable" aria-label="Enable – vis kontrolløya og aktiver admin">Enable <span aria-hidden="true">↗</span></button>
+    <div id="exp-preview-badge"><span></span><span id="exp-preview-state">Kobler til</span></div>
+    <?php endif; ?>
     <?php include __DIR__.'/portal_preview_control_room.php'; ?>
     <header class="pwp-brand">
         <div class="pwp-brand-identity"><img id="pwp-logo" alt="" hidden><strong id="pwp-company-name"></strong></div>
@@ -35,6 +52,9 @@ $previewData['is_supervisor'] = $isSupervisor;
         <button type="button" data-pwp-mode="payments" aria-pressed="false" hidden>Betalingsmetoder</button>
         <button type="button" id="pwp-new" aria-expanded="false" aria-controls="pwp-create-menu">＋ Ny</button>
         <button type="button" data-pwp-island-step="1" aria-label="Neste handlinger">›</button>
+        <?php if ($previewData['experimental']): ?>
+        <button type="button" id="exp-preview-disable" aria-label="Disable – skjul kontrolløya og bruk kundesiden">Disable</button>
+        <?php endif; ?>
     </div>
     <div id="pwp-create-menu" class="pwp-create-menu" aria-label="Opprett tjeneste" hidden></div>
     <script type="application/json" id="pwp-data"><?= json_encode($previewData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>

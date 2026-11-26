@@ -13,6 +13,7 @@ module.exports = async function chromiumFixture(fixture, checks, widths, options
     let browser, socket;
     try {
         browser = spawn('/repl/tools/bin/chromium', ['--headless','--no-sandbox','--disable-dev-shm-usage',
+            ...(options.ignoreCertificateErrors ? ['--ignore-certificate-errors'] : []),
             '--remote-debugging-port=0','--user-data-dir='+path.join(dir,'profile'),'about:blank']);
         const url = await new Promise((resolve,reject) => {
             let log = '';

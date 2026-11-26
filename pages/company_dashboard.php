@@ -413,8 +413,8 @@ try {
     <link rel="stylesheet" href="../assets/dashboard-module-theme.css">
     <link rel="stylesheet" href="/assets/portal-overview.css">
 </head>
-<body class="<?= $portalMode === 'wpreview' ? 'portal-wpreview' : '' ?>" data-company-id="<?= htmlspecialchars((string)($_SESSION['company_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-admin-id="<?= htmlspecialchars((string)($_SESSION['tenant_admin_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-    <?php if ($portalMode === 'wpreview') include __DIR__ . '/../includes/portal_website_preview.php'; ?>
+<body class="<?= in_array($portalMode, ['wpreview','expwebpreview'], true) ? 'portal-wpreview' : '' ?><?= $portalMode === 'expwebpreview' ? ' portal-expwebpreview' : '' ?>" data-company-id="<?= htmlspecialchars((string)($_SESSION['company_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-admin-id="<?= htmlspecialchars((string)($_SESSION['tenant_admin_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+    <?php if (in_array($portalMode, ['wpreview','expwebpreview'], true)) include __DIR__ . '/../includes/portal_website_preview.php'; ?>
     <div id="portal-legacy">
     <!-- Navigation -->
     <nav class="navbar navbar-gradient navbar-dark">
@@ -1861,7 +1861,7 @@ try {
     <?php include __DIR__ . '/../includes/toast_notification.php'; ?>
     <script src="/assets/image-upload.js" defer></script>
     </div>
-    <?php if ($portalMode === 'wpreview'): ?>
+    <?php if (in_array($portalMode, ['wpreview','expwebpreview'], true)): ?>
     <?php if (!array_intersect(['events','rental','sales'], $previewKeys)): ?>
     <script src="/assets/entity-form-fields.js?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.js') ?>" defer></script>
     <?php endif; ?>
@@ -1869,6 +1869,9 @@ try {
     <script src="/assets/portal-preview-control-room.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-control-room.js') ?>" defer></script>
     <script src="/assets/portal-preview-workspace.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-workspace.js') ?>" defer></script>
     <script src="/assets/portal-website-preview.js?v=<?= filemtime(__DIR__.'/../assets/portal-website-preview.js') ?>" defer></script>
+    <?php if ($portalMode === 'expwebpreview'): ?>
+    <script src="/assets/expwebpreview.js?v=<?= filemtime(__DIR__.'/../assets/expwebpreview.js') ?>" defer></script>
+    <?php endif; ?>
     <?php endif; ?>
 </body>
 </html>

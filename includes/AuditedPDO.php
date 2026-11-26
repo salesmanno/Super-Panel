@@ -17,6 +17,11 @@ final class AuditedPDO extends PDO {
     private string|false|null $applicationInsertId = null;
     private array $pendingAuditChanges = [];
     private array $contextAuditLinks = [];
+    private bool $websitePreviewChanged = false;
+
+    public function markWebsitePreviewChanged(): void {
+        $this->websitePreviewChanged = true;
+    }
 
     public function withAuditLinks(array $links, callable $operation): mixed {
         $previous = $this->contextAuditLinks;
@@ -35,17 +40,26 @@ final class AuditedPDO extends PDO {
     public function beginTransaction(): bool {
         $result = parent::beginTransaction();
         if ($result) $this->pendingAuditChanges = [];
+        if ($result) $this->websitePreviewChanged = false;
         return $result;
     }
     public function commit(): bool {
+        $previewChanged = $this->websitePreviewChanged;
         $result = parent::commit();
         if ($result) $this->pendingAuditChanges = [];
+        if ($result) {
+            $this->websitePreviewChanged = false;
+            if ($previewChanged && PHP_SAPI !== 'cli' && !headers_sent() && !empty($_SESSION['tenant_admin_id'])) {
+                header('X-Portal-Changed: 1');
+            }
+        }
         return $result;
     }
     public function rollBack(): bool {
         $pending = $this->pendingAuditChanges;
         $result = parent::rollBack();
         $this->pendingAuditChanges = [];
+        $this->websitePreviewChanged = false;
         if ($result && $pending) {
             $this->auditDepth++;
             try {

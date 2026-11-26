@@ -12,7 +12,7 @@
     if (toastContainer) document.body.appendChild(toastContainer);
     const menu = document.getElementById('pwp-create-menu');
     const newButton = document.getElementById('pwp-new');
-    let page = 'home', mode = 'read';
+    let page = 'home', mode = data.experimental ? 'edit' : 'read';
     let islandPage = 0;
     function renderIsland() {
         const island = root.querySelector('.pwp-island');
@@ -465,6 +465,17 @@
         else workspace.moduleSurface(key, choices.find(([value]) => value === key)[1], host);
     }
     function render() {
+        if (data.experimental && page !== 'about') {
+            workspace.clearAbout();
+            root.dataset.page = page;
+            content.replaceChildren();
+            renderIsland();
+            const island = root.querySelector('.pwp-island');
+            island.classList.remove('is-faded');
+            island.inert = false;
+            document.dispatchEvent(new CustomEvent('exp-preview:page', {detail:{page}}));
+            return;
+        }
         workspace.clearAbout();
         root.dataset.page = page;
         document.querySelectorAll('[data-pwp-page]').forEach(button => {
@@ -627,7 +638,7 @@
         workspace.show(document.getElementById('news-create-panel'), 'Rediger sak',
             {className:'news-control-room',beforeClose:()=>window.PortalNews.canClose()});
     });
-    document.addEventListener('portal:surface-closed', async () => {
+    async function refreshCatalogue() {
         clearMemberScope();
         const serial = ++refreshSerial;
         try {
@@ -645,6 +656,41 @@
         } catch (error) {
             if (serial === refreshSerial) say(error.message || 'Kunne ikke oppdatere forhåndsvisningen. Last siden på nytt.');
         }
-    });
+    }
+    document.addEventListener('portal:surface-closed', refreshCatalogue);
+    document.addEventListener('exp-preview:catalogue-refresh', refreshCatalogue);
+    if (data.experimental) {
+        window.PortalLivePreview = {
+            async open(type, id) {
+                // Resolve from the server-backed company catalogue, never trust iframe labels.
+                if (type === 'news') {
+                    if (!data.news.some(item => String(item.id) === String(id))) throw new Error('Saken finnes ikke i denne bedriftens publiserte nyheter.');
+                    const trigger = document.createElement('button');
+                    trigger.hidden = true;
+                    trigger.dataset.newsId = String(id);
+                    root.appendChild(trigger);
+                    trigger.click();
+                    trigger.remove();
+                    return;
+                }
+                const item = data.products.find(item => item.module === type && String(item.source_id) === String(id));
+                if (!item || !modules.has(item.module)) throw new Error('Tjenesten er ikke tilgjengelig med dine modultilganger.');
+                return openService(item, mode);
+            },
+            setPage(next) {
+                if (page === 'about') return;
+                page = next === 'services' ? 'services' : 'home';
+                root.dataset.page = page;
+                renderIsland();
+            },
+            leaveSettings(next = 'home') {
+                workspace.clearAbout();
+                page = next === 'services' ? 'services' : 'home';
+                root.dataset.page = page;
+                renderIsland();
+            }
+        };
+        root.querySelectorAll('[data-pwp-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pwpMode === mode)));
+    }
     render();
 })();

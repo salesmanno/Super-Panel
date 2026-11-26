@@ -7,7 +7,8 @@ function portalViewMode(PDO $db, string $adminId): string
     try {
         $query = $db->prepare('SELECT view_mode FROM tenant_admins WHERE id = ? LIMIT 1');
         $query->execute([$adminId]);
-        return $query->fetchColumn() === 'wpreview' ? 'wpreview' : 'legacy';
+        $mode = $query->fetchColumn();
+        return in_array($mode, ['wpreview', 'expwebpreview'], true) ? $mode : 'legacy';
     } catch (PDOException $error) {
         // Older exports may not have received the optional column yet.
         if (($error->errorInfo[1] ?? null) == 1054) {
