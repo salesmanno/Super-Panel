@@ -81,11 +81,11 @@ const customer=https.createServer(tls,(req,res)=>{
     loads++;
     const config={channel,portalOrigin,expiresAt:Math.floor(Date.now()/1000)+1200,trackingSuppressed:true,writesBlocked:true};
     res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
-    res.end(`<!doctype html><html data-exp-page="services"><meta name="viewport" content="width=device-width">
+    res.end(`<!doctype html><html data-exp-page="${new URL(req.url,customerOrigin).searchParams.get('_exp_page')==='about'?'about':'services'}"><meta name="viewport" content="width=device-width">
     <script id="exp-customer-context" type="application/json">${JSON.stringify(config)}</script><script>${inlineEditor}</script><script>${bridge}</script>
     <style>body{margin:0;background:#dfedf9;color:#16364d;font-family:system-ui}header{background:#294f87;color:white;padding:45px 30px}nav{padding:20px;background:white}
     main{padding:35px;max-width:1000px;margin:auto}article{display:flex;gap:22px;padding:25px;border:1px solid #b4c8db;background:#ffffff6b;border-radius:12px;margin-bottom:18px}h1{font-size:30px}article strong{font-size:22px}article .image{width:100px;height:100px;background:#294f8720;border-radius:8px}button{border:0;padding:12px 18px;background:#294f87;color:white;border-radius:6px}a{color:#294f87}</style>
-    <header data-exp-header style="height:96px;box-sizing:border-box;padding:12px"><button data-exp-logo>Testbedrift · logo</button></header><nav><a data-exp-nav="home" href="/">Hjem</a> · <a data-exp-nav="services" href="/services">Tjenester</a></nav>
+    <header data-exp-header style="height:96px;box-sizing:border-box;padding:12px"><button data-exp-logo>Testbedrift · logo</button></header><nav><a data-exp-nav="home" href="/">Hjem</a> · <a data-exp-nav="services" href="/services">Tjenester</a> · <a data-exp-nav="about" href="/?_exp_page=about#map">Om oss</a></nav>
     <main><h1>Tjenester</h1><p>Original visning i en egen origin. Ingen rekonstruerte kundekort.</p>
     <article data-exp-type="events" data-exp-id="event-1" tabindex="0"><div class="image"></div><div><strong>Et arrangement</strong><p>Fredag 27. november · 19:00</p><button id="ordinary">Se arrangement</button></div></article>
     <article><div class="image"></div><div><strong>Utleie</strong><p>Lokaler og tjenester fra bedriften.</p></div></article>
@@ -96,6 +96,10 @@ const customer=https.createServer(tls,(req,res)=>{
     window.addEventListener('message',event=>{
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
       if(event.data.testCommand==='select')document.getElementById('ordinary').click();
+      if(event.data.testCommand==='select-object')parent.postMessage({
+        scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'select',
+        objectType:event.data.objectType,id:event.data.id,path:location.pathname+location.search+location.hash,page:'about'
+      },'${portalOrigin}');
       if(event.data.testCommand==='scroll')scrollTo(0,420);
       if(event.data.testCommand==='logo')document.querySelector('[data-exp-logo]').click();
       if(event.data.testCommand==='wheel'){scrollTo(0,0);dispatchEvent(new WheelEvent('wheel',{deltaY:-30}));}
@@ -204,6 +208,24 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         document.getElementById('exp-preview-enable').click();
         await checkInline();
         check((await metrics()).tracked===0,'inline editing must not write customer counters');
+        for(const objectType of ['about','company_address','staff']){
+            const count=selections.length;
+            command('select-object',{objectType,id:objectType==='staff'?'staff-1':'company'});
+            await wait(()=>selections.length===count+1);
+            check(selections.at(-1).type===objectType,'new customer selection is routed through existing validated channel');
+        }
+        window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'location',page:'about',path:'/?_exp_preview=${channel}&_exp_page=about#map'}}));
+        check(currentPage==='about','customer about page is not mapped to home');
+        const beforeForged=selections.length;
+        for(const bad of [
+            {origin:'https://evil.test',source:frame.contentWindow,channel:'${channel}'},
+            {origin:'${customerOrigin}',source:window,channel:'${channel}'},
+            {origin:'${customerOrigin}',source:frame.contentWindow,channel:'stale-channel'}
+        ])window.dispatchEvent(new MessageEvent('message',{origin:bad.origin,source:bad.source,data:{scope:'salesman-exp-preview',version:1,channel:bad.channel,type:'select',objectType:'staff',id:'staff-1'}}));
+        check(selections.length===beforeForged,'new object types retain origin/source/channel checks');
+        document.dispatchEvent(new CustomEvent('exp-preview:page',{detail:{page:'about'}}));
+        await wait(async()=>{command('report');return window.testState?.path.includes('_exp_page=about')&&window.testState.path.endsWith('#map')});
+        check(currentPage==='about','explicit about navigation remains on the real about page');
         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'error',message:'Fixture connection failed'}}));
         check(!document.getElementById('exp-preview-legacy').hidden,'connection failure offers legacy');
         check(document.getElementById('exp-preview-legacy').target==='_top','legacy opens outside loading wrapper');

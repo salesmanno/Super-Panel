@@ -1,7 +1,7 @@
 .portal-expwebpreview { overflow:hidden; }
 .portal-expwebpreview #portal-website-preview { padding:0; min-height:100dvh; }
 .portal-expwebpreview #portal-website-preview > :is(.pwp-brand,.pwp-site-nav,.pwp-footer,#pwp-content,#pwp-errors) { display:none; }
-.portal-expwebpreview #portal-website-preview[data-page="about"] #pwp-content { display:block; position:fixed; inset:0; max-width:none; overflow:auto; z-index:1033; padding:65px 22px 110px; background:var(--pwp-body-bg,#e0f0fc); }
+.portal-expwebpreview #portal-website-preview[data-settings-open="true"] #pwp-content { display:block; position:fixed; inset:0; max-width:none; overflow:auto; z-index:1033; padding:65px 22px 110px; background:var(--pwp-body-bg,#e0f0fc); }
 #exp-preview-stage { position:fixed; inset:0; background:#edf3f8; }
 #exp-preview-frame { display:block; width:100%; height:100%; border:0; background:white; }
 #exp-preview-frame[hidden] { display:none; }

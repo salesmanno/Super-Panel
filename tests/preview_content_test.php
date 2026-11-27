@@ -7,6 +7,11 @@ contentExpect(previewContentValues(['kind'=>'about','values'=>['about_us'=>$text
 contentExpect(previewContentValues(['kind'=>'about','values'=>['about_us'=>'']])===['about_us'=>''],'Clearing text must work');
 $address=['address_street'=>'  Gate 1  ','address_zip'=>' 0123 ','address_city'=>' Oslo ','address_country'=>' Norge '];
 contentExpect(previewContentValues(['kind'=>'address','values'=>$address])===array_map('trim',$address),'Address normalization failed');
+contentExpect(previewContentValues(['kind'=>'address','values'=>[...$address,'address_state'=>' Vestland ','contact_address'=>' Egen gate ']])===array_map('trim',[...$address,'address_state'=>' Vestland ','contact_address'=>' Egen gate ']),'Explicit address override validation failed');
+$effective=previewContentProjection(['about_us'=>'Firma'],['about_us_content'=>'Nettside'],['contact_address'=>'Kartadresse']);
+contentExpect($effective['values']['about_us']==='Nettside'&&$effective['sources']['about']==='website'&&$effective['sources']['address']==='website','Public source priority failed');
+$fallback=previewContentProjection(['about_us'=>'Firma'],['about_us_content'=>'  '],null);
+contentExpect($fallback['values']['about_us']==='Firma'&&$fallback['sources']['about']==='company'&&!$fallback['sources']['has_website_general'],'Empty source must fall back');
 foreach([
     [],
     ['kind'=>'company','values'=>[]],

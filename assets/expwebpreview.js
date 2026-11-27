@@ -136,12 +136,12 @@
             notifyLoginRender('ready');
             if (pendingRefresh) refresh();
         }
-        if (m.type === 'location' || m.type === 'ready') {
+        if (['location','ready','select'].includes(m.type) && typeof m.path === 'string' && m.path.length <= 8192) {
             try {
                 const url = new URL(m.path, connection.origin);
                 if (url.origin === connection.origin) {
                     lastLocation = url.pathname + url.search + url.hash;
-                    lastPage = m.page === 'services' ? 'services' : 'home';
+                    lastPage = ['home','services','about'].includes(m.page) ? m.page : 'home';
                     window.PortalLivePreview?.setPage(lastPage);
                 }
             } catch { /* Ignore malformed navigation, never use it as a destination. */ }
@@ -193,7 +193,7 @@
             }
         }
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
-            && ['news','events','rental','membership','sales','reservations'].includes(m.objectType)) {
+            && ['news','events','rental','membership','sales','reservations','about','company_address','staff'].includes(m.objectType)) {
             try {
                 await window.PortalLivePreview.open(m.objectType, m.id);
             } catch (error) {
@@ -235,7 +235,7 @@
         document.dispatchEvent(new CustomEvent('exp-preview:catalogue-refresh'));
     });
     document.addEventListener('exp-preview:page', event => {
-        if (event.detail.page !== 'about') {
+        if (['home','services','about'].includes(event.detail.page)) {
             root.dataset.page = event.detail.page;
             if (ready) tell('navigate',{page:event.detail.page});
         }

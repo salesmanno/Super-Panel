@@ -217,4 +217,36 @@ const checks = `(async()=>{
  assert(!hasSection('Salgsvarer')&&!hasSection('Timebestilling'),'Removing the last offer must hide its section again');
  return {passed:true,width:innerWidth,creationFlows:6,originalFormsPreserved:true};
 })()`;
-chromiumFixture(fixture, checks, [1280,390]).catch(error=>{console.error(error);process.exitCode=1;});
+(async()=>{
+ await chromiumFixture(fixture, checks, [1280,390]);
+ const liveFixture=path.join(dir,'live.html');
+ fs.writeFileSync(liveFixture,fs.readFileSync(fixture,'utf8')
+  .replace(JSON.stringify(data),JSON.stringify({...data,experimental:true}))
+  .replace('<body class="portal-wpreview">','<body class="portal-wpreview portal-expwebpreview">')
+  .replace('</style>',fs.readFileSync('assets/expwebpreview.css','utf8')+'</style>'));
+ await chromiumFixture(liveFixture,`(async()=>{
+  const assert=(ok,message)=>{if(!ok)throw Error(message)};
+  let navigations=0;
+  document.addEventListener('exp-preview:page',()=>navigations++);
+  window.selected=[];
+  window.PortalPreviewContent={open:(type,id)=>selected.push({type,id})};
+  PortalLivePreview.setPage('about');
+  assert(document.getElementById('portal-website-preview').dataset.page==='about','customer about must stay about');
+  assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','customer about must not expose internal settings');
+  assert(getComputedStyle(document.getElementById('pwp-content')).display==='none','internal content must not cover the real about page');
+  await PortalLivePreview.open('about','company');
+  await PortalLivePreview.open('company_address','company');
+  await PortalLivePreview.open('staff','staff-1');
+  assert(selected.length===3&&selected[2].id==='staff-1','real adapter routes new selections to the modal controller');
+  PortalLivePreview.setPage('services');
+  assert(document.getElementById('portal-website-preview').dataset.page==='services','leaving customer about updates page context');
+  document.querySelector('[data-pwp-page="about"]').click();
+  assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='true','internal settings remain independently accessible');
+  PortalLivePreview.leaveSettings('about');
+  assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','leaving settings uncovers the real customer page');
+  document.dispatchEvent(new CustomEvent('portal:surface-closed'));
+  await new Promise(resolve=>setTimeout(resolve,100));
+  assert(navigations===0,'settings and catalogue refresh must not navigate the customer iframe');
+  return {passed:true,width:innerWidth,checks:'actual live adapter, new object routes, customer about versus internal settings, refresh without navigation'};
+ })()`,[1280,390]);
+})().catch(error=>{console.error(error);process.exitCode=1;});

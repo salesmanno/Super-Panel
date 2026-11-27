@@ -122,7 +122,7 @@
             if(editor&&!editor.reload()){post('reload-deferred');return;}
             remember(); location.reload();
         }
-        if (m.type === 'navigate' && ['home','services'].includes(m.page)) {
+        if (m.type === 'navigate' && ['home','services','about'].includes(m.page)) {
             if(editor&&!editor.canLeave()){post('blocked');return;}
             const anchor = document.querySelector(`a[data-exp-nav="${m.page}"]`);
             const destination = anchor && link(anchor.href);

@@ -13,6 +13,7 @@
     const menu = document.getElementById('pwp-create-menu');
     const newButton = document.getElementById('pwp-new');
     let page = 'home', mode = data.experimental ? 'edit' : 'read';
+    let settingsOpen = false;
     let islandPage = 0;
     function renderIsland() {
         const island = root.querySelector('.pwp-island');
@@ -473,7 +474,8 @@
         else workspace.moduleSurface(key, choices.find(([value]) => value === key)[1], host);
     }
     function render() {
-        if (data.experimental && page !== 'about') {
+        root.dataset.settingsOpen = String(settingsOpen);
+        if (data.experimental && !settingsOpen) {
             workspace.clearAbout();
             root.dataset.page = page;
             content.replaceChildren();
@@ -481,7 +483,6 @@
             const island = root.querySelector('.pwp-island');
             island.classList.remove('is-faded');
             island.inert = false;
-            document.dispatchEvent(new CustomEvent('exp-preview:page', {detail:{page}}));
             return;
         }
         workspace.clearAbout();
@@ -563,11 +564,14 @@
             root.querySelector('.pwp-account')?.removeAttribute('open');
             if (!workspace.close()) return;
             page = pageButton.dataset.pwpPage;
+            settingsOpen = data.experimental && page === 'about';
             menu.hidden = true; newButton.setAttribute('aria-expanded', 'false');
             if (page !== 'services' && ['benefits','fields','payments'].includes(mode)) mode = 'read';
             islandPage = 0;
             root.querySelectorAll('[data-pwp-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pwpMode === mode)));
-            render(); applyWebsiteAppearance(company); return;
+            render(); applyWebsiteAppearance(company);
+            if (data.experimental && !settingsOpen) document.dispatchEvent(new CustomEvent('exp-preview:page', {detail:{page}}));
+            return;
         }
         const islandArrow = event.target.closest('[data-pwp-island-step]');
         if (islandArrow) {
@@ -589,6 +593,7 @@
         const adminSetting = event.target.closest('[data-pwp-open-setting]');
         if (adminSetting) {
             if (!workspace.canLeaveSettings()) return;
+            settingsOpen = data.experimental;
             page = 'about'; render(); selectSetting(adminSetting.dataset.pwpOpenSetting); return;
         }
         const story = event.target.closest('[data-news-id]');
@@ -678,6 +683,15 @@
         window.PortalLivePreview = {
             editingMode:()=>mode,
             async open(type, id) {
+                if (['about','company_address','staff'].includes(type)) {
+                    if (!workspace.canLeaveSettings()) return;
+                    if (type==='staff' ? !data.is_supervisor : !(data.is_supervisor||modules.has('ditt_nettsted'))) {
+                        throw new Error('Du har ikke tilgang til disse opplysningene.');
+                    }
+                    // The API checks selected id and current tenant again,
+                    // before any fresh company/staff fields are returned.
+                    return window.PortalPreviewContent.open(type,String(id));
+                }
                 // Resolve from the server-backed company catalogue, never trust iframe labels.
                 if (type === 'news') {
                     if (!data.news.some(item => String(item.id) === String(id))) throw new Error('Saken finnes ikke i denne bedriftens publiserte nyheter.');
@@ -694,14 +708,19 @@
                 return openService(item, mode);
             },
             setPage(next) {
-                if (page === 'about') return;
-                page = next === 'services' ? 'services' : 'home';
+                if (settingsOpen) return;
+                page = ['home','services','about'].includes(next) ? next : 'home';
                 root.dataset.page = page;
                 renderIsland();
             },
             leaveSettings(next = 'home') {
                 workspace.clearAbout();
-                page = next === 'services' ? 'services' : 'home';
+                settingsOpen = false;
+                root.dataset.settingsOpen = 'false';
+                content.replaceChildren();
+                root.querySelector('.pwp-island').classList.remove('is-faded');
+                root.querySelector('.pwp-island').inert = false;
+                page = ['home','services','about'].includes(next) ? next : 'home';
                 root.dataset.page = page;
                 renderIsland();
             }

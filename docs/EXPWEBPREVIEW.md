@@ -137,11 +137,13 @@ Legg disse markørene på de eksisterende elementene, uten å bygge om kundeside
 
 Merk bare tekstområdet med `data-exp-edit="about"`, ikke hele Om oss-siden. I administrativ redigeringsmodus kan teksten redigeres på stedet med Lagre/Avbryt. Kartets wrapper får «Endre adresse», som åpner gateadresse, postnummer, poststed og land direkte ved kartet. Disse feltene sendes til portalen; kundesidens egne API-er får fortsatt ikke skriverettigheter i preview.
 
-Portalen bruker `/api/portal_preview_content.php`, eksisterende innlogging, bedrifts-/modultilgang og CSRF-kontroll. Teksten lagres i `tenant_companies.about_us`, adressen i `tenant_companies.address_street`, `address_zip`, `address_city`, `address_country`. Bruk disse samme kildene når teksten og kartadressen rendres. Ingen nye kolonner trengs. Vanlig Om oss-innhold sendes som ren tekst ved redigering; en uendret eksisterende HTML-verdi beholdes ved uendret lagring.
+Portalen bruker `/api/portal_preview_content.php`, eksisterende innlogging, bedrifts-/modultilgang og CSRF-kontroll. Om oss redigeres i `tenant_website_config.about_us_content` når dette inneholder tekst, ellers i `tenant_companies.about_us`. Kartet bruker ikke-tom `tenant_website_general.contact_address`, ellers firmaets `address_street`, `address_zip`, `address_city`, `address_state`, `address_country`. Adressevinduet viser og bevarer eksisterende overstyring; den fjernes bare hvis brukeren selv tømmer feltet. Ingen nye kolonner trengs. Vanlig Om oss-innhold sendes som ren tekst ved redigering; en uendret eksisterende HTML-verdi beholdes ved uendret lagring.
 
 Escape ren tekst ved HTML-rendering med eksisterende sikre funksjoner; ikke kjør eller sett ny tekst direkte som HTML. Bygg kartadressen med korrekt URL-koding, ikke ubehandlet strengkonkatenering.
 
 Oppdater både `bootstrap.php`, `bridge.js` og den nye `inline-editor.js` på kundesiden. Det holder ikke å oppdatere bare portalen. Med Disable eller Se på skal tekst og kart ikke få redigeringskontroller. Ulagret redigering skal ikke bli overskrevet av automatisk refresh.
+
+Alternativt kan kundesiden bruke eksisterende `select`-meldinger for `about`, `company_address` og `staff` i stedet for inlinefelter. Dette åpner portalens felles vindu med ferske, autoriserte data. Ingen kundeside-API-er eller skriverettigheter skal opprettes for dette. Se [Om oss-koblingen](EXPWEBPREVIEW-ABOUT-EDITING.md). Ikke legg begge redigeringsmarkørene på samme element; velg inline eller portalvindu.
 
 ### 6. Injiser broen FØR kundesidens egne skript
 

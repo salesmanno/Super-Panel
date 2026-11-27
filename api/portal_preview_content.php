@@ -23,30 +23,82 @@ try {
     $db = getDBConnection();
     $company = (string) $_SESSION['company_id'];
     companySettingsRequireAccess($db,$company);
-    $fields = 'about_us,address_street,address_zip,address_city,address_country';
-    $changed = false;
-    if ($method === 'POST') {
-        $values = previewContentValues($input);
-        $db->beginTransaction();
-        $query = $db->prepare("SELECT $fields FROM tenant_companies WHERE id = ? FOR UPDATE");
-        $query->execute([$company]);
-        $before = $query->fetch(PDO::FETCH_ASSOC);
-        if (!$before) throw new DomainException('Bedriften finnes ikke.');
-        foreach ($values as $key=>$value) if ((string)($before[$key] ?? '') !== $value) $changed = true;
-        if ($changed) {
-            $assign = implode(', ',array_map(static fn($field)=>"$field = ?",array_keys($values)));
-            $query = $db->prepare("UPDATE tenant_companies SET $assign, updated_at = NOW() WHERE id = ?");
-            $query->execute([...array_values($values),$company]);
-            if (method_exists($db,'markWebsitePreviewChanged')) $db->markWebsitePreviewChanged();
+    // Client-supplied ids select an object; the authenticated session owns scope.
+    $selectedId = $method === 'GET' ? ($_GET['id'] ?? null) : ($input['id'] ?? null);
+    $kind = $method === 'GET' ? ($_GET['kind'] ?? '') : ($input['kind'] ?? '');
+    if ($kind === 'staff') {
+        if ($method !== 'GET') { http_response_code(405); throw new InvalidArgumentException('Ansattvisningen er skrivebeskyttet.'); }
+        if (!is_string($selectedId) || $selectedId === '' || strlen($selectedId) > 100) {
+            throw new InvalidArgumentException('Velg en gyldig ansatt.');
         }
-        $db->commit();
-        if ($changed) header('X-Portal-Changed: 1');
+        $query = $db->prepare('SELECT id FROM tenant_admins WHERE id = ? AND company_id = ? AND is_active = 1 AND tenant_supervisor = 1');
+        $query->execute([$_SESSION['tenant_admin_id'],$company]);
+        if (!$query->fetchColumn()) throw new DomainException('Du har ikke tilgang til ansattopplysningene.');
+        $query = $db->prepare('SELECT id,first_name,last_name,job_title,email,phone,department,is_active FROM tenant_staff WHERE id = ? AND company_id = ? LIMIT 1');
+        $query->execute([$selectedId,$company]);
+        $staff = $query->fetch(PDO::FETCH_ASSOC);
+        if (!$staff) { http_response_code(404); throw new DomainException('Den ansatte finnes ikke i denne bedriften.'); }
+        echo json_encode(['success'=>true,'values'=>$staff],JSON_THROW_ON_ERROR);
+        exit;
     }
-    $query = $db->prepare("SELECT $fields FROM tenant_companies WHERE id = ? LIMIT 1");
+    if ($selectedId !== null && (!is_string($selectedId) || !hash_equals($company,$selectedId))) {
+        throw new DomainException('Valget tilhører ikke aktiv bedrift.');
+    }
+    $fields = 'about_us,address_street,address_zip,address_city,address_state,address_country';
+    $changed = false;
+    $values = $method === 'POST' ? previewContentValues($input) : [];
+    if ($method === 'POST') $db->beginTransaction();
+    $lock = $method === 'POST' ? ' FOR UPDATE' : '';
+    $query = $db->prepare("SELECT $fields FROM tenant_companies WHERE id = ?".$lock);
     $query->execute([$company]);
     $row = $query->fetch(PDO::FETCH_ASSOC);
     if (!$row) throw new DomainException('Bedriften finnes ikke.');
-    echo json_encode(['success'=>true,'changed'=>$changed,'values'=>$row],JSON_THROW_ON_ERROR);
+    $query = $db->prepare('SELECT about_us_content FROM tenant_website_config WHERE company_id = ?'.$lock);
+    $query->execute([$company]);
+    $config = $query->fetch(PDO::FETCH_ASSOC) ?: null;
+    $query = $db->prepare('SELECT contact_address FROM tenant_website_general WHERE company_id = ?'.$lock);
+    $query->execute([$company]);
+    $general = $query->fetch(PDO::FETCH_ASSOC) ?: null;
+    $projection = previewContentProjection($row,$config,$general);
+    if ($method === 'POST') {
+        if (isset($input['expected_source']) && $input['expected_source'] !== $projection['sources'][$kind]) {
+            http_response_code(409); throw new DomainException('Nettsidens datakilde er endret. Lukk og åpne redigeringen på nytt.');
+        }
+        // SQL identifiers are exclusively server-owned constants.
+        $updates = [];
+        if ($kind === 'about') {
+            $table = $projection['sources']['about'] === 'website' ? 'tenant_website_config' : 'tenant_companies';
+            $column = $table === 'tenant_website_config' ? 'about_us_content' : 'about_us';
+            $before = $table === 'tenant_website_config' ? $config[$column] : $row[$column];
+            if ((string)$before !== $values['about_us']) $updates[$table][$column] = $values['about_us'];
+        } else {
+            foreach ($values as $field=>$value) {
+                if ($field === 'contact_address') {
+                    if ($general === null && $value !== '') {
+                        throw new InvalidArgumentException('Opprett websideinnstillinger før du setter en egen besøksadresse.');
+                    }
+                    if ((string)($general[$field] ?? '') !== $value) $updates['tenant_website_general'][$field] = $value;
+                } elseif ((string)($row[$field] ?? '') !== $value) {
+                    $updates['tenant_companies'][$field] = $value;
+                }
+            }
+        }
+        foreach ($updates as $table=>$changes) {
+            $assign = implode(', ',array_map(static fn($field)=>"$field = ?",array_keys($changes)));
+            $where = $table === 'tenant_companies' ? 'id' : 'company_id';
+            $db->prepare("UPDATE $table SET $assign, updated_at = NOW() WHERE $where = ?")
+                ->execute([...array_values($changes),$company]);
+            if ($table === 'tenant_companies') $row = array_replace($row,$changes);
+            elseif ($table === 'tenant_website_config') $config = array_replace($config ?? [],$changes);
+            else $general = array_replace($general ?? [],$changes);
+        }
+        $changed = count($updates) > 0;
+        if ($changed && method_exists($db,'markWebsitePreviewChanged')) $db->markWebsitePreviewChanged();
+        $db->commit();
+        if ($changed) header('X-Portal-Changed: 1');
+        $projection = previewContentProjection($row,$config,$general);
+    }
+    echo json_encode(['success'=>true,'changed'=>$changed,...$projection],JSON_THROW_ON_ERROR);
 } catch (DomainException $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     if (http_response_code() < 400) http_response_code(403);
