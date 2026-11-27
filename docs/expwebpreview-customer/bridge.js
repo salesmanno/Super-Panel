@@ -5,6 +5,7 @@
     if (!node || window.parent === window) return;
     const config = JSON.parse(node.textContent);
     let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
+    let readingNews = false;
     const nativeFetch = window.fetch.bind(window);
     const path = () => location.pathname + location.search + location.hash;
     const page = () => document.documentElement.dataset.expPage || document.body?.dataset.expPage || 'home';
@@ -85,7 +86,7 @@
             event.preventDefault();event.stopImmediatePropagation();editor.select(field);return;
         }
         const card = event.target.closest('[data-exp-type][data-exp-id]');
-        if (admin && card) {
+        if (admin && card && !readingNews) {
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault(); event.stopImmediatePropagation();
             post('select',{objectType:card.dataset.expType,id:card.dataset.expId});
@@ -116,6 +117,17 @@
             admin = m.enabled === true;canEdit=m.canEdit===true;
             if(!admin||!canEdit)editor?.cancel();
             syncFields();
+        }
+        if (m.type === 'read' && admin && m.objectType === 'news' && typeof m.id === 'string' && m.id.length <= 100) {
+            const card = Array.from(document.querySelectorAll('[data-exp-type="news"][data-exp-id]'))
+                .find(node => node.dataset.expId === m.id);
+            if (card) {
+                // Replay the site's own action once, keeping link guards and
+                // all tracking/write suppression in force.
+                readingNews = true;
+                try { (card.querySelector('a[href],button') || card).click(); }
+                finally { readingNews = false; }
+            }
         }
         if (typeof m.type==='string'&&m.type.startsWith('edit-')) editor?.receive(m);
         if (m.type === 'reload' && ready) {

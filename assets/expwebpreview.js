@@ -47,7 +47,7 @@
         status.textContent = message;
         retry.hidden = false;
         if (legacy) legacy.hidden = false;
-        badge.textContent = disabled ? 'kundemodus' : 'admin';
+        badge.textContent = disabled ? 'Kundevisning' : 'Admin';
         notifyLoginRender('error');
     }
     function wait(message) {
@@ -106,7 +106,7 @@
         document.getElementById('pwp-new').setAttribute('aria-expanded','false');
         if (ready) {
             tell('admin', {enabled:!disabled,canEdit:!!contentEditingAllowed && window.PortalLivePreview?.editingMode?.()!=='read'});
-            badge.textContent = disabled ? 'kundemodus' : 'admin';
+            badge.textContent = disabled ? 'Kundevisning' : 'Admin';
             const trigger = document.getElementById('exp-preview-badge');
             if (trigger instanceof HTMLButtonElement) trigger.disabled = disabled;
         }
@@ -194,6 +194,11 @@
         }
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
             && ['news','events','rental','membership','sales','reservations','about','company_address','staff'].includes(m.objectType)) {
+            // Reading belongs to the actual customer renderer, never a portal copy.
+            if (m.objectType === 'news' && window.PortalLivePreview?.editingMode?.() === 'read') {
+                tell('read', {objectType:'news', id:m.id});
+                return;
+            }
             try {
                 await window.PortalLivePreview.open(m.objectType, m.id);
             } catch (error) {

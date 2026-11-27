@@ -8,7 +8,7 @@ const tls={key:fs.readFileSync(dir+'/key.pem'),cert:fs.readFileSync(dir+'/cert.p
 const channel='a'.repeat(48), token='b'.repeat(64);
 let portalOrigin,customerOrigin,loads=0,tracked=0;
 let profile={about_us:'Om klubben',address_street:'Testveien 1',address_zip:'4000',address_city:'Stavanger',address_country:'Norge'};
-const css=fs.readFileSync('assets/portal-website-preview.css','utf8')+fs.readFileSync('assets/expwebpreview.css','utf8');
+const css=fs.readFileSync('assets/portal-website-preview.css','utf8')+fs.readFileSync('assets/portal-admin-header.css','utf8')+fs.readFileSync('assets/expwebpreview.css','utf8');
 const controller=fs.readFileSync('assets/expwebpreview.js','utf8');
 // The deployed customer bridge waits for layout frames before announcing ready.
 // A display:none iframe cannot finish that handshake reliably.
@@ -53,7 +53,9 @@ const portal=https.createServer(tls,(req,res)=>{
     <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,modules:[],company:{header_bg_color:'#294f87'}})}</script>
     </section><script>
     window.selections=[];window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true};
-    window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>'edit',open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
+    window.currentMode='edit';window.nativeNewsOpened=0;
+    window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>currentMode,open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
+    window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeNews)nativeNewsOpened++;});
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data.testState)window.testState=event.data.testState;});
     window.addEventListener('message',event=>{
         if(event.origin!=='${customerOrigin}'||event.data.type!=='layout-waiting')return;
@@ -88,14 +90,17 @@ const customer=https.createServer(tls,(req,res)=>{
     <header data-exp-header style="height:96px;box-sizing:border-box;padding:12px"><button data-exp-logo>Testbedrift · logo</button></header><nav><a data-exp-nav="home" href="/">Hjem</a> · <a data-exp-nav="services" href="/services">Tjenester</a> · <a data-exp-nav="about" href="/?_exp_page=about#map">Om oss</a></nav>
     <main><h1>Tjenester</h1><p>Original visning i en egen origin. Ingen rekonstruerte kundekort.</p>
     <article data-exp-type="events" data-exp-id="event-1" tabindex="0"><div class="image"></div><div><strong>Et arrangement</strong><p>Fredag 27. november · 19:00</p><button id="ordinary">Se arrangement</button></div></article>
+    <article data-exp-type="news" data-exp-id="news-1"><h2>Original nyhet</h2><button id="native-news">Les saken</button></article>
     <article><div class="image"></div><div><strong>Utleie</strong><p>Lokaler og tjenester fra bedriften.</p></div></article>
     <p data-exp-edit="about">${profile.about_us}</p><div data-exp-edit="address" style="height:120px;background:#abc">Kart</div>
     <div style="height:1300px"></div><p id="anchor">Mer innhold</p></main>
     <script>
     document.getElementById('ordinary').onclick=()=>{fetch('/api/count')};
+    document.getElementById('native-news').onclick=()=>{const article=document.createElement('article');article.id='customer-news-reader';article.textContent='Kundesidens egen nyhetsvisning';document.body.appendChild(article);parent.postMessage({testNativeNews:true},'${portalOrigin}');};
     window.addEventListener('message',event=>{
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
       if(event.data.testCommand==='select')document.getElementById('ordinary').click();
+      if(event.data.testCommand==='select-news')document.getElementById('native-news').click();
       if(event.data.testCommand==='select-object')parent.postMessage({
         scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'select',
         objectType:event.data.objectType,id:event.data.id,path:location.pathname+location.search+location.hash,page:'about'
@@ -136,6 +141,14 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select');
         await wait(()=>selections.length===1);
         check(selections[0].id==='event-1','correct source object selected');
+        const beforeRead=selections.length;
+        window.currentMode='read';
+        command('select-news');
+        await wait(()=>nativeNewsOpened===1);
+        check(selections.length===beforeRead,'Se på uses the actual customer news action, not a portal modal');
+        window.currentMode='edit';
+        command('select-news');await wait(()=>selections.length===beforeRead+1);
+        check(selections.at(-1).type==='news'&&nativeNewsOpened===1,'Rediger still selects the portal editor without opening the reader');
         document.getElementById('exp-preview-disable').click();
         check(document.body.classList.contains('exp-is-disabled'),'Disable toggles mode');
         check(getComputedStyle(document.querySelector('.pwp-island')).display==='none','island hidden');
@@ -143,11 +156,15 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(enable.right<=innerWidth && enable.left>=0 && enable.top>=0,'Enable always visible');
         command('select');
         await new Promise(r=>setTimeout(r,150));
-        check(selections.length===1,'disabled selection goes to customer handler');
+        check(selections.length===beforeRead+1,'disabled selection goes to customer handler');
+        check(document.getElementById('exp-preview-state').textContent==='Kundevisning','customer mode label is capitalized');
+        check(getComputedStyle(document.getElementById('exp-preview-badge')).borderTopColor==='rgb(182, 77, 80)','customer mode uses a red outline');
+        check(enable.height<36,'Enable is compact');
         document.getElementById('exp-preview-enable').click();
         const checkInline=async()=>{
         const beforeInline=await metrics();
-        check(document.getElementById('exp-preview-state').textContent==='admin','admin mode name is short');
+        check(document.getElementById('exp-preview-state').textContent==='Admin','admin mode name is capitalized');
+        check(getComputedStyle(document.getElementById('exp-preview-badge')).borderTopColor==='rgb(57, 129, 106)','Admin uses a green outline');
         command('logo');await wait(()=>adminOpened===1);
         command('wheel');await wait(()=>adminOpened===2);
         command('resize');await wait(()=>document.getElementById('portal-website-preview').style.getPropertyValue('--pwp-preview-header-height')==='128px');

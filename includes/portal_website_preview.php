@@ -29,7 +29,7 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
         </section>
     </div>
     <button type="button" id="exp-preview-enable" aria-label="Enable – vis kontrolløya og aktiver admin">Enable <span aria-hidden="true">↗</span></button>
-    <button type="button" id="exp-preview-badge" data-pwp-admin-open aria-controls="pwp-control-room" aria-expanded="false"><span aria-hidden="true"></span><span id="exp-preview-state">admin</span></button>
+    <button type="button" id="exp-preview-badge" data-pwp-admin-open aria-controls="pwp-control-room" aria-expanded="false"><span aria-hidden="true"></span><span id="exp-preview-state">Admin</span></button>
     <?php endif; ?>
     <?php include __DIR__.'/portal_preview_control_room.php'; ?>
     <header class="pwp-brand">
