@@ -16,7 +16,7 @@ Kundesiden er alltid grunnflaten. Hjem, Tjenester og Om oss i kundesidens naviga
 6. **Gjør tilbakeknapp forutsigbar.** Første tilbake lukker arbeidsvinduet; neste går tilbake i kundesidens historikk. Unngå doble historikkoppføringer og bekreft forkasting ved ulagrede endringer.
 7. **Oppdater uten konteksttap.** Reload bare etter bekreftet reell lagring. Behold adresse og posisjon; ikke erstatt hele innloggingsanimasjonen ved hver mindre endring. Ved feil skal samme vindu beholde inndata og gi nytt forsøk.
 8. **Kontroller mobil og tastatur.** Samme mentale modell på 390 px og desktop, synlig lukk/retur, riktig fokus tilbake til åpneren, ingen footerhopp eller øy som endrer previewens høyde.
-9. **Koble promotert tjeneste til den faktiske renderen.** Følg egen koblingsbeskrivelse. Bruk passende, datostyrte overskrifter. Avklar dagnummeret i desember før «årets siste arrangement» kan aktiveres; sjekk også at arrangementet faktisk er årets siste publiserte.
+9. **Koble promotert tjeneste til den faktiske renderen.** Følg egen koblingsbeskrivelse. Bruk passende, datostyrte overskrifter. «Årets siste arrangement» gjelder arrangementet med senest startdato i desember i inneværende år, nærmest nyttår; ikke et vilkårlig tidligere desemberarrangement.
 10. **Godkjenn hele turer, ikke bare enkeltknapper.** Test Om oss → Tjenester → åpne topptjeneste → rediger → betalingsmetoder → lagre → retur, og Tjenester → E-post → velg arrangementspåmeldte → avbryt → samme tjenesteside.
 
 ## Fordeling mellom prosjektene

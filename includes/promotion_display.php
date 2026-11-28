@@ -12,15 +12,21 @@ function portalPromotionPhrase(array $item, array $products, ?string $today = nu
     $end = substr((string)(($item['end_date'] ?? '') ?: $start),0,10);
     if (!$start) return 'Utvalgt arrangement';
     $events = array_values(array_filter($products,static fn($p) => ($p['module'] ?? '') === 'events' && !empty($p['start_date'])));
-    usort($events,static fn($a,$b) => [$a['start_date'],$a['id']] <=> [$b['start_date'],$b['id']]);
+    usort($events,static fn($a,$b) => [$a['start_date'],$a['start_time'] ?? '',$a['id']] <=> [$b['start_date'],$b['start_time'] ?? '',$b['id']]);
+    $year = substr($today,0,4);
+    $inYear = array_values(array_filter($events,static fn($p) => substr($p['start_date'],0,4) === $year));
+    $lastOfYear = $inYear ? $inYear[count($inYear)-1] : null;
+    // The boundary concerns the event's start date, not today's date.
+    // December alone is insufficient when a later published event exists.
+    if (substr($start,0,7) === $year.'-12' && ($lastOfYear['id'] ?? '') === $item['id']) {
+        return 'Årets siste arrangement';
+    }
     if ($end < $today) {
         $past = array_values(array_filter($events,static fn($p) => substr((string)(($p['end_date'] ?? '') ?: $p['start_date']),0,10) < $today));
         usort($past,static fn($a,$b) => [(($b['end_date'] ?? '') ?: $b['start_date']),$b['id']] <=> [(($a['end_date'] ?? '') ?: $a['start_date']),$a['id']]);
         return ($past[0]['id'] ?? '') === $item['id'] ? 'Vårt siste arrangement' : 'Tidligere arrangement';
     }
     if ($start <= $today) return 'Arrangement nå';
-    $year = substr($today,0,4);
-    $inYear = array_values(array_filter($events,static fn($p) => substr($p['start_date'],0,4) === $year));
     if (substr($start,0,4) === $year && ($inYear[0]['id'] ?? '') === $item['id']) return 'Årets første arrangement';
     $next = array_values(array_filter($events,static fn($p) => substr($p['start_date'],0,10) > $today));
     return ($next[0]['id'] ?? '') === $item['id'] ? 'Vårt neste arrangement' : 'Kommende arrangement';

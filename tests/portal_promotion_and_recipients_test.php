@@ -90,7 +90,7 @@ $event=static fn($id,$start,$end=null)=>['id'=>$id,'module'=>'events','start_dat
 $calendar=[$event('spring','2026-03-01'),$event('next','2026-12-05'),$event('later','2026-12-20')];
 check(portalPromotionPhrase($calendar[0],$calendar,'2026-11-28')==='Vårt siste arrangement','Past label');
 check(portalPromotionPhrase($calendar[1],$calendar,'2026-11-28')==='Vårt neste arrangement','Next label');
-check(portalPromotionPhrase($calendar[2],$calendar,'2026-11-28')==='Kommende arrangement','Later is not next');
+check(portalPromotionPhrase($calendar[2],$calendar,'2026-11-28')==='Årets siste arrangement','Latest December start must be year end');
 check(portalPromotionPhrase($calendar[0],$calendar,'2026-01-01')==='Årets første arrangement','First label');
 check(portalPromotionPhrase($event('ongoing','2026-11-27','2026-11-29'),$calendar,'2026-11-28')==='Arrangement nå','Multi-day label');
 check(portalPromotionPhrase($event('newyear','2027-01-01'),$calendar,'2026-12-31')!=='Årets første arrangement','Wrong year');
@@ -98,7 +98,17 @@ check(portalPromotionDisplay($calendar,'2026-11-28')['id']==='next','Automatic f
 $marked=$calendar;$marked[0]['promotional_service']=1;
 check(portalPromotionDisplay($marked,'2026-11-28')['id']==='spring','Manual retrospective ignored');
 check(portalPromotionDisplay([])===null,'Empty catalogue');
-foreach($calendar as $item)check(!str_contains(portalPromotionPhrase($item,$calendar,'2026-01-01'),'Årets siste'),'Premature year-end claim');
+check(portalPromotionPhrase($calendar[1],$calendar,'2026-01-01')!=='Årets siste arrangement','Earlier December date incorrectly year end');
+check(portalPromotionPhrase($calendar[2],$calendar,'2026-01-01')==='Årets siste arrangement','No requirement for today to be December');
+check(portalPromotionPhrase($calendar[2],$calendar,'2026-12-31')==='Årets siste arrangement','Completed December finale lost year-end label');
+check(portalPromotionPhrase($calendar[2],$calendar,'2027-01-01')!=='Årets siste arrangement','Previous year mislabeled as current year');
+$noDecember=[$event('november','2026-11-30','2026-12-02')];
+check(portalPromotionPhrase($noDecember[0],$noDecember,'2026-11-28')!=='Årets siste arrangement','End date must not qualify November start');
+$withNextYear=[...$calendar,$event('january','2027-01-01')];
+check(portalPromotionPhrase($calendar[2],$withNextYear,'2026-11-28')==='Årets siste arrangement','Next January must not block December finale');
+$sameDay=[$event('early','2026-12-31')+['start_time'=>'18:00:00'],$event('late','2026-12-31')+['start_time'=>'22:00:00']];
+check(portalPromotionPhrase($sameDay[0],$sameDay,'2026-11-28')!=='Årets siste arrangement'
+    && portalPromotionPhrase($sameDay[1],$sameDay,'2026-11-28')==='Årets siste arrangement','Latest start time breaks same-day tie');
 
 $db->exec("INSERT INTO tenant_customers VALUES
     ('c1','a','Første','Person','payer@example.invalid'),

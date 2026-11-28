@@ -37,6 +37,7 @@ Portalen leverer `promotion_phrase` per kandidat. Den er et forslag til visning,
 
 | Situasjon | Overskrift |
 |---|---|
+| Arrangement med senest startdato i desember i inneværende år | Årets siste arrangement |
 | Første publiserte arrangement i inneværende år som ennå ikke er avsluttet | Årets første arrangement |
 | Nærmeste kommende arrangement | Vårt neste arrangement |
 | Annet manuelt valgt fremtidig arrangement | Kommende arrangement |
@@ -49,7 +50,7 @@ Portalen leverer `promotion_phrase` per kandidat. Den er et forslag til visning,
 | Timebestilling | Bestill hos oss |
 
 «Vårt siste arrangement» betyr sist avholdte arrangement, **ikke** «årets siste».
-**«Årets siste arrangement» brukes ikke automatisk.** Brukeren har bedt om en desembergrense, men ikke oppgitt dagnummeret (`DD.12.YYYY`). Avklar dette før en slik regel innføres. Regelen må dessuten sjekke at ingen senere offentlig arrangement finnes samme år; det er ikke nok at det valgte arrangementet ligger i desember.
+**«Årets siste arrangement» gjelder siste startdato i desember i inneværende år**, nærmest nyttår. Alle desemberdager kvalifiserer, men bare det seneste offentlige arrangementet får denne betegnelsen. Dagens dato trenger ikke å være i desember. Startdato, ikke sluttdato, avgjør; et arrangement som starter i november og slutter i desember kvalifiserer ikke. Ved samme dato brukes starttid og deretter stabil ID for ett entydig valg. Et arrangement i januar neste år blokkerer ikke årets desemberavslutning. Denne betegnelsen prioriteres foran «Årets første», «Vårt neste» og «Vårt siste» når vilkårene er oppfylt.
 
 Ikke endre toppkortets størrelse, ordinære tjenesteknapper eller kundesidens eksisterende farger for å støtte valget.
 
