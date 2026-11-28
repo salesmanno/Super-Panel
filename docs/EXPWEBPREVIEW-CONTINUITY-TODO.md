@@ -12,7 +12,7 @@ Kundesiden er alltid grunnflaten. Hjem, Tjenester og Om oss i kundesidens naviga
 
 - Admin-headeren skal forbli nede ved fanevalg. Arbeidsinnholdet foldes ut under headeren, uten å bytte bort den faktiske previewen.
 - Fjern Nyheter, Om oss-tekst og Tjenester som Admin-header-valg. Innholdsredigering beholdes på previewen og via øya.
-- Prioriter modulstyrt E-post, Events, Rental og Memberships i administrasjonen. Krav om tilgang gjelder både synlighet og serverhandlinger.
+- Vis Memberships, Events, Rental, E-post og Økonomi som egne modulstyrte valg i Admin-headerlisten, med eget tilpasset innhold per fane. Krav om tilgang gjelder både synlighet og serverhandlinger.
 - E-post beholder dagens fulle klient, med minst tilsvarende plass og brukbar mobilvisning.
 - Events samler godkjenning, opprettelse og redigering; Rental samler forespørsler, godkjenning/avslag, stående utleieplan per objekt og objektopprettelse/redigering.
 - Rental-bekreftelser følger gjeldende automail-valg og maler.
