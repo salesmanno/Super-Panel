@@ -8,6 +8,19 @@ Kundesiden er alltid grunnflaten. Hjem, Tjenester og Om oss i kundesidens naviga
 
 ## Prioritert liste
 
+### Presisering av ønsket arbeidsflate
+
+- Admin-headeren skal forbli nede ved fanevalg. Arbeidsinnholdet foldes ut under headeren, uten å bytte bort den faktiske previewen.
+- Fjern Nyheter, Om oss-tekst og Tjenester som Admin-header-valg. Innholdsredigering beholdes på previewen og via øya.
+- Prioriter modulstyrt E-post, Events og Rental i administrasjonen. Krav om tilgang gjelder både synlighet og serverhandlinger.
+- E-post beholder dagens fulle klient, med minst tilsvarende plass og brukbar mobilvisning.
+- Events samler godkjenning, opprettelse og redigering; Rental samler forespørsler, godkjenning/avslag, stående utleieplan per objekt og objektopprettelse/redigering.
+- Rental-bekreftelser følger gjeldende automail-valg og maler.
+- Flytt ansatte og modultildeling til ansattlinjen på Om oss. Vis et lite overlagt tannhjul per ansatt og en legg til-inngang også ved tom liste.
+- Ikke fjern økonomi, medlemsadministrasjon eller andre eksisterende rettigheter som en utilsiktet del av oppryddingen.
+
+Listen nedenfor er overordnede kontinuitetskrav. Der den tidligere omtaler separate modulvinduer, erstattes disse av den vedvarende nedtrekkbare arbeidsflaten ovenfor.
+
 1. **Bevar previewkontekst ved alle innganger.** Samle faktisk adresse, aktiv kundeside, scrollposisjon og Admin/Kundevisning før arbeidsvinduer åpnes. Ikke naviger til intern «Om oss» fordi brukeren besøkte kundesidens Om oss.
 2. **Fjern overraskende toppfane-overganger.** Klassifiser hvert toppvalg som enten sidenavigasjon eller administrasjonsverktøy. E-post, økonomi, ansatte og systeminnstillinger åpnes i samme etablerte arbeidsramme over eksisterende preview, ikke som en ny løsrevet skjerm.
 3. **Gi alle arbeidsvinduer en konsekvent retur.** Vis kontekst som «Tjenester / [valgt tjeneste]» og en tydelig «Tilbake til nettsiden». Behold fast vindusstørrelse ved bytte mellom Rediger, Skjemafelt, Betalingsmetoder og Se på. Unngå nestede modaler.
