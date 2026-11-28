@@ -103,7 +103,14 @@ check(portalPromotionPhrase($calendar[2],$calendar,'2026-11-28')==='Årets siste
 check(portalPromotionPhrase($calendar[0],$calendar,'2026-01-01')==='Årets første arrangement','First label');
 check(portalPromotionPhrase($event('ongoing','2026-11-27','2026-11-29'),$calendar,'2026-11-28')==='Arrangement nå','Multi-day label');
 check(portalPromotionPhrase($event('newyear','2027-01-01'),$calendar,'2026-12-31')!=='Årets første arrangement','Wrong year');
-check(portalPromotionDisplay($calendar,'2026-11-28')['id']==='next','Automatic fallback');
+for ($i=0;$i<12;$i++) {
+    check(in_array(portalPromotionDisplay($calendar,'2026-11-28')['id'],['next','later'],true),'Random fallback must be an unexpired eligible service');
+}
+$rental=['id'=>'rental','module'=>'rental','promotional_service'=>0];
+$expiredOnly=[$event('expired','2026-01-01')];
+check(portalPromotionDisplay($expiredOnly,'2026-11-28')===null,'Expired event must not be randomly highlighted');
+check(portalPromotionDisplay([...$expiredOnly,$rental],'2026-11-28','Firma A')['id']==='rental','Random pool must include non-event services');
+check($rental['promotional_service']===0,'Random fallback must not persist or mutate flags');
 $marked=$calendar;$marked[0]['promotional_service']=1;
 check(portalPromotionDisplay($marked,'2026-11-28')['id']==='spring','Manual retrospective ignored');
 check(portalPromotionDisplay([])===null,'Empty catalogue');

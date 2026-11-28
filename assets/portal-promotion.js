@@ -12,7 +12,7 @@
     async function open() {
         const host = document.createElement('section');
         host.className = 'pwp-promotion is-loading';
-        host.innerHTML = '<p class="pwp-promotion-intro">Velg tjenesten som skal vises øverst på Tjenester. Resten av tjenestene vises som før.</p><div class="pwp-promotion-list" role="radiogroup" aria-label="Promotert tjeneste"></div><p class="pwp-promotion-error" role="alert"></p><p class="pwp-promotion-status" role="status" aria-live="polite"></p><footer class="pwp-promotion-actions"><button type="button" data-promotion-auto disabled>Velg automatisk</button><button type="button" data-promotion-save disabled>Lagre toppvisning</button></footer>';
+        host.innerHTML = '<p class="pwp-promotion-intro">Velg tjenesten som skal vises øverst på Tjenester. Uten manuelt valg vises én tilfeldig tilgjengelig tjeneste. Resten av tjenestene vises som før.</p><div class="pwp-promotion-list" role="radiogroup" aria-label="Promotert tjeneste"></div><p class="pwp-promotion-error" role="alert"></p><p class="pwp-promotion-status" role="status" aria-live="polite"></p><footer class="pwp-promotion-actions"><button type="button" data-promotion-auto disabled>Velg automatisk</button><button type="button" data-promotion-save disabled>Lagre toppvisning</button></footer>';
         const list = host.querySelector('.pwp-promotion-list');
         const error = host.querySelector('[role=alert]');
         const status = host.querySelector('[role=status]');
@@ -66,11 +66,11 @@
                 text.append(title,detail);
                 label.append(radio,picture,text);list.append(label);
             }
-            status.textContent = selected ? 'Én valgt tjeneste vises øverst. Velg automatisk for å fjerne det manuelle valget.' : 'Automatisk toppvisning er valgt.';
+            status.textContent = selected ? 'Én valgt tjeneste vises øverst. Velg automatisk for å fjerne det manuelle valget.' : 'Én tilfeldig tilgjengelig tjeneste vises ved hver innlasting.';
             update();
         } catch (e) {if(alive)error.textContent=e.message;}
         finally {if(alive)host.classList.remove('is-loading');}
-        auto.addEventListener('click',()=>{selected='';status.textContent='Automatisk valg aktiveres når du lagrer.';update();});
+        auto.addEventListener('click',()=>{selected='';status.textContent='Tilfeldig toppvisning aktiveres når du lagrer.';update();});
         save.addEventListener('click',async()=>{
             if (busy || !changed()) return;
             busy=true;error.textContent='';status.textContent='Lagrer toppvisningen …';update();

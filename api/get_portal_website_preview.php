@@ -17,7 +17,7 @@ try {
         echo json_encode(['success'=>false, 'message'=>'Logg inn på nytt.']);
         exit;
     }
-    if (portalViewMode($db, (string)$_SESSION['tenant_admin_id']) !== 'wpreview') {
+    if (!in_array(portalViewMode($db, (string)$_SESSION['tenant_admin_id']), ['wpreview','expwebpreview'], true)) {
         http_response_code(403);
         echo json_encode(['success'=>false, 'message'=>'Denne visningen er ikke aktivert for brukeren.']);
         exit;

@@ -41,11 +41,14 @@ function portalPromotionDisplay(array $products, ?string $today = null, string $
     $marked = array_values(array_filter($products,static fn($p) => !empty($p['promotional_service'])));
     $selected = $marked[0] ?? null;
     if (!$selected) {
-        $events = array_values(array_filter($products,static fn($p) => ($p['module'] ?? '') === 'events' && !empty($p['start_date'])));
-        $upcoming = array_values(array_filter($events,static fn($p) => substr((string)(($p['end_date'] ?? '') ?: $p['start_date']),0,10) >= $today));
-        usort($upcoming,static fn($a,$b) => [$a['start_date'],$a['id']] <=> [$b['start_date'],$b['id']]);
-        usort($events,static fn($a,$b) => [(($b['end_date'] ?? '') ?: $b['start_date']),$b['id']] <=> [(($a['end_date'] ?? '') ?: $a['start_date']),$a['id']]);
-        $selected = $upcoming[0] ?? $events[0] ?? $products[0];
+        $available = array_values(array_filter($products,static function(array $p) use ($today): bool {
+            if (($p['module'] ?? '') !== 'events') return true;
+            $end = substr((string)(($p['end_date'] ?? '') ?: ($p['start_date'] ?? '')),0,10);
+            return $end === '' || $end >= $today;
+        }));
+        if (!$available) return null;
+        // A render-only random fallback must never set a persisted promotion flag.
+        $selected = $available[random_int(0,count($available)-1)];
     }
     return array_replace($selected, ['promotion_phrase'=>portalPromotionPhrase($selected,$products,$today,$companyName)]);
 }

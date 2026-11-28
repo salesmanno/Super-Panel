@@ -36,9 +36,9 @@ const portal=https.createServer(tls,(req,res)=>{
         res.end(JSON.stringify({success:true,entry:customerOrigin+'/__expwebpreview/entry.php',
             origin:customerOrigin,channel,token,expires_at:Math.floor(Date.now()/1000)+1200}));return;
     }
-    if(req.url.startsWith('/api/change')){
+    if(req.url.startsWith('/api/change') || req.url==='/api/portal_promotion.php'){
         res.setHeader('Content-Type','application/json');
-        if(req.url==='/api/change')res.setHeader('X-Portal-Changed','1');
+        if(req.url==='/api/change' || req.url==='/api/portal_promotion.php')res.setHeader('X-Portal-Changed','1');
         res.end(JSON.stringify({success:req.url!=='/api/change-failed'}));return;
     }
     res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -207,7 +207,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         await fetch('/api/change-failed',{method:'POST'});
         await new Promise(r=>setTimeout(r,600));
         check((await metrics()).loads===initial.loads,'failed save does not reload');
-        await Promise.all([fetch('/api/change',{method:'POST'}),fetch('/api/change',{method:'POST'})]);
+        await Promise.all([fetch('/api/change',{method:'POST'}),fetch('/api/portal_promotion.php',{method:'POST'})]);
         await wait(async()=> (await metrics()).loads===initial.loads+1);
         await wait(()=>document.body.classList.contains('exp-is-ready') && document.getElementById('exp-preview-loading').hidden);
         check((await metrics()).tracked===0,'customer interaction and reload do not count');
