@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['tenant_admin_id']) || !isset($_SESSION['company_id'])) {
@@ -21,7 +21,7 @@ $admin = [
 ];
 
 // Hent input
-$data = json_decode(file_get_contents('php://input'), true);
+$data = defined('PORTAL_CREATION_REQUEST') ? $portalCreationValues : json_decode(file_get_contents('php://input'), true);
 $data = is_array($data) ? $data : [];
 try { entityFormRequireCsrf($data); } catch (Throwable $e) {
     http_response_code(403); echo json_encode(['success'=>false,'message'=>$e->getMessage()]); exit;
@@ -141,6 +141,10 @@ try {
     $stmt = $db->prepare("INSERT INTO rental_objects ($columnList) VALUES ($placeholders)");
     $stmt->execute($params);
     rentalWeekSave($db, (string)$admin['company_id'], $object_id, $weeklyInput, null);
+    if (defined('PORTAL_CREATION_REQUEST')) {
+        $q=$db->prepare('UPDATE rental_objects SET payment_methods_json=? WHERE id=? AND company_id=?');
+        $q->execute([$data['payment_methods_json'],$object_id,$admin['company_id']]);
+    }
     
     // The base row and its category row are one atomic operation. Do not
     // silently create a base object when the category migration is missing.

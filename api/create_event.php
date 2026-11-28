@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['tenant_admin_id'])) {
@@ -16,7 +16,7 @@ require_once __DIR__ . '/../includes/entity_form_fields.php';
 require_once __DIR__ . '/../includes/event_settings.php';
 
 try {
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = defined('PORTAL_CREATION_REQUEST') ? $portalCreationValues : json_decode(file_get_contents('php://input'), true);
     entityFormRequireCsrf($data ?? []);
     
     // Validate required fields

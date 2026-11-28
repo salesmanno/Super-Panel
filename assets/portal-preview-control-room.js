@@ -57,7 +57,7 @@
         const open = event.target.closest('[data-pwp-admin-open]');
         if (open) setOpen(true, open);
         if (event.target.closest('[data-pwp-admin-close]') && document.body.classList.contains('portal-expwebpreview')
-            && window.PortalWorkspace && !window.PortalWorkspace.close()) return;
+            && window.PortalAdminWorkspace && !window.PortalAdminWorkspace.collapse()) return;
         if (event.target.closest('[data-pwp-admin-close]') || (!document.body.classList.contains('portal-expwebpreview')
             && panel.contains(event.target) && event.target.closest('[data-pwp-page],[data-pwp-open-setting]'))) setOpen(false);
     });
@@ -71,6 +71,8 @@
         }
         if (event.key === 'Escape' && panel.classList.contains('is-open')) {
             if (document.body.classList.contains('portal-expwebpreview') && document.querySelector('dialog[open],.modal.show')) return;
+            if (document.body.classList.contains('portal-expwebpreview') && window.PortalAdminWorkspace
+                && !window.PortalAdminWorkspace.collapse()) return;
             setOpen(false); event.stopImmediatePropagation();
         }
     }, true);

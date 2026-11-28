@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['tenant_admin_id'])) {
@@ -12,7 +12,7 @@ require_once __DIR__ . '/../includes/ProductCatalogService.php';
 require_once __DIR__ . '/../includes/ShareLinkService.php';
 
 try {
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = defined('PORTAL_CREATION_REQUEST') ? $portalCreationValues : json_decode(file_get_contents('php://input'), true);
     
     if (empty($data['name'])) {
         echo json_encode(['success' => false, 'message' => 'Mangler plan navn']);
@@ -74,6 +74,10 @@ try {
             $shareCode
         ]);
         
+        if (defined('PORTAL_CREATION_REQUEST')) {
+            $q=$db->prepare('UPDATE membership_plans SET payment_methods_json=? WHERE id=? AND company_id=?');
+            $q->execute([$data['payment_methods_json'],$planId,$_SESSION['company_id']]);
+        }
         // Only create output_products entry if for_sale is true
         $outputProductId = null;
         if ($forSale) {

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 require_once __DIR__.'/../config/database.php';
@@ -17,7 +17,7 @@ try {
     $token=entityFormCsrfToken();
     $data=[];
     if(!$read) {
-        $raw=file_get_contents('php://input');
+        $raw=defined('PORTAL_CREATION_REQUEST')?json_encode($portalCreationValues,JSON_THROW_ON_ERROR):file_get_contents('php://input');
         if(strlen($raw)>100000)throw new InvalidArgumentException('Forespørselen er for stor');
         $data=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
         if(!is_array($data))throw new InvalidArgumentException('Ugyldig forespørsel');

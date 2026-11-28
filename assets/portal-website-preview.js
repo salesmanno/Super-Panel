@@ -102,6 +102,10 @@
     async function create(key) {
         menu.hidden = true;
         newButton.setAttribute('aria-expanded', 'false');
+        if (data.experimental && ['events','membership','rental','sales','reservations'].includes(key)) {
+            await window.PortalAdminWorkspace?.open(key, {create:true});
+            return;
+        }
         if (!openWorkspace(key)) return;
         // Reuse the real forms and their event handlers, not shortened copies.
         const triggers = {
@@ -455,7 +459,7 @@
         const headerKeys = data.experimental
             ? ['membership','events','rental','email','economy','website','sales','reservations']
             : ['staff','access','website','email','economy','sales'];
-        const headerLabels = data.experimental ? {membership:'Memberships',events:'Events',rental:'Rental'} : {};
+        const headerLabels = data.experimental ? {membership:'Memberships',events:'Events',rental:'Rental',sales:'Sales',reservations:'Services'} : {};
         for (const [key,label] of settingChoices().filter(([key])=>headerKeys.includes(key))
             .sort(([a],[b]) => headerKeys.indexOf(a)-headerKeys.indexOf(b))) {
             const button = document.createElement('button');

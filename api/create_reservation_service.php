@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['tenant_admin_id'])) {
@@ -11,7 +11,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/ShareLinkService.php';
 
 try {
-    $data = json_decode(file_get_contents('php://input'), true);
+    $data = defined('PORTAL_CREATION_REQUEST') ? $portalCreationValues : json_decode(file_get_contents('php://input'), true);
     
     if (empty($data['service_name'])) {
         echo json_encode(['success' => false, 'message' => 'Mangler tjenestenavn']);

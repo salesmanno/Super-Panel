@@ -18,6 +18,7 @@ try {
     if (!empty($_SESSION['company_auth_version'])) companyLoginRequire($db);
     $company=(string)$_SESSION['company_id'];
     $module=$_GET['module']??'';
+    if ($module === 'services') $module = 'reservations';
     if (!is_string($module) || !in_array($module,['membership','events','rental','email','economy','company','website','staff','sales','reservations'],true)) {
         throw new DomainException('Ukjent administrasjonsområde.');
     }

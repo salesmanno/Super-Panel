@@ -10,7 +10,7 @@
     const modules = new Set(data.modules.map(module => module.module_key));
     if (modules.has('reservation')) modules.add('reservations');
     const titles = {membership:'Memberships',events:'Events',rental:'Rental',email:'E-post',economy:'Økonomi',
-        company:'Bedrift og innstillinger',website:'Webside',sales:'Sales',reservations:'Timebestilling',staff:'Ansatte'};
+        company:'Bedrift og innstillinger',website:'Webside',sales:'Sales',reservations:'Services',staff:'Ansatte'};
     const cached = new Map();
     const scrollPositions = new Map();
     let active = null, sequence = 0;
@@ -19,8 +19,10 @@
         : key === 'email' ? modules.has('email') || modules.has('webmail') : modules.has(key);
     if (!allowed('company')) root.querySelector('#pwp-admin-links [data-pwp-open-setting="company"]')?.remove();
 
-    async function open(key) {
+    async function open(key, options = {}) {
+        if (key === 'services') key = 'reservations';
         if (!Object.hasOwn(titles,key) || !allowed(key)) return false;
+        if (window.PortalCreationWizard?.canLeave() === false) return false;
         const current = ++sequence;
         try {
             const response=await fetch('/api/portal_admin_access.php?module='+encodeURIComponent(key),
@@ -66,6 +68,31 @@
             } else if (!window.PortalWorkspace.mountAdminModule(key,titles[key],pane)) {
                 pane.textContent = 'Modulen er ikke tilgjengelig. Last siden på nytt eller kontroller modultilgangen.';
             }
+            if (['membership','events','rental','sales','reservations'].includes(key)) {
+                const toolbar=document.createElement('div');
+                toolbar.className='paw-create-toolbar';
+                const button=document.createElement('button');
+                button.type='button'; button.className='btn btn-primary';
+                button.textContent={membership:'Nytt medlemskap',events:'Nytt arrangement',rental:'Nytt utleieobjekt',sales:'Ny salgsvare',reservations:'Ny tjeneste'}[key];
+                const host=document.createElement('div');
+                host.className='paw-wizard-host'; host.hidden=true;
+                button.addEventListener('click',()=>window.PortalCreationWizard?.open(key,host));
+                toolbar.append(button);
+                pane.prepend(toolbar,host);
+                const creationSelectors = {
+                    membership:'[data-bs-target="#createPlanModal"]',
+                    events:'[data-event-create],a[href="#events-create"]',
+                    rental:'[onclick*="openRentalCreate"],[data-rental-create],a[href="#rental-create"]',
+                    sales:'#sales-new-product',
+                    reservations:'[data-bs-target="#createServiceModal"],[onclick*="openCreateServiceModal"]'
+                };
+                pane.addEventListener('click',event=>{
+                    if (!event.target.closest(creationSelectors[key])) return;
+                    event.preventDefault();event.stopImmediatePropagation();
+                    window.PortalCreationWizard?.open(key,host);
+                },true);
+                if (key==='membership') window.PortalMembershipOverview?.mount(pane.querySelector('#membership-members'));
+            }
         }
         if (current !== sequence) return false;
         for (const [name,node] of cached) {
@@ -75,10 +102,12 @@
             surface?.classList.toggle('show', name === key);
         }
         pane.scrollTop = scrollPositions.get(key) || 0;
+        if (options.create) window.PortalCreationWizard?.open(key,pane.querySelector('.paw-wizard-host'));
         document.dispatchEvent(new CustomEvent('portal:admin-module',{detail:{module:key}}));
         return true;
     }
     function collapse() {
+        if (window.PortalCreationWizard?.canLeave() === false) return false;
         if (!window.PortalWorkspace.close()) return false;
         // Hiding is not discarding: module inputs, filters and list position stay.
         sequence++;
@@ -86,6 +115,7 @@
         panel.hidden = true;
         root.querySelectorAll('[data-pwp-open-setting]').forEach(button => button.setAttribute('aria-pressed','false'));
         root.querySelector('[data-pwp-open-setting="'+active+'"]')?.focus({preventScroll:true});
+        window.PortalAdminHeader?.close();
         return true;
     }
     panel.querySelector('[data-paw-collapse]').addEventListener('click', collapse);
@@ -93,4 +123,12 @@
         if (collapse()) window.PortalAdminHeader?.close();
     });
     window.PortalAdminWorkspace = {open,collapse,active:()=>active};
+    document.addEventListener('portal:wizard-created',event=>{
+        window.PortalCreationWizard?.reset();
+        if (!collapse()) return;
+        document.dispatchEvent(new CustomEvent('portal:content-committed'));
+        if (!event.detail.kiosk) {
+            document.dispatchEvent(new CustomEvent('exp-preview:page',{detail:{page:'services',objectId:event.detail.id}}));
+        }
+    });
 })();
