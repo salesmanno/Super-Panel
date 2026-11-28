@@ -52,6 +52,15 @@
         }
     },true);
     const storageKey = 'exp-preview-scroll:'+config.channel;
+    const createdKey = 'exp-preview-created:'+config.channel;
+    function focusCreatedObject(id) {
+        const card=[...document.querySelectorAll('[data-exp-type][data-exp-id]')]
+            .find(node=>node.dataset.expId===id);
+        if (!card) return false;
+        card.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+        card.animate?.([{outline:'2px solid transparent'},{outline:'2px solid #477ca1'},{outline:'2px solid transparent'}],{duration:1800});
+        return true;
+    }
     const link = value => {
         const url = new URL(value,location.href);
         if (url.origin !== location.origin || !['http:','https:'].includes(url.protocol)) return null;
@@ -163,9 +172,14 @@
         }
         if (m.type === 'navigate' && ['home','services','about'].includes(m.page)) {
             if(editor&&!editor.canLeave()){post('blocked');return;}
+            const objectId=typeof m.objectId==='string'&&m.objectId.length<=128?m.objectId:null;
+            if(objectId && page()===m.page && focusCreatedObject(objectId)) return;
             const anchor = document.querySelector(`a[data-exp-nav="${m.page}"]`);
             const destination = anchor && link(anchor.href);
-            if (destination) location.assign(destination.href);
+            if (destination) {
+                if(objectId)try{sessionStorage.setItem(createdKey,JSON.stringify({id:objectId,page:m.page,expires:Date.now()+30000}));}catch{}
+                location.assign(destination.href);
+            }
             else post('blocked');
         }
     });
@@ -207,6 +221,13 @@
         } catch {}
         ready=true;
         syncFields();
+        try {
+            const created=JSON.parse(sessionStorage.getItem(createdKey)||'null');
+            if(created?.page===page() && created.expires>Date.now()) {
+                sessionStorage.removeItem(createdKey);
+                requestAnimationFrame(()=>requestAnimationFrame(()=>focusCreatedObject(created.id)));
+            }
+        } catch {}
         if(document.body&&typeof MutationObserver!=='undefined'){
             let queued=false;
             new MutationObserver(()=>{

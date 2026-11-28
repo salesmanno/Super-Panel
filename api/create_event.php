@@ -40,7 +40,9 @@ try {
     
     // 1. Ensure columns exist (outside transaction)
     try {
+        if (!defined('PORTAL_CREATION_REQUEST')) {
         $db->exec("ALTER TABLE events_eventdata ADD COLUMN default_payment_method VARCHAR(50) DEFAULT NULL");
+        }
     } catch (Exception $e) {
         // Column already exists, ignore
     }
@@ -231,6 +233,7 @@ try {
         'message' => $e->getMessage()
     ]);
 } catch (Exception $e) {
+    if (defined('PORTAL_CREATION_REQUEST')) throw $e;
     error_log("Error creating event: " . $e->getMessage());
     echo json_encode([
         'success' => false,

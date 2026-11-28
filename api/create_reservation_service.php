@@ -161,6 +161,7 @@ try {
     }
     
 } catch (Exception $e) {
+    if (defined('PORTAL_CREATION_REQUEST')) throw $e;
     error_log("Error creating reservation service: " . $e->getMessage());
     echo json_encode([
         'success' => false,

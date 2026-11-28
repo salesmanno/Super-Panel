@@ -37,11 +37,13 @@
         ],
         rental:[
             {title:'Objekt',fields:[field('object_name','Objektnavn','text',{required:true}),field('category','Kategori','select',{required:true,optionsFrom:'rental_categories'}),
-                field('description','Beskrivelse','textarea',{wide:true}),field('rental_text','Leietekst','textarea',{wide:true}),
+                field('description','Beskrivelse','textarea',{wide:true}),field('serial_number','Serienummer'),
+                field('condition_notes','Tilstandsmerknader','textarea',{wide:true}),
                 field('is_available','Tilgjengelig for utleie','checkbox',{checked:true}),field('images','Bilder (URL-er)','images',{wide:true})]},
             {title:'Ukentlig prising',intro:'Fyll inn alle sju dagsprisene. Samlede prisgrupper kan koble sammen to perioder.',fields:[
                 ...weekdays.map(([key,label])=>field(`daily_prices.${key}`,`${label} · NOK`,'number',{min:0,max:99999999.99,step:'.01'})),
                 field('price_groups','Koblede dagsprisgrupper','pricegroups',{wide:true}),
+                field('deposit_enabled','Depositum','checkbox'),
                 field('deposit_amount','Depositum (NOK)','number',{min:0,step:'.01'}),
                 field('market_price','Markedspris (NOK)','number',{min:0,step:'.01'}),
                 field('payment_methods','Betalingsmåter','checks',{optionsFrom:'payment_methods'})
@@ -114,6 +116,7 @@
         const steps = definitions[state.module].map(step => ({...step,fields:[...step.fields]}));
         if (state.module === 'rental') steps[2].fields = [...dynamicRentalFields(),...steps[2].fields.filter(item=>item.name==='form_fields')];
         if (state.module === 'rental' && state.values.category==='venue') steps[1].fields=steps[1].fields.filter(item=>item.name!=='market_price');
+        if (state.module === 'rental' && !state.values.deposit_enabled) steps[1].fields=steps[1].fields.filter(item=>item.name!=='deposit_amount');
         const options = state.options || {};
         if (state.module === 'sales') {
             steps[1].fields = steps[1].fields.filter(item => options.tax_registered || !['tax_class','tax_rate','item_taxable'].includes(item.name));
@@ -138,7 +141,7 @@
         }
         if (def.type === 'images') {
             const imgs = Array.isArray(value) && value.length ? value : [{url:'',caption:'',is_primary:true}];
-            return `<div class="pcw-field pcw-field--wide"><span>${esc(def.label)}</span><div class="pcw-grid">${imgs.map((image,index)=>`<div class="pcw-group"><label class="pcw-field">Bilde ${index+1} URL<input type="url" data-image-url="${index}" value="${esc(typeof image==='string'?image:image.url)}"></label><label class="pcw-field">Bildetekst<input type="text" data-image-caption="${index}" value="${esc(typeof image==='string'?'':image.caption)}"></label><label class="pcw-field pcw-check"><input type="radio" name="primary_image_choice" data-image-primary="${index}" ${image.is_primary||(!imgs.some(entry=>entry.is_primary)&&index===0)?'checked':''}>Hovedbilde</label></div>`).join('')}</div><button class="pcw-button" type="button" data-add-image>Legg til bildefelt</button><small>Tomt bilde blir utelatt.</small></div>`;
+            return `<div class="pcw-field pcw-field--wide"><span>${esc(def.label)}</span><div class="pcw-grid">${imgs.map((image,index)=>`<div class="pcw-group"><label class="pcw-field">Bilde ${index+1} URL<input type="url" class="image-url-input" data-image-url="${index}" value="${esc(typeof image==='string'?image:image.url)}"></label><label class="pcw-field">Bildetekst<input type="text" data-image-caption="${index}" value="${esc(typeof image==='string'?'':image.caption)}"></label><label class="pcw-field pcw-check"><input type="radio" name="primary_image_choice" data-image-primary="${index}" ${image.is_primary||(!imgs.some(entry=>entry.is_primary)&&index===0)?'checked':''}>Hovedbilde</label></div>`).join('')}</div><button class="pcw-button" type="button" data-add-image>Legg til bildefelt</button><small>Tomt bilde blir utelatt.</small></div>`;
         }
         if (def.type === 'pricegroups') {
             const groups=state.values.price_groups||[];
@@ -146,10 +149,12 @@
             const draft=state.values.groupDraft;
             return `<div class="pcw-field pcw-field--wide"><span>${esc(def.label)} · maks. 2 grupper</span><div class="pcw-day-picks">${weekdays.map(([key,label],index)=>{
                 const day=index+1, grouped=groups.find(group=>{const a=Number(group.start_day),b=Number(group.end_day);return a===7&&b===1?[7,1].includes(day):day>=a&&day<=b;});
-                const selected=day===start||day===Number(draft?.start_day)||day===Number(draft?.end_day);
+                const draftContains=draft && (draft.start_day===7&&draft.end_day===1?[7,1].includes(day):day>=draft.start_day&&day<=draft.end_day);
+                const selected=day===start||draftContains;
                 const disabled=groups.length>=2&&!grouped&&!selected;
-                const rate=state.values.daily_prices?.[key];
-                return `<button type="button" class="pcw-day-pick" data-pick-day="${day}" aria-pressed="${!!grouped||selected}" ${disabled?'disabled':''}>${label}<span class="pcw-day-price">${rate!==''&&rate!==undefined?`${esc(rate)} kr/dag`:''}</span></button>`;
+                const range=grouped || (draftContains?draft:null);
+                const mark=range?(day===Number(range.start_day)?'&lt;':day===Number(range.end_day)?'&gt;':'−'):'';
+                return `<button type="button" class="pcw-day-pick" data-pick-day="${day}" aria-label="${label}${range?' · koblet':''}" aria-pressed="${!!grouped||selected}" ${disabled?'disabled':''}>${label}<span class="pcw-day-price">${mark}</span><span class="pcw-day-check" aria-hidden="true">${grouped||selected?'✓':''}</span></button>`;
             }).join('')}</div><small>${start?'Velg sluttdag for å koble dagene. Søndag–mandag kobler over ukegrensen.':'Trykk en startdag og deretter en sluttdag for én samlet pris.'}</small>${draft?`<div class="pcw-group"><strong>${esc(weekdays[draft.start_day-1]?.[1])}–${esc(weekdays[draft.end_day-1]?.[1])}</strong><label class="pcw-field">Samlet pris for perioden (NOK)<input type="number" min="0" max="99999999.99" step=".01" data-group-price value="${esc(draft.price||'')}"></label><div class="pcw-foot-side"><button type="button" class="pcw-button" data-cancel-group>Avbryt</button><button type="button" class="pcw-button pcw-button--primary" data-confirm-group>Bekreft gruppe</button></div></div>`:''}<div>${groups.map(group=>`<div class="pcw-group-summary"><span>Gruppe ${group.slot} · ${esc(weekdays[Number(group.start_day)-1]?.[1])}–${esc(weekdays[Number(group.end_day)-1]?.[1])} · ${esc(group.price)} NOK</span><button type="button" class="pcw-button" data-remove-group="${group.slot}">Fjern</button></div>`).join('')}</div></div>`;
         }
         if (def.type === 'entityfields') {
@@ -165,13 +170,15 @@
         let disabled='';
         if(def.name.startsWith('daily_prices.')) {
             const key=def.name.split('.')[1], day=weekdays.findIndex(item=>item[0]===key)+1;
-            const used=(state.values.price_groups||[]).some(group=>{
+            const ranges=[...(state.values.price_groups||[]),...(state.values.groupDraft?[state.values.groupDraft]:[])];
+            const used=day===state.values.pendingPriceStart || ranges.some(group=>{
                 const start=Number(group.start_day),end=Number(group.end_day);
                 return start===7&&end===1 ? [7,1].includes(day) : day>=start&&day<=end;
             });
             if(used) disabled=' disabled';
         }
-        const tag = def.type === 'textarea' ? `<textarea name="${esc(def.name)}"${attr}>${esc(value)}</textarea>` : `<input type="${esc(def.type)}" name="${esc(def.name)}" value="${esc(value)}"${attr}${disabled}${def.pattern?` pattern="${esc(def.pattern)}"`:''}${def.placeholder?` placeholder="${esc(def.placeholder)}"`:''}>`;
+        const imageModule=state.module==='services'&&def.name==='img_url'?' data-portal-image-module="reservation"':'';
+        const tag = def.type === 'textarea' ? `<textarea name="${esc(def.name)}"${attr}>${esc(value)}</textarea>` : `<input type="${esc(def.type)}" name="${esc(def.name)}" value="${esc(value)}"${attr}${disabled}${imageModule}${def.pattern?` pattern="${esc(def.pattern)}"`:''}${def.placeholder?` placeholder="${esc(def.placeholder)}"`:''}>`;
         return `<label class="pcw-field${wide}">${esc(def.label)}${tag}</label>`;
     }
     function collect() {
@@ -212,15 +219,16 @@
         const progress = steps.map((item,index)=>`<span data-active="${index<=state.step}"></span>`).join('');
         const content = review ? renderReview() : `<p class="pcw-intro">${esc(step.intro || 'Fyll inn informasjonen for dette steget. Du kan gå tilbake uten å miste det du har skrevet.')}</p><div class="pcw-grid">${step.fields.map(control).join('') || '<p>Ingen kategorispesifikke felt er tilgjengelige.</p>'}</div>`;
         dialog.innerHTML = `<div class="pcw-shell"><header class="pcw-head"><div class="pcw-headline"><div><span class="pcw-kicker">${esc(subtitles[state.module])} · Opprettelse</span><h2>${esc(titles[state.module])}</h2></div><button class="pcw-close" type="button" aria-label="Lukk">&times;</button></div><div class="pcw-progress" aria-hidden="true">${progress}</div><div class="pcw-step-label">${review?'Gjennomgang':`Steg ${state.step+1} av ${steps.length} · ${esc(step.title)}`}</div></header><main class="pcw-content">${content}</main><p class="pcw-notice" role="alert" hidden></p><p class="pcw-status" role="status"></p><footer class="pcw-foot"><button class="pcw-button" type="button" data-back ${state.step===0?'disabled':''}>${review?'Tilbake':'Forrige'}</button><div class="pcw-foot-side"><button class="pcw-button" type="button" data-cancel>Avbryt</button><button class="pcw-button pcw-button--primary" type="button" data-next>${review?'Opprett':'Neste'}</button></div></footer></div>`;
-        dialog.querySelector('.pcw-close').addEventListener('click',close);
-        dialog.querySelector('[data-cancel]').addEventListener('click',close);
+        dialog.querySelector('.pcw-close').addEventListener('click',()=>close());
+        dialog.querySelector('[data-cancel]').addEventListener('click',()=>close());
         dialog.querySelector('[data-back]').addEventListener('click',()=>{collect();state.step=Math.max(0,state.step-1);render();});
         dialog.querySelector('[data-next]').addEventListener('click',()=>review?submit():advance());
         dialog.querySelector('.pcw-content').addEventListener('input',collect);
         dialog.querySelector('.pcw-content').addEventListener('change',collect);
         dialog.querySelector('[data-add-image]')?.addEventListener('click',()=>{collect();state.values.images ||= [];state.values.images.push({url:'',caption:'',is_primary:false});render();});
         dialog.querySelector('[name="category"]')?.addEventListener('change',event=>{collect();state.values.category=event.target.value;render();});
-        dialog.querySelector('[name="registration_type"]')?.addEventListener('change',()=>{collect();render();});
+        dialog.querySelectorAll('[name="registration_type"]').forEach(node=>node.addEventListener('change',()=>{collect();render();}));
+        dialog.querySelector('[name="deposit_enabled"]')?.addEventListener('change',()=>{collect();render();});
         dialog.querySelectorAll('[data-pick-day]').forEach(button=>button.addEventListener('click',()=>{
             collect();
             const day=Number(button.dataset.pickDay);
@@ -255,8 +263,14 @@
             state.values.price_groups.forEach((group,index)=>group.slot=index+1);
             render();
         }));
+        if (state.values.pendingPriceStart!==undefined && !state.values.groupDraft) {
+            const cancel=document.createElement('button');
+            cancel.type='button';cancel.className='pcw-button';
+            cancel.dataset.cancelGroup='';cancel.textContent='Avbryt kobling';
+            dialog.querySelector('.pcw-day-picks')?.after(cancel);
+        }
         if (state.module === 'rental' && state.values.category) {
-            const categories = optionList('rental_categories');
+            const categories = optionsFor({optionsFrom:'rental_categories'});
             const select = dialog.querySelector('[name="category"]');
             if (select && !categories.length) {
                 // Categories must come from the adapter to match the installed rental schema.
@@ -291,15 +305,35 @@
     }
     function renderReview() {
         collect();
+        const labels=new Map(currentSteps().flatMap(step=>step.fields).map(def=>[def.name,def]));
+        const money=value=>Number(value||0).toLocaleString('nb-NO',{style:'currency',currency:'NOK'});
+        const humanValue=(name,value)=>{
+            const def=labels.get(name);
+            if (name==='price_groups') return value.map(group=>`${weekdays[group.start_day-1][1]}–${weekdays[group.end_day-1][1]}: ${money(group.price)}`).join('\n')||'Ingen koblinger';
+            if (name==='daily_prices') return weekdays.map(([key,label])=>`${label}: ${value[key]!==undefined&&value[key]!==''?money(value[key]):'Dekkes av kobling'}`).join('\n');
+            if (name==='images') return value.map(image=>image.caption||image.url).join('\n')||'Ingen bilder';
+            if (name==='type_data') return Object.entries(value).map(([key,item])=>`${labels.get('type_data.'+key)?.label||key}: ${typeof item==='boolean'?(item?'Ja':'Nei'):item}`).join('\n');
+            if (Array.isArray(value)) {
+                const options=def?optionsFor(def):[];
+                return value.map(item=>options.find(([key])=>String(key)===String(item))?.[1]||item).join(', ')||'Ingen valgt';
+            }
+            if (def?.options || def?.optionsFrom) return optionsFor(def).find(([key])=>String(key)===String(value))?.[1]||value;
+            return typeof value==='boolean'?(value?'Ja':'Nei'):value;
+        };
         const rows=[];
         Object.entries(state.values).forEach(([name,value])=>{
-            if (['csrf_token','form_fields','membership_pricing','payment_timing_methods'].includes(name) || value === '' || value === null || value === undefined) return;
-            let label=name.replace(/[_.]/g,' ').replace(/\b\w/g,letter=>letter.toUpperCase());
+            if (state.module==='rental' && name==='deposit_amount' && !state.values.deposit_enabled) return;
+            if (state.module==='events' && state.values.registration_type==='none'
+                && ['ticket_price','min_attendees','max_attendees','registration_deadline','allowed_payment_methods','default_payment_method','binding_payment_method'].includes(name)) return;
+            if (state.module==='events' && name==='binding_payment_method' && state.values.registration_type!=='binding') return;
+            if (['csrf_token','form_fields','membership_pricing','payment_timing_methods','deposit_enabled','groupDraft','pendingPriceStart'].includes(name) || value === '' || value === null || value === undefined) return;
+            if (!labels.has(name) && !['daily_prices','price_groups','type_data','images'].includes(name)) return;
+            let label=labels.get(name)?.label||name;
             if (name==='price_groups') label='Sammenkoblede dagspriser';
             if (name==='daily_prices') label='Dagspriser';
             if (name==='type_data') label='Kategoridetaljer';
             if (name==='images') label='Bilder';
-            const display=typeof value==='object' ? JSON.stringify(value) : (typeof value==='boolean' ? (value?'Ja':'Nei') : value);
+            const display=humanValue(name,value);
             rows.push(`<div class="pcw-review-row"><dt>${esc(label)}</dt><dd>${esc(display)}</dd></div>`);
         });
         return `<p class="pcw-intro">Kontroller opplysningene. Du kan gå tilbake og endre feltene før opprettelse.</p><dl class="pcw-review">${rows.join('')||'<div class="pcw-review-row"><dt>Opplysninger</dt><dd>Ingen feltdata</dd></div>'}</dl>`;
@@ -338,7 +372,7 @@
                     if(days.some(day=>used.has(day))) {notice('Prisgruppene kan ikke overlappe.');return false;}
                     days.forEach(day=>used.add(day));
                 }
-                if(weekdays.some(([key],index)=>state.values.daily_prices?.[key]===''&&!used.has(index+1))) {notice('Fyll inn dagspris for alle dager som ikke er dekket av en samlet prisgruppe.');return false;}
+                if(weekdays.some(([key],index)=>(state.values.daily_prices?.[key]===undefined || state.values.daily_prices?.[key]==='')&&!used.has(index+1))) {notice('Fyll inn dagspris for alle dager som ikke er dekket av en samlet prisgruppe.');return false;}
             }
             if(state.module==='events' && state.step===2 && state.values.registration_type!=='none') {
                 const selected=(state.values.form_fields||[]).filter(item=>Number(item.is_visible)).map(item=>item.field_name);
@@ -388,7 +422,8 @@
             values.payment_methods=values.payment_methods||[];
         } else if (state.module==='rental') {
             values.pricing_model='weekly';
-            values.deposit_amount=Number(values.deposit_amount||0);
+            values.deposit_amount=values.deposit_enabled?Number(values.deposit_amount||0):0;
+            delete values.deposit_enabled;
             values.market_price=values.market_price===''?null:Number(values.market_price);
             values.is_available=values.is_available?1:0;
             const groupedDays=new Set();
@@ -429,7 +464,7 @@
             });
             const result=await response.json();
             if (!response.ok || !result.success) throw new Error(result.message||'Kunne ikke opprette. Kontroller opplysningene og prøv igjen.');
-            const detail={module:state.module,id:result.id,kiosk:state.module==='sales' && ['kiosk','both'].includes(values.visibility)};
+            const detail={module:state.module,id:result.id,kiosk:state.module==='sales' && values.visibility==='kiosk'};
             state.busy=false;
             state.submittedSuccess=true;
             close(true);
@@ -440,6 +475,11 @@
         } finally {
             if(state) state.busy=false;
             if (button.isConnected) {button.disabled=false;button.textContent='Opprett';}
+            if (dialog && state) {
+                dialog.querySelectorAll('.pcw-close,[data-cancel]').forEach(item=>item.disabled=false);
+                const back=dialog.querySelector('[data-back]');
+                if (back) back.disabled=state.step===0;
+            }
         }
     }
     function dirty() {
@@ -467,7 +507,7 @@
         if(!(host instanceof HTMLElement)) return false;
         const request=++requestRevision;
         opener=document.activeElement; active=key; hostElement=host; hostWasHidden=host.hidden; host.hidden=false;
-        hiddenSiblings=[...host.children].map(node=>({node,hidden:node.hidden}));
+        hiddenSiblings=[...host.parentElement.children].filter(node=>node!==host).map(node=>({node,hidden:node.hidden}));
         hiddenSiblings.forEach(({node})=>{node.hidden=true;});
         state={module:key,step:0,values:{},options:{},csrfToken:'',baseline:'',busy:false};
         dialog=document.createElement('section'); dialog.className='pcw-root'; dialog.setAttribute('aria-label',titles[key]);

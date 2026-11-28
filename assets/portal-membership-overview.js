@@ -5,8 +5,17 @@
     const money=value=>Number(value||0).toLocaleString('nb-NO',{style:'currency',currency:'NOK'});
     const date=value=>{
         if (!value) return 'Ikke registrert';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+            const [year,month,day]=String(value).split('-');return `${day}.${month}.${year}`;
+        }
         const parsed=new Date(String(value).replace(' ','T'));
         return Number.isNaN(parsed.valueOf())?String(value):parsed.toLocaleDateString('nb-NO');
+    };
+    const time=value=>{
+        if (!value) return 'Tidspunkt mangler';
+        const parsed=new Date(String(value).replace(' ','T'));
+        return Number.isNaN(parsed.valueOf())?String(value):
+            parsed.toLocaleString('nb-NO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
     };
     const statuses={active:'Aktiv',expired:'Utløpt',pending:'Ventende',cancelled:'Avsluttet',
         completed:'Gjennomført',paid:'Betalt',unpaid:'Ubetalt',failed:'Mislykket'};
@@ -18,7 +27,7 @@
             ['Kunde-ID',member.customer_id],['Medlemsnummer',member.member_code],
             ['Medlemskapsplan',member.plan_name],['Status',statuses[member.status]||member.status],
             ['E-post',member.email],['Telefon',member.phone],['Adresse',member.address_street],
-            ['Poststed',member.address_city],['Fødselsdato',date(member.date_of_birth)],
+            ['Postnummer',member.address_zip],['Poststed',member.address_city],['Fødselsdato',date(member.date_of_birth)],
             ['Fra',date(member.join_date)],['Til',date(member.expiration_date)],
             ['Betalingsstatus',statuses[member.payment_status]||member.payment_status],
             ['Automatisk fornyelse',Number(member.auto_renew)?'Ja':'Nei'],
@@ -31,7 +40,7 @@
             <p class="pmv-muted">Registrerte betalinger for dette medlemskapet.</p>
             <div class="pmv-payments">${member.payments.length?member.payments.map(payment=>
                 `<section class="pmv-payment"><div><strong>${esc(payment.item_name||member.plan_name)}</strong>
-                <small>${esc(date(payment.transaction_date))} · ${esc(methods[payment.payment_method]||payment.payment_method||'Ikke oppgitt')}</small></div>
+                <small>${esc(time(payment.transaction_date))} · ${esc(methods[payment.payment_method]||payment.payment_method||'Ikke oppgitt')}</small></div>
                 <div><strong>+${esc(money(payment.selling_price))}</strong><small>${esc(statuses[payment.payment_status]||payment.payment_status)}</small>
                 ${Number(payment.cost_price)?`<small>Kostnad: ${esc(money(payment.cost_price))}</small>`:''}</div></section>`).join(''):
             '<p>Ingen betalinger er knyttet til dette medlemskapet i betalingsjournalen.</p>'}</div>`;

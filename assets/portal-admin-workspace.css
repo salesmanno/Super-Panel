@@ -56,6 +56,10 @@
 #paw-panes .paw-pane[data-module="email"] > .pwp-mounted-surface { min-height:100%; }
 .portal-expwebpreview #portal-website-preview .pwp-island { z-index:1035; }
 .paw-create-toolbar { display:flex; justify-content:flex-end; margin:0 0 14px; }
+.paw-pane > [hidden] { display:none !important; }
+.paw-pane:not([hidden]) { animation:paw-unfold .18s ease-out; }
+@keyframes paw-unfold { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+@media(prefers-reduced-motion:reduce) { .paw-pane:not([hidden]) { animation:none; } }
 .pmv-managed > :not(.pmv-overview) { display:none !important; }
 .pmv-toolbar,.pmv-payments-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
 .pmv-toolbar h3 { margin:0; font-size:22px; color:#203b55; }

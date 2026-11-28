@@ -6,7 +6,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'portal-admin-workspace-'));
 const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"company"=>["name"=>"Testbedrift"]];include "includes/portal_preview_control_room.php";'],{encoding:'utf8'});
 const scripts=['portal-preview-control-room','portal-preview-workspace','portal-admin-workspace','portal-staff','portal-website-preview'];
 const css=['portal-website-preview','portal-preview-settings','portal-admin-header','portal-admin-workspace'];
-const keys=['membership','events','rental','email','economy'];
+const keys=['membership','events','rental','email','economy','sales','reservations'];
 const data={experimental:true,is_supervisor:true,payment_csrf:'fixture',company:{name:'Testbedrift'},
     modules:keys.map(module_key=>({module_key})),news:[],products:[],errors:[]};
 const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -23,7 +23,7 @@ ${css.map(key=>fs.readFileSync('assets/'+key+'.css','utf8')).join('\n')}</style>
 <div id="portal-legacy"><div id="toastContainer"></div>
 ${keys.map(key=>`<button data-bs-target="#content-${key}">${key}</button>
 <section id="content-${key}" class="tab-pane fade"><input id="input-${key}" value="Original"><div style="height:800px">${key} skjema</div></section>
-<nav id="subtabs-${key}"><a class="nav-link" href="#${key}-overview">Oversikt</a><a class="nav-link" href="#${key==='membership'?'membership-members':key+'-details'}">Detaljer</a></nav>`).join('')}
+<nav id="subtabs-${key==='reservations'?'reservation':key}"><a class="nav-link" href="#${key}-overview">Oversikt</a><a class="nav-link" href="#${key==='membership'?'membership-members':key+'-details'}">Detaljer</a></nav>`).join('')}
 </div><div id="firmaModalTabContent"></div>
 <script id="pwp-data" type="application/json">${JSON.stringify(data)}</script>
 <script>
@@ -62,8 +62,10 @@ const checks=`(async()=>{
  const frame=document.getElementById('exp-preview-frame'),src=frame.srcdoc;
  frame.contentWindow.scrollTo(0,300);await tick();const scroll=frame.contentWindow.scrollY;
  assert(!document.querySelector('#pwp-admin-links [data-pwp-page]'),'Old content tabs remain in header');
- const keys=['membership','events','rental','email','economy'];
+ const keys=['membership','events','rental','email','economy','sales','reservations'];
  for(const key of keys)assert(document.querySelector('#pwp-admin-links [data-pwp-open-setting="'+key+'"]'),'Missing header '+key);
+ assert(document.querySelector('[data-pwp-open-setting="sales"]').textContent==='Sales','Sales header label');
+ assert(document.querySelector('[data-pwp-open-setting="reservations"]').textContent==='Services','Services header label');
  window.denyAccess=true;click('[data-pwp-open-setting="events"]');await tick();
  assert(document.getElementById('pwp-admin-workspace').hidden,'Server denial still opened workspace');
  window.denyAccess=false;
@@ -71,7 +73,7 @@ const checks=`(async()=>{
  assert(lastSubtab==='#membership-members','Memberships should open member overview first');
  document.getElementById('input-membership').value='Unsubmitted member filter';
  const membership=document.querySelector('.paw-pane[data-module="membership"]');membership.scrollTop=120;
- for(const key of ['events','rental','email','economy']){
+ for(const key of ['events','rental','email','economy','sales','reservations']){
   click('[data-pwp-open-setting="'+key+'"]');await tick();
   assert(document.querySelector('#pwp-control-room').classList.contains('is-open'),'Header closed at '+key);
   const pane=document.querySelector('.paw-pane[data-module="'+key+'"]');
@@ -82,8 +84,9 @@ const checks=`(async()=>{
  click('[data-pwp-open-setting="membership"]');await tick();
  assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Membership input reset');
  assert(membership.scrollTop===120,'Membership scroll lost');
- assert(lastSubtab==='#economy-overview','Reopening module reset its selected subtab');
+ assert(lastSubtab==='#reservations-overview','Reopening module reset its selected subtab');
  click('[data-paw-collapse]');assert(document.getElementById('pwp-admin-workspace').hidden,'Collapse failed');
+ assert(!document.getElementById('pwp-control-room').classList.contains('is-open'),'Closing tab left header open');
  click('[data-pwp-open-setting="membership"]');await tick();
  assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Collapse discarded input');
  const rect=document.querySelector('#pwp-admin-workspace').getBoundingClientRect();
@@ -107,6 +110,17 @@ const checks=`(async()=>{
  assert(getComputedStyle(document.querySelector('#portal-legacy')).display==='none','Exposed legacy');
  assert(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal viewport overflow');
  assert(errors.length===0,errors.join(';'));
+ let wizardKey=null,destination=null;
+ window.PortalCreationWizard={open(key,host){assert(host.classList.contains('paw-wizard-host'),'Wizard host missing');wizardKey=key;},canLeave:()=>true,reset(){}};
+ await PortalAdminWorkspace.open('sales',{create:true});
+ assert(wizardKey==='sales','Sales creation did not use new wizard');
+ document.addEventListener('exp-preview:page',event=>destination=event.detail);
+ document.dispatchEvent(new CustomEvent('portal:wizard-created',{detail:{module:'sales',id:'new-online',kiosk:false}}));await tick();
+ assert(document.getElementById('pwp-admin-workspace').hidden&&!document.getElementById('pwp-control-room').classList.contains('is-open'),'Success did not close tab/header');
+ assert(destination.page==='services'&&destination.objectId==='new-online','Success did not route new object to Services');
+ destination=null;await PortalAdminWorkspace.open('sales',{create:true});
+ document.dispatchEvent(new CustomEvent('portal:wizard-created',{detail:{module:'sales',id:'new-kiosk',kiosk:true}}));await tick();
+ assert(destination===null,'Kiosk creation navigated away');
  // Leave the new Memberships workspace visible for the fixture screenshot.
  click('[data-pwp-open-setting="membership"]');await tick();
  return {passed:true,width:innerWidth,modules:keys,staffWrites:staffWrites.length};

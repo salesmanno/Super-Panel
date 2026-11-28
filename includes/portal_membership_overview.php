@@ -10,7 +10,7 @@ function portalMembershipOverview(PDO $db,string $company):array {
         mm.join_date,mm.expiration_date,mm.status,mm.payment_status,mm.cancellation_active,
         mm.auto_renew,mm.my_membership_page_active,
         c.id AS customer_id,c.first_name,c.last_name,{$email} AS email,{$phone} AS phone,
-        c.address_street,c.address_city,c.date_of_birth,c.notes,
+        c.address_street,c.address_zip,c.address_city,c.date_of_birth,c.notes,
         p.name AS plan_name,p.price AS plan_price
         FROM membership_members mm
         LEFT JOIN tenant_customers c ON c.id=mm.customer_id AND c.company_id=mm.company_id

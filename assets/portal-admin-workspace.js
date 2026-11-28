@@ -13,6 +13,13 @@
         company:'Bedrift og innstillinger',website:'Webside',sales:'Sales',reservations:'Services',staff:'Ansatte'};
     const cached = new Map();
     const scrollPositions = new Map();
+    const creationSelectors = {
+        membership:'[data-bs-target="#createPlanModal"]',
+        events:'[data-event-create],a[href="#events-create"]',
+        rental:'[onclick*="openRentalCreate"],[data-rental-create],a[href="#rental-create"]',
+        sales:'#sales-new-product',
+        reservations:'[data-bs-target="#createServiceModal"],[onclick*="openCreateServiceModal"]'
+    };
     let active = null, sequence = 0;
     const allowed = key => ['company','staff'].includes(key) ? data.is_supervisor === true
         : key === 'website' ? data.is_supervisor === true || modules.has('ditt_nettsted')
@@ -79,18 +86,6 @@
                 button.addEventListener('click',()=>window.PortalCreationWizard?.open(key,host));
                 toolbar.append(button);
                 pane.prepend(toolbar,host);
-                const creationSelectors = {
-                    membership:'[data-bs-target="#createPlanModal"]',
-                    events:'[data-event-create],a[href="#events-create"]',
-                    rental:'[onclick*="openRentalCreate"],[data-rental-create],a[href="#rental-create"]',
-                    sales:'#sales-new-product',
-                    reservations:'[data-bs-target="#createServiceModal"],[onclick*="openCreateServiceModal"]'
-                };
-                pane.addEventListener('click',event=>{
-                    if (!event.target.closest(creationSelectors[key])) return;
-                    event.preventDefault();event.stopImmediatePropagation();
-                    window.PortalCreationWizard?.open(key,host);
-                },true);
                 if (key==='membership') window.PortalMembershipOverview?.mount(pane.querySelector('#membership-members'));
             }
         }
@@ -123,6 +118,17 @@
         if (collapse()) window.PortalAdminHeader?.close();
     });
     window.PortalAdminWorkspace = {open,collapse,active:()=>active};
+    // Generated module navigation may click its original hidden link. Intercept
+    // at document capture so those links cannot reopen legacy creation forms.
+    document.addEventListener('click',event=>{
+        if (!(event.target instanceof Element)) return;
+        for (const [key,selector] of Object.entries(creationSelectors)) {
+            if (!event.target.closest(selector)) continue;
+            event.preventDefault();event.stopImmediatePropagation();
+            if (allowed(key)) open(key,{create:true});
+            return;
+        }
+    },true);
     document.addEventListener('portal:wizard-created',event=>{
         window.PortalCreationWizard?.reset();
         if (!collapse()) return;

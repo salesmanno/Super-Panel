@@ -1,0 +1,62 @@
+// Synthetic browser fixtures only: no app database, authentication or provider requests.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const browser=require('./chromium_fixture');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'portal-creation-wizard-'));
+const fixture=path.join(dir,'index.html');
+fs.writeFileSync(fixture,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>body{margin:0;font-family:system-ui;background:#eef3f7}.pane{height:90dvh;padding:12px;box-sizing:border-box}.old{height:400px}.pane>[hidden]{display:none!important}
+${fs.readFileSync('assets/portal-creation-wizard.css','utf8')}</style>
+<div class="pane"><div class="old">Original oversikt skal ikke forskyves</div><div id="host" class="paw-wizard-host" hidden></div></div>
+<script>window.errors=[];onerror=(m)=>errors.push(m);window.writes=[];window.created=[];window.rejectSave=false;window.allowDiscard=true;
+window.confirm=()=>allowDiscard;
+document.addEventListener('portal:wizard-created',e=>created.push(e.detail));
+window.fetch=async(url,init={})=>{
+ if(init.method==='POST'){const body=JSON.parse(init.body);writes.push(body);return{ok:!rejectSave,json:async()=>({success:!rejectSave,id:'new-'+body.module,message:rejectSave?'Testfeil':''})};}
+ return{ok:true,json:async()=>({success:true,csrf_token:'fixture-token',options:{
+ payment_methods:[{method_type:'vipps',method_name:'Vipps',is_configured:true,is_demo:true}],
+ staff:[{id:'staff1',first_name:'Test',last_name:'Ansatt'}],
+ rental_schemas:{venue:{label:'Lokale',fields:{capacity:{type:'number',label:'Kapasitet',required:false}}}},
+ form_fields:['first_name','last_name','email'].map((field_name,i)=>({field_name,field_label:field_name,field_type:'text',is_visible:1,is_required:i<2?1:0})),
+ sales:{tax_registered:false,online_product_payment_available:true}
+ }})};
+};</script><script>${fs.readFileSync('assets/portal-creation-wizard.js','utf8')}</script>`);
+const checks=`(async()=>{
+ const assert=(v,m)=>{if(!v)throw Error(m)},tick=()=>new Promise(r=>setTimeout(r,40));
+ const q=s=>document.querySelector('.pcw-root '+s);
+ const set=(name,value)=>{const node=q('[name="'+name+'"]');assert(node,'Missing '+name);node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));};
+ const click=s=>{assert(q(s),'Missing '+s);q(s).click();};
+ const next=async()=>{click('[data-next]');await tick();};
+ const open=async key=>{assert(await PortalCreationWizard.open(key,document.getElementById('host')),'Open '+key);assert(document.querySelector('.old').hidden,'Old content not hidden');assert(!document.querySelector('dialog'),'Nested dialog');};
+ const complete=async key=>{assert(q('.pcw-review'),'Missing final review '+key);await next();assert(created.at(-1).module===key,'Wrong success event '+key);assert(!document.querySelector('.pcw-root'),'Success did not clear');assert(!document.querySelector('.old').hidden,'Original list not restored');};
+ await open('membership');set('name','Plan A');set('price','500');await next();
+ assert(!q('.pcw-review').textContent.includes('Billing_cycle'),'Database fields shown in review');
+ window.rejectSave=true;await next();assert(q('.pcw-notice').textContent==='Testfeil','Failed save hidden');
+ click('[data-back]');assert(q('[name=name]').value==='Plan A','Failed save lost input');window.rejectSave=false;await next();await complete('membership');
+ assert(!('membership_pricing' in writes.at(-1).values),'Membership created event benefit');
+ await open('events');set('ticket_price','100');await next();set('title','Testarrangement');set('start_date','01.12.2030');set('start_time','18:00');await next();
+ click('[name=allowed_payment_methods][value=vipps]');await next();await complete('events');
+ assert(writes.at(-1).values.membership_pricing.length===0,'Legacy membership prices sent');
+ await open('rental');set('object_name','Testlokale');set('category','venue');q('[name=category]').dispatchEvent(new Event('change',{bubbles:true}));await next();
+ for(const day of ['monday','tuesday','wednesday','thursday','friday'])set('daily_prices.'+day,'1000');
+ click('[data-pick-day="6"]');click('[data-pick-day="7"]');
+ const price=q('[data-group-price]');assert(price,'No coupled price request');price.value='3000';price.dispatchEvent(new Event('input',{bubbles:true}));click('[data-confirm-group]');
+ assert(q('[name="daily_prices.saturday"]').disabled,'Grouped Saturday still editable');
+ assert(q('[data-pick-day="6"]').getAttribute('aria-pressed')==='true','Grouping invisible');
+ await next();await next();await complete('rental');
+ const rental=writes.at(-1).values;
+ assert(rental.daily_prices.saturday===null&&rental.daily_prices.sunday===null&&rental.price_groups[0].price==='3000.00','Grouped rental payload wrong');
+ for(const visibility of ['kiosk','online','both']) {
+  await open('sales');set('name','Testvare');set('selling_price','50');set('visibility',visibility);await next();await next();await complete('sales');
+  assert(created.at(-1).kiosk===(visibility==='kiosk'),'Wrong kiosk redirect '+visibility);
+ }
+ await open('reservations');set('service_name','Testtjeneste');click('[name=assigned_staff]');await next();await complete('services');
+ assert(writes.at(-1).values.assigned_staff[0]==='staff1','Staff missing');
+ await open('membership');set('name','Ikke lagret');allowDiscard=false;click('.pcw-close');assert(q('[name=name]'),'Close discarded unsaved values');
+ assert(!PortalCreationWizard.canLeave(),'Navigation bypassed unsaved guard');allowDiscard=true;assert(PortalCreationWizard.canLeave(),'Cannot discard');
+ await open('membership');assert(q('[name=name]').value==='','New wizard retained old values');PortalCreationWizard.reset();
+ assert(!errors.length,'Browser errors: '+errors.join(','));
+ await open('rental');set('object_name','Mobiltest');set('category','venue');q('[name=category]').dispatchEvent(new Event('change',{bubbles:true}));await next();
+ assert(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow');
+ return{passed:true,width:innerWidth,wizards:5,salesModes:3,errorRetention:true,dirtyGuard:true,groupedWeekend:true};
+})()`;
+browser(fixture,checks,[1280,390]).catch(error=>{console.error(error);process.exitCode=1;});

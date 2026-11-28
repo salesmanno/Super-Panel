@@ -15,6 +15,7 @@
     let inlineDirty=false;
     const inlineRequests = new Map();
     let timeout, expiryTimer, reloadTimer, lastLocation = '/', lastPage = 'home', pendingRefresh = false;
+    let createdDestination = null;
     const nativeFetch = window.fetch.bind(window);
     root.querySelector('.pwp-account')?.remove();
     const brand = data.company?.header_bg_color;
@@ -136,6 +137,11 @@
             enable(!disabled);
             notifyLoginRender('ready');
             if (pendingRefresh) refresh();
+            else if (createdDestination) {
+                const destination=createdDestination;
+                createdDestination=null;
+                tell('navigate',destination);
+            }
         }
         if (['location','ready','select'].includes(m.type) && typeof m.path === 'string' && m.path.length <= 8192) {
             try {
@@ -247,7 +253,10 @@
     document.addEventListener('exp-preview:page', event => {
         if (['home','services','about'].includes(event.detail.page)) {
             root.dataset.page = event.detail.page;
-            if (ready) tell('navigate',{page:event.detail.page});
+            const destination={page:event.detail.page};
+            if (event.detail.objectId) destination.objectId=String(event.detail.objectId);
+            if (event.detail.objectId && (pendingRefresh || !ready)) createdDestination=destination;
+            else if (ready) tell('navigate',destination);
         }
     });
     document.addEventListener('exp-preview:mode',event=>{
