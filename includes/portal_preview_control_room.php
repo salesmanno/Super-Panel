@@ -7,10 +7,24 @@ $controlName = trim((string)($adminName ?? 'Bruker')) ?: 'Bruker';
             <button type="button" data-pwp-admin-close aria-label="Lukk administrasjonsheader">×</button>
         </div>
         <nav id="pwp-admin-links" aria-label="Administrasjonsområder">
+            <?php if (!empty($previewData['experimental'])): ?>
+            <button type="button" data-pwp-open-setting="company">Bedrift og innstillinger</button>
+            <?php else: ?>
             <button type="button" data-pwp-page="about">Bedrift og innstillinger</button>
             <button type="button" data-pwp-page="home">Nyheter</button>
             <button type="button" data-pwp-page="services">Tjenester</button>
+            <?php endif; ?>
             <a href="/auth/logout.php" target="_top">Logg ut</a>
         </nav>
     </div>
+    <section id="pwp-admin-workspace" hidden aria-label="Arbeidsområde">
+        <header class="paw-heading">
+            <div><small>ADMINISTRASJON</small><h2 id="paw-title"></h2></div>
+            <div class="paw-actions">
+                <button type="button" data-paw-collapse>Fold sammen</button>
+                <button type="button" data-paw-preview>Tilbake til nettsiden</button>
+            </div>
+        </header>
+        <div id="paw-panes" class="dashboard-module-theme"></div>
+    </section>
 </section>

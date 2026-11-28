@@ -36,7 +36,8 @@ function tenantManagedUsers(PDO $db, string $company): array {
     foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $grants->execute([$row['admin_id']]);
         $users[] = [
-            'id' => (string) $row['admin_id'], 'name' => tenantStaffDisplayName($row) ?: $row['username'],
+            'id' => (string) $row['admin_id'], 'staff_id' => (string)$row['id'],
+            'name' => tenantStaffDisplayName($row) ?: $row['username'],
             'username' => $row['username'], 'is_active' => (bool) $row['account_active'],
             'modules' => array_map('strval', $grants->fetchAll(PDO::FETCH_COLUMN)),
         ];

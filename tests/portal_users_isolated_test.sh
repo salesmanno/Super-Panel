@@ -18,3 +18,4 @@ for _ in $(seq 1 300); do
 done
 if [[ "$READY" != 1 ]]; then cat "$TMP/mysql.log"; exit 1; fi
 php "$ROOT/tests/portal_users_mysql_test.php" "$ROOT" "$TMP"
+php "$ROOT/tests/portal_staff_test.php" "$TMP"

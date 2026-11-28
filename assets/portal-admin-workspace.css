@@ -1,0 +1,83 @@
+/* The customer frame never moves; only the admin workspace unfolds. */
+.portal-expwebpreview #pwp-control-room {
+    height:auto;
+    max-height:none;
+    overflow:visible;
+}
+.portal-expwebpreview #pwp-control-room > .pwp-control-inner {
+    height:clamp(64px,var(--pwp-preview-header-height,80px),150px);
+}
+.portal-expwebpreview #pwp-admin-workspace[hidden],
+.portal-expwebpreview #paw-panes > [hidden] { display:none !important; }
+.portal-expwebpreview #pwp-admin-workspace {
+    display:flex;
+    flex-direction:column;
+    height:min(80dvh,1000px);
+    max-height:calc(100dvh - clamp(64px,var(--pwp-preview-header-height,80px),150px) - 90px);
+    background:#f5f8fb;
+    color:#203b55;
+    border-top:1px solid #cad8e5;
+    border-bottom:1px solid #bdccda;
+    box-shadow:0 18px 35px #16314d26;
+}
+.paw-heading {
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    flex:0 0 auto; padding:14px 24px; border-bottom:1px solid #d9e3ec;
+}
+.paw-heading small { color:#58728b; letter-spacing:.12em; font-size:9px; font-weight:750; }
+.paw-heading h2 { margin:3px 0 0; color:#203b55; font-size:23px; }
+.paw-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.paw-actions button {
+    border:1px solid #b8cbdc; border-radius:8px; padding:9px 12px;
+    color:#244e72; background:#fff; font:600 12px/1.4 system-ui; cursor:pointer;
+}
+#paw-panes { flex:1; min-height:0; overflow:hidden; }
+#paw-panes > .paw-pane { height:100%; overflow:auto; padding:22px 24px 32px; overscroll-behavior:contain; }
+#paw-panes .pwp-mounted-surface { min-width:0; max-width:none; }
+#paw-panes .pwp-surface-tabs {
+    display:flex; gap:7px; overflow-x:auto; padding:0 0 16px; margin-bottom:8px;
+}
+#paw-panes .pwp-surface-tabs button {
+    flex-shrink:0; padding:9px 14px; border:1px solid #c5d5e3; border-radius:999px;
+    color:#365b7c; background:#fff; font:600 13px/1.4 system-ui; cursor:pointer;
+}
+#paw-panes .pwp-surface-tabs button[aria-pressed="true"] { background:#244d7a; border-color:#244d7a; color:#fff; }
+.portal-expwebpreview #pwp-admin-links button[aria-pressed="true"] { background:#fff; color:#234b77; }
+#paw-panes :is(.card,.card-body,.module-content) { min-width:0; }
+#paw-panes .module-content > .subtab-content > .card { border:0; box-shadow:none; background:transparent; }
+#paw-panes .module-content > .subtab-content > .card > .card-body { padding:0; }
+#paw-panes :is(input,select,textarea) { max-width:100%; }
+#paw-panes .table-responsive { max-width:100%; }
+#paw-panes [data-module="membership"] .card-body > .row { row-gap:14px; }
+#paw-panes [data-module="membership"] :is(.form-label,label) { margin-bottom:6px; }
+#paw-panes [data-module="membership"] .table td { padding-top:12px; padding-bottom:12px; }
+#paw-panes .paw-pane[data-module="email"] { padding:12px 16px; }
+#paw-panes .wm-shell { height:70dvh; min-height:540px; }
+#paw-panes .paw-pane[data-module="email"] > .pwp-mounted-surface { min-height:100%; }
+.portal-expwebpreview #portal-website-preview .pwp-island { z-index:1035; }
+#portal-staff-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+.portal-staff-card { position:relative; padding:20px 52px 20px 18px; border:1px solid #cad8e5; border-radius:12px; background:#fff; }
+.portal-staff-card h3 { font-size:17px; margin:0 0 8px; }
+.portal-staff-card p { margin:4px 0; color:#60758a; font-size:13px; overflow-wrap:anywhere; }
+.portal-staff-gear { position:absolute; right:10px; top:10px; width:34px; height:34px; border:1px solid #b9cbdd; border-radius:50%; color:#31587d; background:#f0f5f9; cursor:pointer; }
+.portal-staff-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.portal-staff-form label { display:grid; gap:6px; color:#34536e; font-size:13px; }
+.portal-staff-form input { width:100%; min-width:0; padding:10px; border:1px solid #bdcedd; border-radius:7px; }
+.portal-staff-form .staff-wide { grid-column:1/-1; }
+.portal-staff-modules { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0; }
+.portal-staff-modules label { display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid #cad8e5; border-radius:7px; }
+.portal-staff-form button,.portal-staff-toolbar button { padding:9px 14px; border:1px solid #b8cbdc; border-radius:7px; background:#fff; color:#244d7a; cursor:pointer; }
+.portal-staff-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; }
+.portal-staff-toolbar h2 { margin:0; font-size:23px; }
+@media(max-width:600px) {
+    .paw-heading { padding:10px 12px; gap:8px; align-items:flex-start; }
+    .paw-heading h2 { font-size:19px; }
+    .paw-actions { justify-content:flex-end; gap:5px; }
+    .paw-actions button { font-size:10px; padding:7px 8px; }
+    #paw-panes > .paw-pane { padding:15px 12px 24px; }
+    #paw-panes input:not([type="checkbox"]):not([type="radio"]),#paw-panes select,#paw-panes textarea { font-size:16px; }
+    #paw-panes .pwp-surface-tabs button { font-size:12px; padding:8px 11px; }
+    #paw-panes .paw-pane[data-module="email"] { padding:8px; }
+    #paw-panes .wm-shell { height:auto; min-height:0; }
+    .portal-staff-form { grid-template-columns:1fr; }
+}

@@ -105,7 +105,8 @@
         document.getElementById('pwp-create-menu').hidden = true;
         document.getElementById('pwp-new').setAttribute('aria-expanded','false');
         if (ready) {
-            tell('admin', {enabled:!disabled,canEdit:!!contentEditingAllowed && window.PortalLivePreview?.editingMode?.()!=='read'});
+            tell('admin', {enabled:!disabled,canManageStaff:data.is_supervisor===true,
+                canEdit:!!contentEditingAllowed && window.PortalLivePreview?.editingMode?.()!=='read'});
             badge.textContent = disabled ? 'Kundevisning' : 'Admin';
             const trigger = document.getElementById('exp-preview-badge');
             if (trigger instanceof HTMLButtonElement) trigger.disabled = disabled;
@@ -250,7 +251,8 @@
         }
     });
     document.addEventListener('exp-preview:mode',event=>{
-        if (ready) tell('admin',{enabled:!disabled,canEdit:!!contentEditingAllowed&&event.detail.mode==='edit'});
+        if (ready) tell('admin',{enabled:!disabled,canManageStaff:data.is_supervisor===true,
+            canEdit:!!contentEditingAllowed&&event.detail.mode==='edit'});
     });
     document.addEventListener('exp-preview:before-mode',event=>{
         if(event.detail.mode==='edit')return;

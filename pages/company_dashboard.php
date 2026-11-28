@@ -1868,6 +1868,8 @@ try {
     <script src="/assets/portal-preview-website.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-website.js') ?>" defer></script>
     <script src="/assets/portal-preview-control-room.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-control-room.js') ?>" defer></script>
     <script src="/assets/portal-preview-workspace.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-workspace.js') ?>" defer></script>
+    <script src="/assets/portal-admin-workspace.js?v=<?= filemtime(__DIR__.'/../assets/portal-admin-workspace.js') ?>" defer></script>
+    <script src="/assets/portal-staff.js?v=<?= filemtime(__DIR__.'/../assets/portal-staff.js') ?>" defer></script>
     <script src="/assets/portal-preview-content.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-content.js') ?>" defer></script>
     <script src="/assets/portal-website-preview.js?v=<?= filemtime(__DIR__.'/../assets/portal-website-preview.js') ?>" defer></script>
     <script src="/assets/portal-promotion.js?v=<?= filemtime(__DIR__.'/../assets/portal-promotion.js') ?>" defer></script>

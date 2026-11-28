@@ -78,7 +78,7 @@ if (isset($_GET['message'])) {
     <link rel="icon" type="image/png" href="/attached_assets/salesman-removebg-preview_1761762992662.png">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
-    <link rel="stylesheet" href="/pages/company_login.css">
+    <link rel="stylesheet" href="/pages/company_login.css?v=2">
 </head>
 <body>
     <main class="login-container">

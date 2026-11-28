@@ -5,7 +5,7 @@
     if (!node || window.parent === window) return;
     const config = JSON.parse(node.textContent);
     let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
-    let readingNews = false;
+    let readingNews = false, canManageStaff = false;
     const nativeFetch = window.fetch.bind(window);
     const path = () => location.pathname + location.search + location.hash;
     const page = () => document.documentElement.dataset.expPage || document.body?.dataset.expPage || 'home';
@@ -16,6 +16,20 @@
     const headerHeight = () => header()?.getBoundingClientRect().height || 0;
     const fieldButtons = new Map();
     function syncFields(){
+        for(const card of document.querySelectorAll('[data-exp-type="staff"][data-exp-id]')){
+            let gear=card.querySelector('[data-exp-staff-gear]');
+            if(!gear){
+                gear=document.createElement('button');gear.type='button';
+                gear.dataset.expStaffGear='';
+                gear.setAttribute('aria-label','Administrer ansatt');
+                gear.innerHTML='&#9881;';
+                Object.assign(gear.style,{position:'absolute',right:'8px',top:'8px',width:'32px',height:'32px',
+                    border:'1px solid #bacddd',borderRadius:'50%',background:'#f7fafb',color:'#244d7a',cursor:'pointer',zIndex:'4'});
+                if(getComputedStyle(card).position==='static')card.style.position='relative';
+                card.append(gear);
+            }
+            gear.hidden=!(admin&&canManageStaff);
+        }
         for(const node of document.querySelectorAll('[data-exp-edit="address"]')){
             let button=fieldButtons.get(node);
             if(!button){
@@ -127,6 +141,7 @@
             || m.scope !== 'salesman-exp-preview' || m.version !== 1 || m.channel !== config.channel) return;
         if (m.type === 'admin') {
             admin = m.enabled === true;canEdit=m.canEdit===true;
+            canManageStaff=m.canManageStaff===true;
             if(!admin||!canEdit)editor?.cancel();
             syncFields();
         }
@@ -192,6 +207,14 @@
         } catch {}
         ready=true;
         syncFields();
+        if(document.body&&typeof MutationObserver!=='undefined'){
+            let queued=false;
+            new MutationObserver(()=>{
+                if(queued)return;
+                queued=true;
+                requestAnimationFrame(()=>{queued=false;syncFields();});
+            }).observe(document.body,{childList:true,subtree:true});
+        }
         if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',{headerHeight:headerHeight()})).observe(header());
         post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,headerHeight:headerHeight()});
     },{once:true});

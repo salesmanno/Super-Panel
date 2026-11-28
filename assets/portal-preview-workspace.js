@@ -169,8 +169,37 @@
         }
         return true;
     }
-    async function settings(key, host) {
-        clearAbout();
+    // Persistent header panes own their mounts; switching modules must not
+    // restore the previous pane to the hidden legacy tree or reset its filters.
+    function mountAdminModule(key, title, host) {
+        const element = activate(key);
+        if (!element) return false;
+        const links = tabsFor(key);
+        mount(element, host);
+        const nav = document.createElement('nav');
+        nav.className = 'pwp-surface-tabs';
+        nav.setAttribute('aria-label', title);
+        for (const link of links) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.textContent = link.textContent.trim();
+            button.setAttribute('aria-pressed','false');
+            button.addEventListener('click', () => {
+                link.click();
+                nav.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+            });
+            nav.append(button);
+        }
+        if (links.length) {
+            host.prepend(nav);
+            const index = key === 'membership'
+                ? Math.max(0, links.findIndex(link => link.getAttribute('href') === '#membership-members')) : 0;
+            nav.children[index]?.click();
+        }
+        return true;
+    }
+    async function settings(key, host, options = {}) {
+        const persistent = options.persistent === true;
+        if (!persistent) clearAbout();
         const revision = settingRevision;
         host.replaceChildren();
         if (key === 'about' && window.PortalPreviewContent) {
@@ -199,29 +228,36 @@
         host.appendChild(loading);
         try {
             const response = await fetch('/api/load_ditt_nettsted_content.php', {credentials:'same-origin',cache:'no-store'});
-            if (revision !== settingRevision) return;
+            if (!persistent && revision !== settingRevision) return;
             if (response.status === 403) {
                 loading.textContent = 'Du har ikke tilgang til disse bedriftsinnstillingene.';
                 return;
             }
             if (!response.ok) throw new Error('Kunne ikke hente bedriftsinnstillinger. Prøv igjen.');
             const html = await response.text();
-            if (revision !== settingRevision) return;
+            if (!persistent && revision !== settingRevision) return;
             const originalHost = document.getElementById('firmaModalTabContent');
             originalHost.innerHTML = html;
             const target = {company:'firma-firmadata', staff:'firma-staff', website:'firma-webside', access:'firma-modules', about:'firma-about'}[key];
-            const pane = document.getElementById(target);
+            const pane = originalHost.querySelector('#' + target);
             if (!pane) throw new Error('Denne innstillingen er ikke tilgjengelig.');
             host.replaceChildren();
-            aboutMounted = mount(pane, host);
-            if (key === 'website') aboutEditor = window.PortalWebsiteSettings?.mount(pane) || null;
+            const record = mount(pane, host);
+            if (!persistent) aboutMounted = record;
+            if (key === 'website') {
+                const editor = window.PortalWebsiteSettings?.mount(pane) || null;
+                if (persistent) host.portalEditor = editor;
+                else aboutEditor = editor;
+            }
+            // Do not retain a second set of forms/IDs from the settings response.
+            if (persistent) originalHost.replaceChildren();
             document.dispatchEvent(new CustomEvent('portal:settings-mounted', {detail:{key}}));
         } catch (error) {
-            if (revision !== settingRevision) return;
+            if (!persistent && revision !== settingRevision) return;
             host.textContent = error.message;
             const retry = document.createElement('button');
             retry.type = 'button'; retry.textContent = 'Prøv igjen';
-            retry.addEventListener('click', () => settings(key, host));
+            retry.addEventListener('click', () => settings(key, host, options));
             host.appendChild(retry);
         }
     }
@@ -235,6 +271,6 @@
     adoptModals();
     // Modules can load modals lazily. Keep them outside hidden navigation.
     new MutationObserver(adoptModals).observe(document.getElementById('portal-legacy'), {childList:true,subtree:true});
-    window.PortalWorkspace = {show, showTemporary, close, activate, moduleSurface, settings, clearAbout, adoptModals,
+    window.PortalWorkspace = {show, showTemporary, close, activate, moduleSurface, mountAdminModule, settings, clearAbout, adoptModals,
         canLeaveSettings: () => !aboutEditor || aboutEditor.canClose()};
 })();

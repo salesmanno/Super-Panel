@@ -452,9 +452,14 @@
     }
     const adminLinks = document.getElementById('pwp-admin-links');
     if (adminLinks) {
-        for (const [key,label] of settingChoices().filter(([key])=>['staff','access','website','email','economy','sales'].includes(key))) {
+        const headerKeys = data.experimental
+            ? ['membership','events','rental','email','economy','website','sales','reservations']
+            : ['staff','access','website','email','economy','sales'];
+        const headerLabels = data.experimental ? {membership:'Memberships',events:'Events',rental:'Rental'} : {};
+        for (const [key,label] of settingChoices().filter(([key])=>headerKeys.includes(key))
+            .sort(([a],[b]) => headerKeys.indexOf(a)-headerKeys.indexOf(b))) {
             const button = document.createElement('button');
-            button.type = 'button'; button.dataset.pwpOpenSetting = key; button.textContent = label;
+            button.type = 'button'; button.dataset.pwpOpenSetting = key; button.textContent = headerLabels[key] || label;
             adminLinks.insertBefore(button,adminLinks.querySelector('a'));
         }
     }
@@ -594,6 +599,10 @@
         if (settingButton) { selectSetting(settingButton.dataset.pwpSetting); return; }
         const adminSetting = event.target.closest('[data-pwp-open-setting]');
         if (adminSetting) {
+            if (data.experimental) {
+                window.PortalAdminWorkspace?.open(adminSetting.dataset.pwpOpenSetting).catch(error=>say(error.message));
+                return;
+            }
             if (!workspace.canLeaveSettings()) return;
             settingsOpen = data.experimental;
             page = 'about'; render(); selectSetting(adminSetting.dataset.pwpOpenSetting); return;
@@ -692,6 +701,7 @@
                     }
                     // The API checks selected id and current tenant again,
                     // before any fresh company/staff fields are returned.
+                    if (type==='staff' && window.PortalStaff) return window.PortalStaff.open(String(id));
                     return window.PortalPreviewContent.open(type,String(id));
                 }
                 // Resolve from the server-backed company catalogue, never trust iframe labels.

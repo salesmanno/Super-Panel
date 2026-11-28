@@ -18,9 +18,10 @@
         panel.classList.toggle('is-open', open);
         panel.setAttribute('aria-hidden', String(!open));
         panel.inert = !open;
+        document.dispatchEvent(new CustomEvent('portal:admin-header', {detail:{open}}));
         root.querySelectorAll('[data-pwp-admin-open]').forEach(button => button.setAttribute('aria-expanded', String(open)));
         if (open) {
-            opener = source || null;
+            if (source) opener = source;
             root.querySelector('.pwp-account')?.removeAttribute('open');
             if (source) panel.querySelector('[data-pwp-admin-close]').focus({preventScroll:true});
         } else if (opener) {
@@ -55,9 +56,13 @@
     root.addEventListener('click', event => {
         const open = event.target.closest('[data-pwp-admin-open]');
         if (open) setOpen(true, open);
-        if (event.target.closest('[data-pwp-admin-close]') || (panel.contains(event.target) && event.target.closest('[data-pwp-page],[data-pwp-open-setting]'))) setOpen(false);
+        if (event.target.closest('[data-pwp-admin-close]') && document.body.classList.contains('portal-expwebpreview')
+            && window.PortalWorkspace && !window.PortalWorkspace.close()) return;
+        if (event.target.closest('[data-pwp-admin-close]') || (!document.body.classList.contains('portal-expwebpreview')
+            && panel.contains(event.target) && event.target.closest('[data-pwp-page],[data-pwp-open-setting]'))) setOpen(false);
     });
     document.addEventListener('pointerdown', event => {
+        if (document.body.classList.contains('portal-expwebpreview')) return;
         if (panel.classList.contains('is-open') && !panel.contains(event.target) && !event.target.closest('[data-pwp-admin-open]')) setOpen(false);
     });
     document.addEventListener('keydown', event => {
@@ -65,6 +70,7 @@
             event.preventDefault(); setOpen(true,event.target); return;
         }
         if (event.key === 'Escape' && panel.classList.contains('is-open')) {
+            if (document.body.classList.contains('portal-expwebpreview') && document.querySelector('dialog[open],.modal.show')) return;
             setOpen(false); event.stopImmediatePropagation();
         }
     }, true);

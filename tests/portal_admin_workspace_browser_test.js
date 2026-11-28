@@ -1,0 +1,125 @@
+// Disposable DOM/API fixtures only; never authenticates or changes live data.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const browser=require('./chromium_fixture');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'portal-admin-workspace-'));
+const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"company"=>["name"=>"Testbedrift"]];include "includes/portal_preview_control_room.php";'],{encoding:'utf8'});
+const scripts=['portal-preview-control-room','portal-preview-workspace','portal-admin-workspace','portal-staff','portal-website-preview'];
+const css=['portal-website-preview','portal-preview-settings','portal-admin-header','portal-admin-workspace'];
+const keys=['membership','events','rental','email','economy'];
+const data={experimental:true,is_supervisor:true,payment_csrf:'fixture',company:{name:'Testbedrift'},
+    modules:keys.map(module_key=>({module_key})),news:[],products:[],errors:[]};
+const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>body{margin:0}.tab-pane:not(.active){display:none}.fade:not(.show){opacity:0}
+${css.map(key=>fs.readFileSync('assets/'+key+'.css','utf8')).join('\n')}</style>
+<body class="portal-wpreview portal-expwebpreview">
+<section id="portal-website-preview">${header}
+<iframe id="exp-preview-frame" srcdoc="<h1>Den faktiske kundesiden</h1><div style='height:2500px'></div>" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>
+<header class="pwp-brand"><img id="pwp-logo" data-pwp-admin-open hidden><strong id="pwp-company-name"></strong></header>
+<nav class="pwp-site-nav"><button data-pwp-page="home">Hjem</button><button data-pwp-page="services">Tjenester</button><button data-pwp-page="about">Om oss</button></nav>
+<div id="pwp-content"></div><p id="pwp-errors"></p><footer class="pwp-footer"><span id="pwp-footer-company"></span><span id="pwp-contact"></span></footer>
+<div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">Ny</button></div><div id="pwp-create-menu" hidden></div></section>
+<dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
+<div id="portal-legacy"><div id="toastContainer"></div>
+${keys.map(key=>`<button data-bs-target="#content-${key}">${key}</button>
+<section id="content-${key}" class="tab-pane fade"><input id="input-${key}" value="Original"><div style="height:800px">${key} skjema</div></section>
+<nav id="subtabs-${key}"><a class="nav-link" href="#${key}-overview">Oversikt</a><a class="nav-link" href="#${key==='membership'?'membership-members':key+'-details'}">Detaljer</a></nav>`).join('')}
+</div><div id="firmaModalTabContent"></div>
+<script id="pwp-data" type="application/json">${JSON.stringify(data)}</script>
+<script>
+window.errors=[];addEventListener('error',e=>errors.push(e.message));
+window.bootstrap={Tab:{getOrCreateInstance(button){return {show(){
+ document.querySelectorAll('#portal-legacy>.tab-pane,#paw-panes .tab-pane').forEach(node=>node.classList.remove('active','show'));
+ const target=document.querySelector(button.dataset.bsTarget);target.classList.add('active','show');
+}}}}};
+window.staffRows=[{id:'s1',first_name:'Ada',last_name:'Eksempel',email:'ada@example.test',phone:'12345678',job_title:'Leder',department:'Drift',is_active:1,version:'version'}];
+window.staffWrites=[];window.moduleWrites=[];window.denyAccess=false;
+window.fetch=async(url,options={})=>{
+ if(String(url).includes('portal_admin_access'))return{ok:!denyAccess,json:async()=>({success:!denyAccess,message:'Tilgang avslått'})};
+ if(String(url).includes('portal_staff')){
+  if(options.method==='POST'){
+   const body=JSON.parse(options.body);staffWrites.push(body);
+   if(body.action==='create')staffRows.push({...body.values,id:'new',is_active:1,version:'new-version'});
+   else Object.assign(staffRows.find(row=>row.id===body.id),body.action==='deactivate'?{is_active:0}:body.values,{version:'updated'});
+   return {ok:true,json:async()=>({success:true,changed:true,id:body.id||'new',staff:staffRows})};
+  }
+  return {ok:true,json:async()=>({success:true,staff:staffRows})};
+ }
+ if(String(url).includes('company_users')){
+  if(options.method==='POST'){moduleWrites.push(JSON.parse(options.body));return{ok:true,json:async()=>({success:true})};}
+  return{ok:true,json:async()=>({success:true,csrf_token:'modules-token',users:[{id:'u1',staff_id:'s1',username:'ada',is_active:true,modules:['m1']}],modules:[{id:'m1',name:'Events'},{id:'m2',name:'Rental'}]})};
+ }
+ if(String(url).includes('load_ditt_nettsted_content'))return{ok:true,status:200,text:async()=>'<section id="firma-firmadata"><input id="company-input" value="Bedriften"></section><section id="firma-webside">Webside</section>'};
+ return{ok:true,json:async()=>({success:true,...JSON.parse(document.getElementById('pwp-data').textContent)})};
+};
+window.confirm=()=>true;
+document.querySelectorAll('#portal-legacy .nav-link').forEach(link=>link.onclick=e=>{e.preventDefault();window.lastSubtab=link.getAttribute('href');});
+</script>${scripts.map(key=>'<script>'+fs.readFileSync('assets/'+key+'.js','utf8')+'</script>').join('')}`;
+const fixture=path.join(dir,'index.html');fs.writeFileSync(fixture,html);
+const checks=`(async()=>{
+ const assert=(v,m)=>{if(!v)throw Error(m)},tick=()=>new Promise(r=>setTimeout(r,65));
+ const click=s=>{const el=document.querySelector(s);assert(el,'Missing '+s);el.click();};
+ const frame=document.getElementById('exp-preview-frame'),src=frame.srcdoc;
+ frame.contentWindow.scrollTo(0,300);await tick();const scroll=frame.contentWindow.scrollY;
+ assert(!document.querySelector('#pwp-admin-links [data-pwp-page]'),'Old content tabs remain in header');
+ const keys=['membership','events','rental','email','economy'];
+ for(const key of keys)assert(document.querySelector('#pwp-admin-links [data-pwp-open-setting="'+key+'"]'),'Missing header '+key);
+ window.denyAccess=true;click('[data-pwp-open-setting="events"]');await tick();
+ assert(document.getElementById('pwp-admin-workspace').hidden,'Server denial still opened workspace');
+ window.denyAccess=false;
+ click('[data-pwp-open-setting="membership"]');await tick();
+ assert(lastSubtab==='#membership-members','Memberships should open member overview first');
+ document.getElementById('input-membership').value='Unsubmitted member filter';
+ const membership=document.querySelector('.paw-pane[data-module="membership"]');membership.scrollTop=120;
+ for(const key of ['events','rental','email','economy']){
+  click('[data-pwp-open-setting="'+key+'"]');await tick();
+  assert(document.querySelector('#pwp-control-room').classList.contains('is-open'),'Header closed at '+key);
+  const pane=document.querySelector('.paw-pane[data-module="'+key+'"]');
+  assert(!pane.hidden&&pane.querySelector('#content-'+key),'Wrong module content '+key);
+  assert(getComputedStyle(pane.querySelector('#content-'+key)).opacity!=='0','Invisible cached module');
+  assert(!document.querySelector('#pwp-dialog').open,'Module opened separate dialog');
+ }
+ click('[data-pwp-open-setting="membership"]');await tick();
+ assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Membership input reset');
+ assert(membership.scrollTop===120,'Membership scroll lost');
+ assert(lastSubtab==='#economy-overview','Reopening module reset its selected subtab');
+ click('[data-paw-collapse]');assert(document.getElementById('pwp-admin-workspace').hidden,'Collapse failed');
+ click('[data-pwp-open-setting="membership"]');await tick();
+ assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Collapse discarded input');
+ const rect=document.querySelector('#pwp-admin-workspace').getBoundingClientRect();
+ assert(rect.bottom<=innerHeight-85,'No preview remains available');
+ click('[data-pwp-open-setting="company"]');await tick();await tick();
+ assert(document.querySelector('#portal-staff-list .portal-staff-gear'),'Missing staff gear');
+ click('.portal-staff-gear');await tick();
+ assert(document.querySelector('#pwp-dialog').open,'Staff editor did not open');
+ assert(document.querySelector('#pwp-dialog input[name=first_name]').value==='Ada','Wrong staff selected');
+ assert(document.querySelectorAll('.portal-staff-modules input').length===2,'Missing module controls');
+ document.querySelector('#pwp-dialog input[name=first_name]').value='Endret';
+ document.querySelector('.portal-staff-form').requestSubmit();await tick();
+ assert(staffWrites[0].id==='s1'&&staffWrites[0].values.first_name==='Endret','Wrong staff saved');
+ const grant=document.querySelectorAll('.portal-staff-modules input')[1];grant.click();await tick();
+ assert(moduleWrites[0].user_id==='u1'&&moduleWrites[0].module_id==='m2','Wrong user/module grant');
+ click('#pwp-dialog-close');await tick();
+ click('[data-paw-preview]');
+ assert(!document.querySelector('#pwp-control-room').classList.contains('is-open'),'Return failed');
+ assert(frame===document.getElementById('exp-preview-frame')&&frame.srcdoc===src,'Customer frame replaced');
+ assert(frame.contentWindow.scrollY===scroll,'Customer scroll changed');
+ assert(getComputedStyle(document.querySelector('#portal-legacy')).display==='none','Exposed legacy');
+ assert(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal viewport overflow');
+ assert(errors.length===0,errors.join(';'));
+ // Leave the new Memberships workspace visible for the fixture screenshot.
+ click('[data-pwp-open-setting="membership"]');await tick();
+ return {passed:true,width:innerWidth,modules:keys,staffWrites:staffWrites.length};
+})()`;
+(async()=>{
+ await browser(fixture,checks,[1280,390]);
+ const restricted=path.join(dir,'restricted.html');
+ fs.writeFileSync(restricted,html.replace(JSON.stringify(data),JSON.stringify({...data,is_supervisor:false,modules:[{module_key:'events'}]})));
+ await browser(restricted,`(async()=>{
+  const assert=(v,m)=>{if(!v)throw Error(m)};
+  assert(document.querySelector('[data-pwp-open-setting="events"]'),'Allowed module missing');
+  for(const key of ['membership','email','rental','economy','company'])assert(!document.querySelector('#pwp-admin-links [data-pwp-open-setting="'+key+'"]'),'Unauthorized header '+key);
+  assert(await PortalAdminWorkspace.open('membership')===false,'Unauthorized module opened directly');
+  return{passed:true,width:innerWidth,restrictedAccess:true};
+ })()`,[390],{outputDir:path.join(dir,'restricted')});
+})().catch(error=>{console.error(error);process.exitCode=1;});

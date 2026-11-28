@@ -1,6 +1,6 @@
 # To-do: én sammenhengende preview og administrasjon
 
-Dette er en plan, ikke en implementert navigasjonsomlegging.
+Dette dokumentet beskriver kontinuitetskravene. Den nedtrekkbare arbeidsflaten og modulinngangene er innført i Superprosjektet; koblingen for ansattkontroller på den faktiske kundesiden er beskrevet i `EXPWEBPREVIEW-ADMIN-WORKSPACE.md`. Full gjennomgang av den innloggede produksjonsvisningen gjenstår.
 
 ## Anbefalt hovedregel
 

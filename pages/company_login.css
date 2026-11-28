@@ -152,6 +152,36 @@ body.db-error {
     transform: scale(.85) translateY(-.5rem) translateX(.15rem);
 }
 
+.form-floating > .form-control:focus,
+.form-floating > .form-control:not(:placeholder-shown) {
+    padding-top: 1.625rem;
+    padding-bottom: .625rem;
+}
+
+/*
+ * Some mobile browsers keep :placeholder-shown true for autofilled inputs.
+ * Keep the label and value on Bootstrap's separate floating-label baselines.
+ */
+.form-floating > .form-control:autofill {
+    padding-top: 1.625rem;
+    padding-bottom: .625rem;
+}
+
+.form-floating > .form-control:-webkit-autofill {
+    padding-top: 1.625rem;
+    padding-bottom: .625rem;
+}
+
+.form-floating > .form-control:autofill ~ label {
+    color: var(--brand-blue-deep);
+    transform: scale(.85) translateY(-.5rem) translateX(.15rem);
+}
+
+.form-floating > .form-control:-webkit-autofill ~ label {
+    color: var(--brand-blue-deep);
+    transform: scale(.85) translateY(-.5rem) translateX(.15rem);
+}
+
 .btn-login {
     position: relative;
     z-index: 1;
