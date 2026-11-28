@@ -29,6 +29,7 @@ function tenantAuditPresentationLabels(): array {
             'tenant_customers'=>'kunde','tenant_customer_contacts'=>'kundekontakt','output_products'=>'tjenesteprodukt',
         ],
         'fields' => [
+            'promotional_service'=>'Valgt toppvisning','promoted_service_name'=>'Promotert tjeneste',
             'id'=>'Referanse','name'=>'Navn','title'=>'Tittel','object_name'=>'Objektnavn','plan_name'=>'Plannavn',
             'start_date'=>'Startdato','end_date'=>'Sluttdato','start_time'=>'Starttid','end_time'=>'Sluttid',
             'pickup_time'=>'Hentetid','return_time'=>'Returtid','expiration_date'=>'Utløpsdato',

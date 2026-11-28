@@ -1,0 +1,285 @@
+/* Service picker inside the existing shared preview dialog.
+   Keep the surface compact and let the established portal brand lead. */
+.portal-wpreview #pwp-dialog .pwp-promotion {
+    --promotion-accent: var(--pwp-header, #176b69);
+    --promotion-ink: #193744;
+    --promotion-muted: #667b83;
+    --promotion-line: #d5e1e3;
+    --promotion-wash: #f1f6f5;
+    box-sizing: border-box;
+    width: 100%;
+    color: var(--promotion-ink);
+    font-family: var(--pwp-font, system-ui, sans-serif);
+    font-size: 13px;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion *,
+.portal-wpreview #pwp-dialog .pwp-promotion *::before,
+.portal-wpreview #pwp-dialog .pwp-promotion *::after {
+    box-sizing: border-box;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-intro {
+    max-width: 650px;
+    margin: 0 0 16px;
+    color: var(--promotion-muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 8px;
+    align-items: stretch;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option {
+    position: relative;
+    display: grid;
+    grid-template-columns: 18px 54px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 76px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--promotion-line);
+    border-radius: 9px;
+    background: #fbfdfc;
+    color: var(--promotion-ink);
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option:hover {
+    border-color: color-mix(in srgb, var(--promotion-accent) 56%, #d5e1e3);
+    background: #f5f9f8;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option:focus-within {
+    outline: 2px solid color-mix(in srgb, var(--promotion-accent) 72%, white);
+    outline-offset: 2px;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option.is-selected,
+.portal-wpreview #pwp-dialog .pwp-promotion-option:has(input[type="radio"]:checked) {
+    border-color: var(--promotion-accent);
+    background: color-mix(in srgb, var(--promotion-accent) 7%, #fbfdfc);
+    box-shadow: inset 3px 0 var(--promotion-accent);
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option input[type="radio"] {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    margin: 0;
+    accent-color: var(--promotion-accent);
+    cursor: inherit;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option img,
+.portal-wpreview #pwp-dialog .pwp-promotion-placeholder {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 48px;
+    overflow: hidden;
+    border: 1px solid #dce7e6;
+    border-radius: 6px;
+    background: #eaf2f0;
+    color: var(--promotion-accent);
+    object-fit: cover;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-placeholder {
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option > span:not(.pwp-promotion-placeholder):not(.pwp-promotion-current) {
+    display: grid;
+    align-content: center;
+    gap: 3px;
+    min-width: 0;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option strong {
+    overflow: hidden;
+    color: #203f49;
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-option small {
+    overflow: hidden;
+    color: var(--promotion-muted);
+    font-size: 10px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-current {
+    grid-column: 3;
+    justify-self: start;
+    margin-top: -1px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #285c57;
+    background: #dfefeb;
+    font-size: 9px;
+    font-weight: 750;
+    line-height: 1.35;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #e0e9e8;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid #cbd9dc;
+    border-radius: 7px;
+    background: #fff;
+    color: #34515d;
+    font: 700 11px/1.2 var(--pwp-font, system-ui, sans-serif);
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease, transform .15s ease;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-actions button:hover:not(:disabled) {
+    border-color: var(--promotion-accent);
+    background: #f0f6f4;
+    color: #214d4a;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-actions button:last-child {
+    border-color: var(--promotion-accent);
+    background: var(--promotion-accent);
+    color: var(--pwp-ink, #fff);
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-actions button:last-child:hover:not(:disabled) {
+    filter: brightness(.94);
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion :is(button, input):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--promotion-accent) 75%, white);
+    outline-offset: 2px;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion :is(button, input):disabled,
+.portal-wpreview #pwp-dialog .pwp-promotion-option:has(input:disabled) {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-status {
+    min-height: 1.4em;
+    margin: 8px 0 0;
+    color: var(--promotion-muted);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-error {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-left: 3px solid #b9574d;
+    border-radius: 0 5px 5px 0;
+    background: #fbefed;
+    color: #813d37;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-error:empty,
+.portal-wpreview #pwp-dialog .pwp-promotion-status:empty {
+    display: none;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-list:empty {
+    min-height: 46px;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion.is-loading .pwp-promotion-list {
+    opacity: .58;
+    pointer-events: none;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion.is-loading .pwp-promotion-list:empty::before {
+    content: "Laster tjenester …";
+    display: block;
+    grid-column: 1 / -1;
+    padding: 14px 12px;
+    border: 1px dashed #c7d7d7;
+    border-radius: 7px;
+    color: var(--promotion-muted);
+    background: #f4f8f7;
+    font-size: 11px;
+}
+
+.portal-wpreview #pwp-dialog .pwp-promotion-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 14px 12px;
+    border: 1px dashed #c7d7d7;
+    border-radius: 7px;
+    color: var(--promotion-muted);
+    background: #f4f8f7;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+    .portal-wpreview #pwp-dialog .pwp-promotion-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .portal-wpreview #pwp-dialog .pwp-promotion-option {
+        grid-template-columns: 18px 48px minmax(0, 1fr);
+        min-height: 68px;
+        padding: 8px 9px;
+    }
+
+    .portal-wpreview #pwp-dialog .pwp-promotion-option img,
+    .portal-wpreview #pwp-dialog .pwp-promotion-placeholder {
+        width: 48px;
+        height: 44px;
+    }
+
+    .portal-wpreview #pwp-dialog .pwp-promotion-actions {
+        justify-content: stretch;
+    }
+
+    .portal-wpreview #pwp-dialog .pwp-promotion-actions button {
+        flex: 1 1 auto;
+        min-height: 40px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-wpreview #pwp-dialog .pwp-promotion *,
+    .portal-wpreview #pwp-dialog .pwp-promotion *::before,
+    .portal-wpreview #pwp-dialog .pwp-promotion *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

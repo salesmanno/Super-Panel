@@ -193,7 +193,11 @@
             }
         }
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
-            && ['news','events','rental','membership','sales','reservations','about','company_address','staff'].includes(m.objectType)) {
+            && ['news','events','rental','membership','sales','reservations','about','company_address','staff','promotional_service'].includes(m.objectType)) {
+            if (m.objectType === 'promotional_service') {
+                await window.PortalPromotion?.open();
+                return;
+            }
             // Reading belongs to the actual customer renderer, never a portal copy.
             if (m.objectType === 'news' && window.PortalLivePreview?.editingMode?.() === 'read') {
                 tell('read', {objectType:'news', id:m.id});

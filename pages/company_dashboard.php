@@ -1870,6 +1870,7 @@ try {
     <script src="/assets/portal-preview-workspace.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-workspace.js') ?>" defer></script>
     <script src="/assets/portal-preview-content.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-content.js') ?>" defer></script>
     <script src="/assets/portal-website-preview.js?v=<?= filemtime(__DIR__.'/../assets/portal-website-preview.js') ?>" defer></script>
+    <script src="/assets/portal-promotion.js?v=<?= filemtime(__DIR__.'/../assets/portal-promotion.js') ?>" defer></script>
     <?php if ($portalMode === 'expwebpreview'): ?>
     <script src="/assets/expwebpreview.js?v=<?= filemtime(__DIR__.'/../assets/expwebpreview.js') ?>" defer></script>
     <?php endif; ?>

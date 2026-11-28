@@ -13,6 +13,7 @@ register_shutdown_function(function() {
 session_start();
 session_write_close();
 header('Content-Type: application/json');
+header('Cache-Control: no-store');
 
 if (!isset($_SESSION['tenant_admin_id']) || !isset($_SESSION['company_id'])) {
     ob_end_clean();
@@ -22,11 +23,32 @@ if (!isset($_SESSION['tenant_admin_id']) || !isset($_SESSION['company_id'])) {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/tenant_customer_contacts.php';
+require_once __DIR__ . '/../includes/event_email_recipients.php';
 
 try {
     $db = getDBConnection();
     $companyId = $_SESSION['company_id'];
     $source = $_GET['source'] ?? 'customers';
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        http_response_code(405); throw new InvalidArgumentException('Bruk GET.');
+    }
+    if (!is_string($source) || !in_array($source,['customers','members','events'],true)) {
+        throw new InvalidArgumentException('Ugyldig mottakerkilde.');
+    }
+    $keys = portalModuleKeys($db,(string)$companyId);
+    portalRequireEmailAccess($keys,$source === 'events');
+    if ($source === 'events') {
+        $eventId = $_GET['event_id'] ?? '';
+        if (!is_string($eventId)) throw new InvalidArgumentException('Velg et arrangement.');
+        if ($eventId === '') {
+            $q = $db->prepare('SELECT id,title,start_date FROM events_eventdata WHERE company_id=? ORDER BY start_date DESC,title,id');
+            $q->execute([$companyId]);
+            $result = ['events'=>$q->fetchAll(PDO::FETCH_ASSOC),'recipients'=>[]];
+        } else $result = eventEmailRecipients($db,(string)$companyId,$eventId);
+        ob_end_clean();
+        echo json_encode(['success'=>true,'source'=>'events']+$result,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        exit;
+    }
     $customerEmailSql = tenantCustomerContactSql('tc', 'email');
 
     if ($source === 'members') {
@@ -73,5 +95,8 @@ try {
 
 } catch (\Throwable $e) {
     ob_end_clean();
-    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    $expected = $e instanceof DomainException || $e instanceof InvalidArgumentException || $e instanceof OutOfBoundsException;
+    if (http_response_code()<400) http_response_code($expected ? 400 : 500);
+    if (!$expected) error_log('Recipient lookup failed: '.get_class($e));
+    echo json_encode(['success' => false, 'error' => $expected ? $e->getMessage() : 'Mottakerne kunne ikke lastes. Prøv igjen.']);
 }

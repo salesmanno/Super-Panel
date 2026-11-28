@@ -501,7 +501,9 @@
                 <div class="pwp-grid">${rest.map(story => `<button type="button" class="pwp-card" data-news-id="${esc(story.id)}">${image(story.image_url, story.title)}<span class="pwp-card-body"><h3>${esc(story.title)}</h3><p>${esc(text(story.content).slice(0, 140))}</p></span></button>`).join('')}</div>`
                 : '<h1>Nyheter</h1><p>Ingen publiserte saker akkurat nå. Bruk «Ny» for å opprette en sak.</p>';
         } else if (page === 'services') {
-            content.innerHTML = '<h1>Tjenester</h1>' + Object.entries(labels).filter(([key]) => modules.has(key)).map(([key, label]) => {
+            const promoted = data.promotion;
+            const promotion = promoted ? `<button type="button" class="pwp-hero" data-pwp-promotion aria-label="Velg toppvisning på Tjenester"><span><small>${esc(promoted.promotion_phrase)}</small><h2>${esc(promoted.name)}</h2><p>${esc(text(promoted.description).slice(0,180))}</p></span>${image(promoted.image_url,promoted.name)}</button>` : '<button type="button" data-pwp-promotion>Velg toppvisning</button>';
+            content.innerHTML = '<h1>Tjenester</h1>' + promotion + Object.entries(labels).filter(([key]) => modules.has(key)).map(([key, label]) => {
                 const products = data.products.filter(item => item.module === key && item.is_visible && item.is_public);
                 if (['sales','reservations'].includes(key) && products.length === 0) return '';
                 return `<section><h2>${esc(label)}</h2>${products.length ? `<div class="pwp-grid">${products.map(item => `<button type="button" class="pwp-card" data-service-id="${esc(item.id)}">${image(item.image_url, item.name)}<span class="pwp-card-body"><h3>${esc(item.name)}</h3><p>${esc(text(item.description).slice(0, 150))}</p>${item.price !== null ? `<strong>${Number(item.price).toLocaleString('nb-NO', {style:'currency',currency:'NOK'})}</strong>` : ''}</span></button>`).join('')}</div>` : '<p>Ingen offentlige tilbud. Du kan opprette et tilbud med «Ny».</p>'}</section>`;

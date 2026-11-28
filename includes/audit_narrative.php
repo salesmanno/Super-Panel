@@ -4,6 +4,11 @@ require_once __DIR__ . '/audit_presentation.php';
 
 /** Formats recorded snapshots only. Never reconstructs history from today's customer/account. */
 function tenantAuditNarrative(array $log): string {
+    if (($log['action'] ?? '') === 'website.promotion_updated' && ($log['outcome'] ?? '') === 'success') {
+        $who = $log['actor_name'] ?? 'Administrator';
+        $service = $log['after']['promoted_service_name'] ?? 'Automatisk';
+        return "$who endret toppvisningen på Tjenester til «$service».";
+    }
     $before = $log['before'] ?? [];
     $after = $log['after'] ?? [];
     $context = $log['context'] ?? [];

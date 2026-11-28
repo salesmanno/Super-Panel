@@ -1,9 +1,13 @@
 <?php
 $smtpConfigured = false;
 $webmailConfigured = false;
+$wmEventRecipientsAllowed = false;
 
 try {
     if (isset($db) && isset($_SESSION['company_id'])) {
+        require_once __DIR__.'/../includes/portal_module_access.php';
+        $wmKeys = portalModuleKeys($db,(string)$_SESSION['company_id']);
+        $wmEventRecipientsAllowed = in_array('events',$wmKeys,true) && (bool)array_intersect(['email','webmail'],$wmKeys);
         $chkStmt = $db->prepare("SELECT smtp_address, smtp_username FROM email_configs WHERE company_id = ? LIMIT 1");
         $chkStmt->execute([$_SESSION['company_id']]);
         $chkConfig = $chkStmt->fetch(PDO::FETCH_ASSOC);
@@ -464,6 +468,15 @@ try {
                         </a>
                     </li>
                 </ul>
+                <?php if ($wmEventRecipientsAllowed): ?>
+                <div class="px-3 pt-2" id="wm-event-recipient-control">
+                    <label class="form-label small mb-1" for="wm-recipient-event">Påmeldte for arrangement</label>
+                    <select class="form-select form-select-sm" id="wm-recipient-event" onchange="wmChooseEventRecipients(this.value)">
+                        <option value="">Velg arrangement …</option>
+                    </select>
+                </div>
+                <?php endif; ?>
+                <p class="small text-muted px-3 pt-2 mb-0" id="wm-recipient-status" role="status" aria-live="polite"></p>
                 <div class="px-3 pt-2 pb-1">
                     <input type="text" class="form-control form-control-sm" id="wm-recipient-search" placeholder="Søk navn eller e-post..." oninput="wmFilterRecipients(this.value)">
                 </div>
@@ -711,7 +724,8 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function wmAddTag(email) {
-    if (!wmToList.includes(email)) {
+    email = email.trim();
+    if (!wmToList.some(existing => existing.toLowerCase() === email.toLowerCase())) {
         wmToList.push(email);
         renderTags();
     }
@@ -894,35 +908,83 @@ document.addEventListener('click', function(e) {
 /* ===== MOTTAKERPICKER ===== */
 let wmAllRecipients = [];
 let wmRecipientLoadSequence = 0;
+let wmEventLoadSequence = 0;
 
 function openRecipientPicker() {
     document.getElementById('wm-recipient-search').value = '';
     wmLoadRecipients('customers', document.querySelector('#wmRecipientTabs .nav-link'));
+    wmLoadRecipientEvents();
     new bootstrap.Modal(document.getElementById('wmRecipientModal')).show();
 }
 
-async function wmLoadRecipients(source, navEl) {
+async function wmLoadRecipientEvents() {
+    const select = document.getElementById('wm-recipient-event');
+    if (!select) return;
+    const serial = ++wmEventLoadSequence;
+    select.disabled = true;
+    select.innerHTML = '<option value="">Laster arrangementer …</option>';
+    try {
+        const resp = await fetch('/api/get_recipients.php?source=events',{credentials:'same-origin',cache:'no-store'});
+        const data = await resp.json();
+        if (serial !== wmEventLoadSequence) return;
+        if (!resp.ok || !data.success) throw new Error(data.error || 'Kunne ikke hente arrangementer.');
+        select.innerHTML = '<option value="">Velg arrangement …</option>' + data.events.map(event =>
+            `<option value="${escapeH(event.id)}">Påmeldte for ${escapeH(event.title)}${event.start_date ? ' · '+escapeH(event.start_date.slice(0,10).split('-').reverse().join('.')) : ''}</option>`).join('');
+        select.disabled = data.events.length === 0;
+        if (!data.events.length) select.options[0].textContent = 'Ingen arrangementer tilgjengelig';
+    } catch (error) {
+        if (serial !== wmEventLoadSequence) return;
+        select.innerHTML = '<option value="">Arrangementer kunne ikke lastes</option>';
+        document.getElementById('wm-recipient-status').textContent = error.message;
+    }
+}
+
+function wmChooseEventRecipients(id) {
+    if (!id) { wmLoadRecipients('customers',document.querySelector('#wmRecipientTabs .nav-link')); return; }
+    wmLoadRecipients('events',null,id);
+}
+
+async function wmLoadRecipients(source, navEl, eventId = '') {
     const loadSequence = ++wmRecipientLoadSequence;
     wmCurrentRecipientSource = source;
+    if (source !== 'events') {
+        const select = document.getElementById('wm-recipient-event');
+        if (select) select.value = '';
+    }
+    document.getElementById('wm-recipient-status').textContent = '';
+    document.getElementById('wm-select-all').checked = false;
     document.querySelectorAll('#wmRecipientTabs .nav-link').forEach(a => a.classList.remove('active'));
     if (navEl) navEl.classList.add('active');
     const selectAllLabel = document.querySelector('label[for="wm-select-all"]');
     if (selectAllLabel) {
         selectAllLabel.textContent = source === 'members'
             ? 'Velg alle aktive medlemmer'
-            : 'Velg alle kunder';
+            : source === 'events' ? 'Velg alle påmeldte med e-postadresse' : 'Velg alle kunder';
     }
 
     const listEl = document.getElementById('wm-recipient-list');
     listEl.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm"></div></div>';
+    wmAllRecipients = [];
+    updateSelectedCount();
 
     try {
-        const resp = await fetch(`/api/get_recipients.php?source=${source}`, {credentials:'same-origin'});
+        const params = new URLSearchParams({source});
+        if (eventId) params.set('event_id',eventId);
+        const resp = await fetch(`/api/get_recipients.php?${params}`, {credentials:'same-origin',cache:'no-store'});
         const data = JSON.parse(await resp.text());
         if (loadSequence !== wmRecipientLoadSequence) return;
         if (data.success) {
             wmAllRecipients = data.recipients;
             wmRenderRecipients(data.recipients);
+            if (source === 'events') {
+                document.querySelectorAll('.wm-rec-chk').forEach(cb=>{cb.checked=true;});
+                document.getElementById('wm-select-all').checked = data.recipients.length > 0;
+                updateSelectedCount();
+                document.getElementById('wm-recipient-status').textContent =
+                    `Påmeldte for ${data.event.title}: ${data.recipients.length} unike mottakere.` +
+                    (data.omitted ? ` ${data.omitted} deltakere mangler gyldig e-post og er utelatt.` : '');
+                wmFilterRecipients(document.getElementById('wm-recipient-search').value);
+            }
         } else {
             listEl.innerHTML = `<div class="text-danger small p-2">${escapeH(data.error)}</div>`;
         }

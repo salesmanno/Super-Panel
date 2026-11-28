@@ -81,6 +81,12 @@
         if(editor?.owns(event.target))return;
         const logo=event.target.closest('[data-exp-admin-header],[data-exp-logo],header .company-logo,header a img');
         if(admin&&logo){event.preventDefault();event.stopImmediatePropagation();post('displayAdminHeader');return;}
+        const promotion=event.target.closest('[data-exp-promotional-service]');
+        if(admin&&promotion){
+            if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
+            event.preventDefault();event.stopImmediatePropagation();
+            post('select',{objectType:'promotional_service',id:'services-top'});return;
+        }
         const field=event.target.closest('[data-exp-edit]');
         if(admin&&canEdit&&field&&editor){
             event.preventDefault();event.stopImmediatePropagation();editor.select(field);return;
@@ -102,6 +108,12 @@
         anchor.href = url.href;
         anchor.removeAttribute('target');
         anchor.removeAttribute('ping');
+    },true);
+    document.addEventListener('keydown',event=>{
+        if(admin&&['Enter',' '].includes(event.key)&&event.target instanceof Element
+            &&event.target.matches('[data-exp-promotional-service]')){
+            event.preventDefault();post('select',{objectType:'promotional_service',id:'services-top'});
+        }
     },true);
     document.addEventListener('auxclick', event => {
         event.preventDefault(); event.stopImmediatePropagation();

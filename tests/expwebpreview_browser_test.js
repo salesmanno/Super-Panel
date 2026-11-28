@@ -52,7 +52,7 @@ const portal=https.createServer(tls,(req,res)=>{
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
     <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,modules:[],company:{header_bg_color:'#294f87'}})}</script>
     </section><script>
-    window.selections=[];window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true};
+    window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true};
     window.currentMode='edit';window.nativeNewsOpened=0;
     window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>currentMode,open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeNews)nativeNewsOpened++;});
@@ -100,6 +100,10 @@ const customer=https.createServer(tls,(req,res)=>{
     window.addEventListener('message',event=>{
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
       if(event.data.testCommand==='select')document.getElementById('ordinary').click();
+      if(event.data.testCommand==='promotion'){
+        const node=document.createElement('button');node.dataset.expPromotionalService='';
+        node.textContent='Topptjeneste';document.body.appendChild(node);node.click();node.remove();
+      }
       if(event.data.testCommand==='select-news')document.getElementById('native-news').click();
       if(event.data.testCommand==='select-object')parent.postMessage({
         scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'select',
@@ -138,6 +142,8 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'admin',enabled:true},'${customerOrigin}');
         // Drive the real bridge via a fixture-only command listener, not DOM access across origins.
         const command=(type,extra={})=>frame.contentWindow.postMessage({testCommand:type,...extra},'${customerOrigin}');
+        command('promotion');await wait(()=>promotions===1);
+        check(selections.length===0,'top service opens dedicated picker, not entity editor');
         command('select');
         await wait(()=>selections.length===1);
         check(selections[0].id==='event-1','correct source object selected');

@@ -1,0 +1,30 @@
+# To-do: én sammenhengende preview og administrasjon
+
+Dette er en plan, ikke en implementert navigasjonsomlegging.
+
+## Anbefalt hovedregel
+
+Kundesiden er alltid grunnflaten. Hjem, Tjenester og Om oss i kundesidens navigasjon bytter **side i previewen**. Toppheaderen og øya velger **administrasjonsarbeid**, uten å erstatte grunnflaten. Et administrasjonsvindu skal alltid kunne lukkes tilbake til nøyaktig siden brukeren forlot.
+
+## Prioritert liste
+
+1. **Bevar previewkontekst ved alle innganger.** Samle faktisk adresse, aktiv kundeside, scrollposisjon og Admin/Kundevisning før arbeidsvinduer åpnes. Ikke naviger til intern «Om oss» fordi brukeren besøkte kundesidens Om oss.
+2. **Fjern overraskende toppfane-overganger.** Klassifiser hvert toppvalg som enten sidenavigasjon eller administrasjonsverktøy. E-post, økonomi, ansatte og systeminnstillinger åpnes i samme etablerte arbeidsramme over eksisterende preview, ikke som en ny løsrevet skjerm.
+3. **Gi alle arbeidsvinduer en konsekvent retur.** Vis kontekst som «Tjenester / [valgt tjeneste]» og en tydelig «Tilbake til nettsiden». Behold fast vindusstørrelse ved bytte mellom Rediger, Skjemafelt, Betalingsmetoder og Se på. Unngå nestede modaler.
+4. **Bevar lesing på kundesiden.** Nyheter i Se på skal bruke nettstedets faktiske leser. Ikke bygg en separat portalversjon. Kundevisning skal føles som samme nettsted, bare uten administrasjonsavskjæring.
+5. **Samordne øya og valgt tjeneste.** Etter valg av tjeneste beholdes denne ved handlingsbytte inne i vinduet. Ikke krev at brukeren lukker og velger samme kort på nytt.
+6. **Gjør tilbakeknapp forutsigbar.** Første tilbake lukker arbeidsvinduet; neste går tilbake i kundesidens historikk. Unngå doble historikkoppføringer og bekreft forkasting ved ulagrede endringer.
+7. **Oppdater uten konteksttap.** Reload bare etter bekreftet reell lagring. Behold adresse og posisjon; ikke erstatt hele innloggingsanimasjonen ved hver mindre endring. Ved feil skal samme vindu beholde inndata og gi nytt forsøk.
+8. **Kontroller mobil og tastatur.** Samme mentale modell på 390 px og desktop, synlig lukk/retur, riktig fokus tilbake til åpneren, ingen footerhopp eller øy som endrer previewens høyde.
+9. **Koble promotert tjeneste til den faktiske renderen.** Følg egen koblingsbeskrivelse. Bruk passende, datostyrte overskrifter. Avklar dagnummeret i desember før «årets siste arrangement» kan aktiveres; sjekk også at arrangementet faktisk er årets siste publiserte.
+10. **Godkjenn hele turer, ikke bare enkeltknapper.** Test Om oss → Tjenester → åpne topptjeneste → rediger → betalingsmetoder → lagre → retur, og Tjenester → E-post → velg arrangementspåmeldte → avbryt → samme tjenesteside.
+
+## Fordeling mellom prosjektene
+
+- **Superportalen:** arbeidsramme, valgte objekter, toppheader, øy, tilgangskontroll, lagring og retur.
+- **Kundesiden:** faktisk sidenavigasjon, nyhetsleser, korrekt toppvisning, scroll og bekreftet tellingsfri rendering.
+- **Broen:** validerte meldinger om side, lokasjon, valgt objekt, ferdig rendering og reload. Behold origin-, source- og channel-kontroll. Ingen nye tellende reservevisninger.
+
+## Ferdig når
+
+Brukeren kan fullføre hver tur over på mobil og desktop uten å miste siden, valgt objekt eller veien tilbake. Ingen utilsiktede klikk/besøk telles, og uendret eller avbrutt redigering utløser ingen reload.
