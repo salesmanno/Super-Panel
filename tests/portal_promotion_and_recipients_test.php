@@ -87,6 +87,15 @@ $cleared=$save(['version'=>$r['version'],'id'=>'']);
 check($cleared['selected']==='' && $cleared['changed'],'Clear failed');
 
 $event=static fn($id,$start,$end=null)=>['id'=>$id,'module'=>'events','start_date'=>$start,'end_date'=>$end ?? $start];
+foreach (['rental','membership','sales','reservations'] as $module) {
+    $service = ['id'=>'service','module'=>$module,'promotional_service'=>1];
+    check(portalPromotionPhrase($service,[$service],null,'Firma A')==='Firma A tilbyr','Non-event service phrase');
+    check(portalPromotionDisplay([$service],null,'Firma A')['promotion_phrase']==='Firma A tilbyr','Top service must use shared phrase');
+    check(portalPromotionDisplay([$service],null,'Firma B')['promotion_phrase']==='Firma B tilbyr','Company name must not leak between tenants');
+    $stale = $service + ['promotion_phrase'=>'Vi tilbyr'];
+    check(portalPromotionDisplay([$stale],null,'Firma A')['promotion_phrase']==='Firma A tilbyr','Recompute outdated phrases');
+    rejects(fn()=>portalPromotionPhrase($service,[$service]),'Missing company silently accepted');
+}
 $calendar=[$event('spring','2026-03-01'),$event('next','2026-12-05'),$event('later','2026-12-20')];
 check(portalPromotionPhrase($calendar[0],$calendar,'2026-11-28')==='Vårt siste arrangement','Past label');
 check(portalPromotionPhrase($calendar[1],$calendar,'2026-11-28')==='Vårt neste arrangement','Next label');

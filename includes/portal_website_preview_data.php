@@ -67,7 +67,7 @@ function portalWebsitePreviewData(PDO $db, string $company, array $userModules, 
                 && substr((string)(($source['end_date'] ?? '') ?: ($source['start_date'] ?? '')),0,10) < date('Y-m-d')) continue;
             $data['products'][] = $item;
         }
-        $data['promotion'] = portalPromotionDisplay($promotionProducts);
+        $data['promotion'] = portalPromotionDisplay($promotionProducts,null,(string)($data['company']['name'] ?? ''));
     } catch (Throwable $error) {
         error_log('Portal website preview catalogue: '.$error->getMessage());
         $data['errors'][] = 'Tjenestekatalogen kunne ikke lastes. Modulene er fortsatt tilgjengelige.';

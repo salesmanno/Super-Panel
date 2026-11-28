@@ -2,11 +2,12 @@
 declare(strict_types=1);
 
 /** Pure display rules. Pass the complete eligible, public catalogue for one company. */
-function portalPromotionPhrase(array $item, array $products, ?string $today = null): string {
+function portalPromotionPhrase(array $item, array $products, ?string $today = null, string $companyName = ''): string {
     $today ??= date('Y-m-d');
     if (($item['module'] ?? '') !== 'events') {
-        return ['rental'=>'Lei hos oss','membership'=>'Bli medlem hos oss',
-            'sales'=>'Utvalgt vare','reservations'=>'Bestill hos oss'][$item['module'] ?? ''] ?? 'Utvalgt tjeneste';
+        $companyName = trim($companyName);
+        if ($companyName === '') throw new InvalidArgumentException('Bedriftsnavn mangler for toppvisningen.');
+        return $companyName.' tilbyr';
     }
     $start = substr((string)($item['start_date'] ?? ''),0,10);
     $end = substr((string)(($item['end_date'] ?? '') ?: $start),0,10);
@@ -33,7 +34,7 @@ function portalPromotionPhrase(array $item, array $products, ?string $today = nu
 }
 
 /** Only rendering: never repair flags or mutate sources while serving a page. */
-function portalPromotionDisplay(array $products, ?string $today = null): ?array {
+function portalPromotionDisplay(array $products, ?string $today = null, string $companyName = ''): ?array {
     $today ??= date('Y-m-d');
     if (!$products) return null;
     usort($products,static fn($a,$b) => strcmp($a['id'],$b['id']));
@@ -46,5 +47,5 @@ function portalPromotionDisplay(array $products, ?string $today = null): ?array 
         usort($events,static fn($a,$b) => [(($b['end_date'] ?? '') ?: $b['start_date']),$b['id']] <=> [(($a['end_date'] ?? '') ?: $a['start_date']),$a['id']]);
         $selected = $upcoming[0] ?? $events[0] ?? $products[0];
     }
-    return $selected + ['promotion_phrase'=>portalPromotionPhrase($selected,$products,$today)];
+    return array_replace($selected, ['promotion_phrase'=>portalPromotionPhrase($selected,$products,$today,$companyName)]);
 }

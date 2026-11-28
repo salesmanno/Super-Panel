@@ -18,7 +18,7 @@ window.saved=[],window.reloads=0,window.state={selected:'p1',version:'v1'};
 window.products=[
  {id:'p1',name:'Sommerdans',module:'events',image_url:'',promotion_phrase:'Vårt siste arrangement'},
  {id:'p2',name:'Julekonsert',module:'events',image_url:'',promotion_phrase:'Vårt neste arrangement'},
- {id:'p3',name:'Selskapslokale',module:'rental',image_url:'',promotion_phrase:'Lei hos oss'}
+ {id:'p3',name:'Selskapslokale',module:'rental',image_url:'',promotion_phrase:'Testbedrift tilbyr'}
 ];
 let delayed=null;
 window.fetch=async(url,options={})=>{

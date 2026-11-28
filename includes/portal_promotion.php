@@ -15,7 +15,7 @@ function portalPromotionCandidates(PDO $db, string $company, array $keys): array
     $data = portalWebsitePreviewData($db, $company, $modules, $modules, true);
     if ($data['errors']) throw new RuntimeException('Tjenestekatalogen kunne ikke lastes fullstendig.');
     $products = $data['products'];
-    foreach ($products as &$item) $item['promotion_phrase'] = portalPromotionPhrase($item,$products);
+    foreach ($products as &$item) $item['promotion_phrase'] = portalPromotionPhrase($item,$products,null,(string)$data['company']['name']);
     unset($item);
     return $products;
 }

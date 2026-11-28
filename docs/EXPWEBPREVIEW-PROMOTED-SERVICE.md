@@ -33,7 +33,7 @@ Bruk kundesidens eksisterende `post`-funksjon med riktig portal-origin. Portalen
 
 Portalen leverer `promotion_phrase` per kandidat. Den er et forslag til visning, ikke en ny lagret kolonne. Kundesiden må beregne tilsvarende fra sin komplette, offentlige katalog og lokal dato i Europe/Oslo:
 
-`includes/promotion_display.php` er en selvstendig PHP-hjelper uten sesjon, database eller portalavhengigheter og kan kopieres til kundesiden for identiske regler. Gi `portalPromotionDisplay($products, $today)` en komplett liste av offentlig tilgjengelige tjenester **innen én bedrift**, med `id`, `module`, `start_date`, `end_date`, `promotional_service` og eksisterende visningsdata. Resultatet er én tjeneste med `promotion_phrase`, eller null ved tom liste. Filtrer kildeaktivitet, nettkanal og offentlig synlighet før funksjonen kalles.
+`includes/promotion_display.php` er en selvstendig PHP-hjelper uten sesjon, database eller portalavhengigheter og kan kopieres til kundesiden for identiske regler. Gi `portalPromotionDisplay($products, $today, $companyName)` en komplett liste av offentlig tilgjengelige tjenester **innen én bedrift**, med `id`, `module`, `start_date`, `end_date`, `promotional_service` og eksisterende visningsdata. `$companyName` skal være aktuell bedrifts `tenant_companies.name`, ikke et navn sendt fra klienten. Resultatet er én tjeneste med `promotion_phrase`, eller null ved tom liste. Filtrer kildeaktivitet, nettkanal og offentlig synlighet før funksjonen kalles.
 
 | Situasjon | Overskrift |
 |---|---|
@@ -44,10 +44,10 @@ Portalen leverer `promotion_phrase` per kandidat. Den er et forslag til visning,
 | Arrangement som er i gang | Arrangement nå |
 | Sist avsluttede arrangement | Vårt siste arrangement |
 | Annet manuelt valgt avsluttet arrangement | Tidligere arrangement |
-| Utleie | Lei hos oss |
-| Medlemskap | Bli medlem hos oss |
-| Salgsvare | Utvalgt vare |
-| Timebestilling | Bestill hos oss |
+| Utleie | {tenant_companies.name} tilbyr |
+| Medlemskap | {tenant_companies.name} tilbyr |
+| Salgsvare | {tenant_companies.name} tilbyr |
+| Timebestilling | {tenant_companies.name} tilbyr |
 
 «Vårt siste arrangement» betyr sist avholdte arrangement, **ikke** «årets siste».
 **«Årets siste arrangement» gjelder siste startdato i desember i inneværende år**, nærmest nyttår. Alle desemberdager kvalifiserer, men bare det seneste offentlige arrangementet får denne betegnelsen. Dagens dato trenger ikke å være i desember. Startdato, ikke sluttdato, avgjør; et arrangement som starter i november og slutter i desember kvalifiserer ikke. Ved samme dato brukes starttid og deretter stabil ID for ett entydig valg. Et arrangement i januar neste år blokkerer ikke årets desemberavslutning. Denne betegnelsen prioriteres foran «Årets første», «Vårt neste» og «Vårt siste» når vilkårene er oppfylt.
