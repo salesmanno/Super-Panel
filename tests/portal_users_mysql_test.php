@@ -36,6 +36,8 @@ $economy = 'c3333333-3333-3333-3333-333333333333';
 $db->prepare("INSERT INTO system_modules VALUES (?,'Rental','rental',1),(?,'Events','events',1),(?,'Økonomi','economy',1)")
     ->execute([$rental,$events,$economy]);
 $db->prepare('INSERT INTO tenant_company_modules VALUES (?, ?, 1),(?, ?, 0)')->execute(['a',$rental,'a',$events]);
+$db->exec("INSERT INTO system_modules VALUES('web','Website','website',1),('site','Ditt Nettsted','ditt_nettsted',1);
+INSERT INTO tenant_company_modules VALUES('a','web',1),('a','site',1)");
 $_SESSION = ['tenant_admin_id' => 'owner', 'company_id' => 'a'];
 function portalAssert(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
 function denied(callable $fn): void {
@@ -54,6 +56,16 @@ foreach (['unlinked','foreign','bad-link'] as $id) {
 foreach ([$events,$economy] as $module) {
     denied(fn() => tenantChangeManagedUser($db,'a',['user_id'=>'user','action'=>'grant','module_id'=>$module]));
 }
+foreach (['web','site'] as $module) {
+    denied(fn() => tenantChangeManagedUser($db,'a',['user_id'=>'user','action'=>'grant','module_id'=>$module]));
+}
+denied(fn()=>tenantChangeManagedUser($db,'a',['user_id'=>'owner','action'=>'grant','module_id'=>$rental]));
+$db->exec("INSERT INTO tenant_admin_modules(tenant_admin_id,module_id) VALUES('unlinked','web'),('unlinked','site')");
+$_SESSION['tenant_admin_id']='unlinked';
+denied(fn()=>tenantChangeManagedUser($db,'a',['user_id'=>'user','action'=>'grant','module_id'=>$rental]));
+portalAssert(tenantManagedUsers($db,'a')['modules']===[],'Independent operator must not delegate modules outside own grants');
+$db->exec("DELETE FROM tenant_admin_modules WHERE tenant_admin_id='unlinked'");
+$_SESSION['tenant_admin_id']='owner';
 tenantChangeManagedUser($db,'a',['user_id'=>'user','action'=>'grant','module_id'=>$rental]);
 tenantChangeManagedUser($db,'a',['user_id'=>'user','action'=>'grant','module_id'=>$rental]);
 portalAssert((int)$db->query('SELECT COUNT(*) FROM tenant_admin_modules')->fetchColumn() === 1, 'UUID grant and replay idempotent');

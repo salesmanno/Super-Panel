@@ -125,22 +125,12 @@ function companyLoginComplete(array $a): void {
 }
 
 function companyLoginModules(PDO $db, string $admin): array {
-    $q=$db->prepare('SELECT DISTINCT sm.id,sm.name,sm.module_key,sm.description,sm.icon,sm.is_active,sm.created_at
-        FROM system_modules sm JOIN tenant_admin_modules am ON am.module_id=sm.id
-        JOIN tenant_admins a ON a.id=am.tenant_admin_id
-        JOIN tenant_company_modules cm ON cm.module_id=sm.id AND cm.company_id=a.company_id
-        WHERE a.id=? AND a.is_active=1 AND sm.is_active=1 AND cm.is_active=1 ORDER BY sm.name');
-    $q->execute([$admin]);
-    return $q->fetchAll(PDO::FETCH_ASSOC);
+    require_once __DIR__.'/effective_modules.php';
+    return tenantEffectiveModules($db,$admin);
 }
 
 function companyLoginModuleKeys(PDO $db, string $admin): array {
-    $q=$db->prepare('SELECT DISTINCT sm.module_key FROM system_modules sm
-        JOIN tenant_admin_modules am ON am.module_id=sm.id JOIN tenant_admins a ON a.id=am.tenant_admin_id
-        JOIN tenant_company_modules cm ON cm.module_id=sm.id AND cm.company_id=a.company_id
-        WHERE a.id=? AND a.is_active=1 AND sm.is_active=1 AND cm.is_active=1');
-    $q->execute([$admin]);
-    return $q->fetchAll(PDO::FETCH_COLUMN);
+    return array_column(companyLoginModules($db,$admin),'module_key');
 }
 
 /** Runs before legacy endpoints query company data, not just on dashboard navigation. */

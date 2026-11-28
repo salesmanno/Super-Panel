@@ -2,7 +2,7 @@
 (() => {
     'use strict';
     const data = JSON.parse(document.getElementById('pwp-data')?.textContent || '{}');
-    if (!data.experimental || !data.is_supervisor) return;
+    if (!data.experimental || !data.can_manage_company) return;
     const fields = {first_name:'Fornavn',last_name:'Etternavn',email:'E-post',phone:'Telefon',job_title:'Stilling',department:'Avdeling'};
     const node = (tag,text,className) => {
         const el=document.createElement(tag);
@@ -56,6 +56,10 @@
         }
         for(const user of accounts) {
             host.append(node('p',user.username+(user.is_active?'':' · Inaktiv innlogging')));
+            if(user.is_supervisor) {
+                host.append(node('p','Firmaveileder · har automatisk alle bedriftens aktive moduler.'));
+                continue;
+            }
             const list=node('div',undefined,'portal-staff-modules');
             const feedback=node('p');feedback.setAttribute('role','status');
             let busy=false;
@@ -74,7 +78,13 @@
                             })});
                         const state=await saved.json();
                         if(!saved.ok||!state.success)throw Error(state.message||'Tilgangen kunne ikke lagres.');
-                        feedback.textContent='Modultilgangen er lagret.';
+                        const confirmed=await fetch('/api/company_users.php',{credentials:'same-origin',cache:'no-store'});
+                        const snapshot=await confirmed.json();
+                        if(!confirmed.ok||!snapshot.success)throw Error(snapshot.message||'Kunne ikke bekrefte lagringen.');
+                        const account=snapshot.users.find(row=>String(row.id)===String(user.id));
+                        if(!account||account.modules.includes(String(module.id))!==selected)throw Error('Lagret modultilgang samsvarer ikke. Åpne oversikten på nytt.');
+                        user.modules=account.modules;
+                        feedback.textContent=module.name+(selected?' er aktivert.':' er fjernet.');
                         document.dispatchEvent(new CustomEvent('portal:content-committed'));
                     }catch(error){check.checked=!selected;feedback.textContent=error.message;}
                     finally{busy=false;list.querySelectorAll('input').forEach(input=>input.disabled=false);}

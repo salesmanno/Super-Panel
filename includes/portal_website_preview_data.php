@@ -4,10 +4,12 @@ require_once __DIR__.'/portal_view_mode.php';
 require_once __DIR__.'/announcement_preview.php';
 require_once __DIR__.'/membership_benefits_preview.php';
 require_once __DIR__.'/promotion_display.php';
+require_once __DIR__.'/effective_modules.php';
 
 function portalWebsitePreviewData(PDO $db, string $company, array $userModules, array $companyModules, bool $includePastEvents = false): array
 {
-    $modules = portalPreviewModules($userModules, $companyModules);
+    // userModules already applies the employee/supervisor/independent-account policy.
+    $modules = $userModules;
     $keys = array_column($modules, 'module_key');
     if (in_array('reservation', $keys, true)) $keys[] = 'reservations';
     $data = ['company'=>[], 'news'=>[], 'products'=>[], 'modules'=>$modules, 'errors'=>[]];

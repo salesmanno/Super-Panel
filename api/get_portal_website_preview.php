@@ -28,6 +28,7 @@ try {
         getCompanyModules($_SESSION['company_id'])
     );
     $data['is_supervisor'] = tenantIsSupervisor($db, (string)$_SESSION['company_id']);
+    $data['can_manage_company'] = tenantCompanyManagerAllowed($db,(string)$_SESSION['company_id']);
     echo json_encode(['success'=>true] + $data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
 } catch (Throwable $error) {
     error_log('Refresh portal preview: '.$error->getMessage());

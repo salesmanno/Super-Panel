@@ -5,7 +5,7 @@
     if (!node || window.parent === window) return;
     const config = JSON.parse(node.textContent);
     let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
-    let readingNews = false, canManageStaff = false;
+    let readingNews = false, canManageStaff = false, staffToolsInParent = false;
     const nativeFetch = window.fetch.bind(window);
     const path = () => location.pathname + location.search + location.hash;
     const page = () => document.documentElement.dataset.expPage || document.body?.dataset.expPage || 'home';
@@ -28,7 +28,7 @@
                 if(getComputedStyle(card).position==='static')card.style.position='relative';
                 card.append(gear);
             }
-            gear.hidden=!(admin&&canManageStaff);
+            gear.hidden=!(admin&&canManageStaff)||staffToolsInParent;
         }
         for(const node of document.querySelectorAll('[data-exp-edit="address"]')){
             let button=fieldButtons.get(node);
@@ -44,6 +44,31 @@
             button.hidden=!(admin&&canEdit&&editor);
         }
     }
+    let layoutQueued=false;
+    function reportStaffLayout() {
+        if(layoutQueued)return;
+        layoutQueued=true;
+        requestAnimationFrame(()=>{
+            layoutQueued=false;
+            const anchors=[];
+            if(admin&&canManageStaff) {
+                for(const card of document.querySelectorAll('[data-exp-type="staff"][data-exp-id]')) {
+                    const rect=card.getBoundingClientRect();
+                    if(rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight)
+                        anchors.push({id:card.dataset.expId,x:rect.right-40,y:Math.max(rect.top+8,0)});
+                }
+                const section=document.querySelector('[data-exp-staff-section]');
+                if(section) {
+                    const rect=section.getBoundingClientRect();
+                    if(rect.width&&rect.bottom>0&&rect.top<innerHeight)
+                        anchors.push({id:'__new__',x:rect.right-40,y:Math.max(rect.top+8,0)});
+                }
+            }
+            post('staff-layout',{anchors:anchors.slice(0,100)});
+        });
+    }
+    addEventListener('scroll',reportStaffLayout,{passive:true,capture:true});
+    addEventListener('resize',reportStaffLayout);
     window.displayAdminHeader=()=>{if(admin)post('displayAdminHeader');};
     document.addEventListener('keydown',event=>{
         if(admin&&['Enter',' '].includes(event.key)&&event.target instanceof Element
@@ -104,6 +129,14 @@
         if(editor?.owns(event.target))return;
         const logo=event.target.closest('[data-exp-admin-header],[data-exp-logo],header .company-logo,header a img');
         if(admin&&logo){event.preventDefault();event.stopImmediatePropagation();post('displayAdminHeader');return;}
+        const gear=event.target.closest('[data-exp-staff-gear]');
+        if(admin&&canManageStaff&&gear) {
+            const person=gear.closest('[data-exp-type="staff"][data-exp-id]');
+            if(person){event.preventDefault();event.stopImmediatePropagation();post('select',{objectType:'staff',id:person.dataset.expId});return;}
+        }
+        if(admin&&canEdit&&event.target.closest('[data-exp-company-settings]')) {
+            event.preventDefault();event.stopImmediatePropagation();post('company-settings');return;
+        }
         const promotion=event.target.closest('[data-exp-promotional-service]');
         if(admin&&promotion){
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
@@ -115,6 +148,7 @@
             event.preventDefault();event.stopImmediatePropagation();editor.select(field);return;
         }
         const card = event.target.closest('[data-exp-type][data-exp-id]');
+        if(admin&&card&&['staff','about','company_address'].includes(card.dataset.expType)&&!canEdit)return;
         if (admin && card && !readingNews) {
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault(); event.stopImmediatePropagation();
@@ -151,8 +185,10 @@
         if (m.type === 'admin') {
             admin = m.enabled === true;canEdit=m.canEdit===true;
             canManageStaff=m.canManageStaff===true;
+            staffToolsInParent=m.staffToolsInParent===true;
             if(!admin||!canEdit)editor?.cancel();
             syncFields();
+            reportStaffLayout();
         }
         if (m.type === 'read' && admin && m.objectType === 'news' && typeof m.id === 'string' && m.id.length <= 100) {
             const card = Array.from(document.querySelectorAll('[data-exp-type="news"][data-exp-id]'))
@@ -233,7 +269,7 @@
             new MutationObserver(()=>{
                 if(queued)return;
                 queued=true;
-                requestAnimationFrame(()=>{queued=false;syncFields();});
+                requestAnimationFrame(()=>{queued=false;syncFields();reportStaffLayout();});
             }).observe(document.body,{childList:true,subtree:true});
         }
         if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',{headerHeight:headerHeight()})).observe(header());

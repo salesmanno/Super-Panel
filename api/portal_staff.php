@@ -25,7 +25,7 @@ try {
     require_once __DIR__.'/../includes/company_login.php';
     if (!empty($_SESSION['company_auth_version'])) companyLoginRequire($db);
     $company=(string)$_SESSION['company_id'];
-    tenantRequireSupervisor($db,$company);
+    tenantRequireCompanyManager($db,$company);
     $result=['changed'=>false];
     if ($method==='POST') {
         $db->beginTransaction();

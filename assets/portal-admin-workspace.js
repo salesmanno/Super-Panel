@@ -21,8 +21,7 @@
         reservations:'[data-bs-target="#createServiceModal"],[onclick*="openCreateServiceModal"]'
     };
     let active = null, sequence = 0;
-    const allowed = key => ['company','staff'].includes(key) ? data.is_supervisor === true
-        : key === 'website' ? data.is_supervisor === true || modules.has('ditt_nettsted')
+    const allowed = key => ['company','staff','website'].includes(key) ? data.can_manage_company === true
         : key === 'email' ? modules.has('email') || modules.has('webmail') : modules.has(key);
     if (!allowed('company')) root.querySelector('#pwp-admin-links [data-pwp-open-setting="company"]')?.remove();
 
@@ -65,7 +64,7 @@
                 // Settings retain their existing authorization, save handlers
                 // and dirty checks. Other cached module panes stay mounted.
                 await window.PortalWorkspace.settings(key,pane,{persistent:true});
-                if (key === 'company' && data.is_supervisor && window.PortalStaff) {
+                if (key === 'company' && data.can_manage_company && window.PortalStaff) {
                     const staff=document.createElement('section');
                     staff.dataset.portalStaffHost='';
                     staff.style.marginTop='28px';

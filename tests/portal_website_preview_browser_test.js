@@ -10,6 +10,7 @@ const fixture = path.join(dir, 'index.html');
 const data = {
   company: {name:'Testbedrift',header_bg_color:'#244d83',header_text_color:'#ffffff',header_height:'100px'},
   is_supervisor:true,
+  can_manage_company:true,
   modules: ['events','rental','membership','sales','reservations','email','economy'].map(module_key=>({module_key,name:module_key})),
   news: [{id:'news-1',title:'Nyhet',content:'Eksempel',image_url:''}],
   products:[
@@ -185,6 +186,7 @@ const checks = `(async()=>{
  assert(document.querySelector('#pwp-errors').textContent.includes('ikke tilgang'),'Missing access error');
  const accessData=JSON.parse(document.getElementById('pwp-data').textContent);
  accessData.is_supervisor=false;
+ accessData.can_manage_company=false;
  document.getElementById('pwp-data').textContent=JSON.stringify(accessData);
  document.dispatchEvent(new CustomEvent('portal:surface-closed'));await tick();
  click('[data-pwp-page="about"]');await tick();
@@ -192,9 +194,7 @@ const checks = `(async()=>{
  accessData.modules.push({module_key:'ditt_nettsted',name:'Webside'});
  document.getElementById('pwp-data').textContent=JSON.stringify(accessData);
  document.dispatchEvent(new CustomEvent('portal:surface-closed'));await tick();
- assert(document.querySelector('[data-pwp-setting="website"]'),'Delegated website access must remain available for non-supervisors');
- click('[data-pwp-setting="website"]');await tick();
- assert(document.querySelector('#pwp-settings-main #firma-webside'),'Delegated website settings no longer load');
+ assert(!document.querySelector('[data-pwp-setting="website"]'),'Historic website grant must not bypass supervisor requirement');
  // Empty sales/appointment sections must not appear merely because modules are enabled.
  click('[data-pwp-page="services"]');
  const offerData=JSON.parse(document.getElementById('pwp-data').textContent);
@@ -226,7 +226,8 @@ const checks = `(async()=>{
   .replace('</style>',fs.readFileSync('assets/expwebpreview.css','utf8')+'</style>'));
  await chromiumFixture(liveFixture,`(async()=>{
   const assert=(ok,message)=>{if(!ok)throw Error(message)};
-  let navigations=0;
+  let navigations=0,companyOpened=0;
+  document.addEventListener('portal:company-settings',()=>companyOpened++);
   document.addEventListener('exp-preview:page',()=>navigations++);
   window.selected=[];
   window.PortalPreviewContent={open:(type,id)=>selected.push({type,id})};
@@ -237,16 +238,16 @@ const checks = `(async()=>{
   await PortalLivePreview.open('about','company');
   await PortalLivePreview.open('company_address','company');
   await PortalLivePreview.open('staff','staff-1');
-  assert(selected.length===3&&selected[2].id==='staff-1','real adapter routes new selections to the modal controller');
+  assert(companyOpened===1&&selected.length===2&&selected[1].id==='staff-1','about opens company settings; address and staff use their own controllers');
   PortalLivePreview.setPage('services');
   assert(document.getElementById('portal-website-preview').dataset.page==='services','leaving customer about updates page context');
   document.querySelector('[data-pwp-page="about"]').click();
-  assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='true','internal settings remain independently accessible');
+  assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','about navigation must stay on real customer page');
   PortalLivePreview.leaveSettings('about');
   assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','leaving settings uncovers the real customer page');
   document.dispatchEvent(new CustomEvent('portal:surface-closed'));
   await new Promise(resolve=>setTimeout(resolve,100));
-  assert(navigations===0,'settings and catalogue refresh must not navigate the customer iframe');
+  assert(navigations===1,'only explicit About navigation may navigate the customer iframe; settings and catalogue refresh may not');
   return {passed:true,width:innerWidth,checks:'actual live adapter, new object routes, customer about versus internal settings, refresh without navigation'};
  })()`,[1280,390]);
 })().catch(error=>{console.error(error);process.exitCode=1;});

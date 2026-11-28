@@ -17,7 +17,7 @@ try {
         companyLoginRequire($db);
     }
     $company = (string) $_SESSION['company_id'];
-    tenantRequireSupervisor($db, $company);
+    tenantRequireCompanyManager($db, $company);
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if ($method === 'POST') {
         $data = json_decode(file_get_contents('php://input'), true);

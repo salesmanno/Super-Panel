@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/effective_modules.php';
 
 /** Read the current flag, never trust an old session role or a posted company ID. */
 function tenantIsSupervisor(PDO $db, string $company, bool $lock = false): bool {
@@ -24,9 +25,9 @@ function tenantStaffDisplayName(array $staff): string {
 }
 
 function tenantManagedUsers(PDO $db, string $company): array {
-    tenantRequireSupervisor($db, $company);
+    tenantRequireCompanyManager($db, $company);
     // SELECT staff.* supports both deployed staff-name variants; return only the allowlist below.
-    $q = $db->prepare('SELECT ts.*, ta.id AS admin_id, ta.username, ta.is_active AS account_active
+    $q = $db->prepare('SELECT ts.*, ta.id AS admin_id, ta.username, ta.is_active AS account_active,ta.tenant_supervisor AS account_supervisor
         FROM tenant_admins ta JOIN tenant_staff ts
         ON ts.id = ta.tenant_staff_id AND ts.company_id = ta.company_id
         WHERE ta.company_id = ? ORDER BY ta.username');
@@ -39,14 +40,18 @@ function tenantManagedUsers(PDO $db, string $company): array {
             'id' => (string) $row['admin_id'], 'staff_id' => (string)$row['id'],
             'name' => tenantStaffDisplayName($row) ?: $row['username'],
             'username' => $row['username'], 'is_active' => (bool) $row['account_active'],
+            'is_supervisor' => (int)$row['account_supervisor']===1,
             'modules' => array_map('strval', $grants->fetchAll(PDO::FETCH_COLUMN)),
         ];
     }
-    $q = $db->prepare('SELECT DISTINCT sm.id, sm.name FROM system_modules sm
+    $q = $db->prepare("SELECT DISTINCT sm.id, sm.name,sm.module_key FROM system_modules sm
         JOIN tenant_company_modules cm ON cm.module_id = sm.id
-        WHERE cm.company_id = ? AND cm.is_active = 1 AND sm.is_active = 1 ORDER BY sm.name');
+        WHERE cm.company_id = ? AND cm.is_active = 1 AND sm.is_active = 1
+        AND sm.module_key NOT IN ('website','ditt_nettsted') ORDER BY sm.name");
     $q->execute([$company]);
-    return ['users' => $users, 'modules' => $q->fetchAll(PDO::FETCH_ASSOC)];
+    $own=array_column(tenantEffectiveModules($db,(string)$_SESSION['tenant_admin_id']),'id');
+    $modules=array_values(array_filter($q->fetchAll(PDO::FETCH_ASSOC),fn($module)=>in_array($module['id'],$own,true)));
+    return ['users' => $users, 'modules' => $modules];
 }
 
 function tenantChangeManagedUser(PDO $db, string $company, array $data): void {
@@ -70,10 +75,12 @@ function tenantChangeManagedUser(PDO $db, string $company, array $data): void {
     }
     $db->beginTransaction();
     try {
-        tenantRequireSupervisor($db, $company, true);
+        $db->prepare('SELECT id FROM tenant_admins WHERE id=? AND company_id=? FOR UPDATE')
+            ->execute([(string)$_SESSION['tenant_admin_id'],$company]);
+        tenantRequireCompanyManager($db,$company);
         // Serialize all delegate changes for this company, including changes for different users.
         $db->prepare('SELECT id FROM tenant_companies WHERE id = ? FOR UPDATE')->execute([$company]);
-        $q = $db->prepare('SELECT ta.id, ta.username FROM tenant_admins ta JOIN tenant_staff ts
+        $q = $db->prepare('SELECT ta.id, ta.username,ta.tenant_supervisor FROM tenant_admins ta JOIN tenant_staff ts
             ON ts.id = ta.tenant_staff_id AND ts.company_id = ta.company_id
             WHERE ta.id = ? AND ta.company_id = ? FOR UPDATE');
         $q->execute([$id, $company]);
@@ -89,11 +96,18 @@ function tenantChangeManagedUser(PDO $db, string $company, array $data): void {
                 WHERE tenant_admin_id = ? AND is_active = 1 AND session_id <> ?')
                 ->execute([$id, $id === (string) $_SESSION['tenant_admin_id'] ? session_id() : '']);
         } else {
-            $q = $db->prepare('SELECT sm.id FROM system_modules sm JOIN tenant_company_modules cm
+            if ((int)$target['tenant_supervisor']===1) throw new DomainException('Firmaveiledere har automatisk alle bedriftens aktive moduler.');
+            $q = $db->prepare('SELECT sm.id,sm.module_key FROM system_modules sm JOIN tenant_company_modules cm
                 ON cm.module_id = sm.id WHERE cm.company_id = ? AND sm.id = ?
                 AND sm.is_active = 1 AND cm.is_active = 1 LOCK IN SHARE MODE');
             $q->execute([$company, $module]);
-            if (!$q->fetchColumn()) throw new DomainException('Modulen er ikke aktivert for bedriften.');
+            $available=$q->fetch(PDO::FETCH_ASSOC);
+            if (!$available) throw new DomainException('Modulen er ikke aktivert for bedriften.');
+            $own=array_map('strval',array_column(tenantEffectiveModules($db,(string)$_SESSION['tenant_admin_id']),'id'));
+            if (!in_array($module,$own,true)) throw new DomainException('Du kan ikke tildele tilganger du ikke selv har.');
+            if ($action==='grant' && in_array($available['module_key'],['website','ditt_nettsted'],true)) {
+                throw new DomainException('Firma- og nettstedsadministrasjon kan ikke delegeres.');
+            }
             if ($action === 'revoke') {
                 $delete = $db->prepare('DELETE FROM tenant_admin_modules WHERE tenant_admin_id = ? AND module_id = ?');
                 $delete->execute([$id, $module]);
@@ -110,6 +124,10 @@ function tenantChangeManagedUser(PDO $db, string $company, array $data): void {
                     $changed = true;
                 }
             }
+            // Verify the stored state instead of reporting success on an unconfirmed write.
+            $q=$db->prepare('SELECT module_id FROM tenant_admin_modules WHERE tenant_admin_id=? AND module_id=?');
+            $q->execute([$id,$module]);
+            if ((bool)$q->fetchColumn() !== ($action==='grant')) throw new RuntimeException('Modultilgangen kunne ikke bekreftes.');
         }
         if ($changed) {
             require_once __DIR__ . '/tenant_audit.php';

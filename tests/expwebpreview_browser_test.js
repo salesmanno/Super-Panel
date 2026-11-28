@@ -49,10 +49,12 @@ const portal=https.createServer(tls,(req,res)=>{
     <p class="exp-eyebrow">EKTE KUNDESIDE · FORHÅNDSVISNING</p><h1 id="exp-preview-heading"></h1><p id="exp-preview-status"></p><button id="exp-preview-retry" hidden>Prøv igjen</button><a id="exp-preview-legacy" href="/pages/company_dashboard.php?portal_view=legacy" target="_top" hidden>Åpne i legacy</a></section></div>
     <div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">＋ Ny</button><button id="exp-preview-disable">Disable</button></div>
     <button id="exp-preview-enable">Enable ↗</button><div id="exp-preview-badge"><span></span><span id="exp-preview-state"></span></div>
+    <button id="exp-preview-website-settings" hidden>Nettstedsinnstillinger</button><div id="exp-preview-staff-tools"></div>
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
-    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,modules:[],company:{header_bg_color:'#294f87'}})}</script>
+    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,can_manage_company:true,modules:[],company:{header_bg_color:'#294f87'}})}</script>
     </section><script>
-    window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true};
+    window.staffOpened=[];window.settingsOpened=[];window.PortalStaff={open:id=>staffOpened.push(id)};
+    window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true,showTemporary:()=>true,settings:async(key)=>settingsOpened.push(key)};
     window.currentMode='edit';window.nativeNewsOpened=0;
     window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>currentMode,open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeNews)nativeNewsOpened++;});
@@ -93,6 +95,7 @@ const customer=https.createServer(tls,(req,res)=>{
     <article data-exp-type="news" data-exp-id="news-1"><h2>Original nyhet</h2><button id="native-news">Les saken</button></article>
     <article><div class="image"></div><div><strong>Utleie</strong><p>Lokaler og tjenester fra bedriften.</p></div></article>
     <p data-exp-edit="about">${profile.about_us}</p><div data-exp-edit="address" style="height:120px;background:#abc">Kart</div>
+    <section data-exp-staff-section><article data-exp-type="staff" data-exp-id="staff-1"><strong>Testansatt</strong></article></section>
     <div style="height:1300px"></div><p id="anchor">Mer innhold</p></main>
     <script>
     document.getElementById('ordinary').onclick=()=>{fetch('/api/count')};
@@ -110,6 +113,7 @@ const customer=https.createServer(tls,(req,res)=>{
         objectType:event.data.objectType,id:event.data.id,path:location.pathname+location.search+location.hash,page:'about'
       },'${portalOrigin}');
       if(event.data.testCommand==='scroll')scrollTo(0,420);
+      if(event.data.testCommand==='staff')document.querySelector('[data-exp-type="staff"]').scrollIntoView({block:'center'});
       if(event.data.testCommand==='logo')document.querySelector('[data-exp-logo]').click();
       if(event.data.testCommand==='wheel'){scrollTo(0,0);dispatchEvent(new WheelEvent('wheel',{deltaY:-30}));}
       if(event.data.testCommand==='resize')document.querySelector('header').style.height='128px';
@@ -142,6 +146,16 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'admin',enabled:true},'${customerOrigin}');
         // Drive the real bridge via a fixture-only command listener, not DOM access across origins.
         const command=(type,extra={})=>frame.contentWindow.postMessage({testCommand:type,...extra},'${customerOrigin}');
+        // Re-assert the actual portal permissions after the fixture's generic message above.
+        document.dispatchEvent(new CustomEvent('exp-preview:mode',{detail:{mode:'edit'}}));
+        await wait(()=>!document.getElementById('exp-preview-website-settings').hidden);
+        check(Math.abs(document.getElementById('exp-preview-website-settings').getBoundingClientRect().top-52)<2,'website gear follows preview header bottom, not admin header');
+        document.getElementById('exp-preview-website-settings').click();
+        await wait(()=>settingsOpened.includes('website'));
+        command('staff');await wait(()=>document.querySelector('.exp-preview-staff-gear'));
+        document.querySelector('.exp-preview-staff-gear').click();
+        await wait(()=>staffOpened.length>0);
+        check(staffOpened[0]==='staff-1','staff overlay selected wrong employee');
         command('promotion');await wait(()=>promotions===1);
         check(selections.length===0,'top service opens dedicated picker, not entity editor');
         command('select');

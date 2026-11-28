@@ -7,7 +7,7 @@ const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"compa
 const scripts=['portal-preview-control-room','portal-preview-workspace','portal-admin-workspace','portal-staff','portal-website-preview'];
 const css=['portal-website-preview','portal-preview-settings','portal-admin-header','portal-admin-workspace'];
 const keys=['membership','events','rental','email','economy','sales','reservations'];
-const data={experimental:true,is_supervisor:true,payment_csrf:'fixture',company:{name:'Testbedrift'},
+const data={experimental:true,is_supervisor:true,can_manage_company:true,payment_csrf:'fixture',company:{name:'Testbedrift'},
     modules:keys.map(module_key=>({module_key})),news:[],products:[],errors:[]};
 const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>body{margin:0}.tab-pane:not(.active){display:none}.fade:not(.show){opacity:0}
@@ -47,7 +47,7 @@ window.fetch=async(url,options={})=>{
  }
  if(String(url).includes('company_users')){
   if(options.method==='POST'){moduleWrites.push(JSON.parse(options.body));return{ok:true,json:async()=>({success:true})};}
-  return{ok:true,json:async()=>({success:true,csrf_token:'modules-token',users:[{id:'u1',staff_id:'s1',username:'ada',is_active:true,modules:['m1']}],modules:[{id:'m1',name:'Events'},{id:'m2',name:'Rental'}]})};
+  return{ok:true,json:async()=>({success:true,csrf_token:'modules-token',users:[{id:'u1',staff_id:'s1',username:'ada',is_active:true,modules:moduleWrites.length?['m1','m2']:['m1']}],modules:[{id:'m1',name:'Events'},{id:'m2',name:'Rental'}]})};
  }
  if(String(url).includes('load_ditt_nettsted_content'))return{ok:true,status:200,text:async()=>'<section id="firma-firmadata"><input id="company-input" value="Bedriften"></section><section id="firma-webside">Webside</section>'};
  return{ok:true,json:async()=>({success:true,...JSON.parse(document.getElementById('pwp-data').textContent)})};
@@ -91,7 +91,9 @@ const checks=`(async()=>{
  assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Collapse discarded input');
  const rect=document.querySelector('#pwp-admin-workspace').getBoundingClientRect();
  assert(rect.bottom<=innerHeight-85,'No preview remains available');
- click('[data-pwp-open-setting="company"]');await tick();await tick();
+ assert(!document.querySelector('#pwp-admin-links [data-pwp-open-setting="company"]'),'Company settings still in admin header');
+ assert(!document.querySelector('#pwp-admin-links [data-pwp-open-setting="website"]'),'Website still in admin header');
+ await PortalAdminWorkspace.open('company');await tick();await tick();
  assert(document.querySelector('#portal-staff-list .portal-staff-gear'),'Missing staff gear');
  click('.portal-staff-gear');await tick();
  assert(document.querySelector('#pwp-dialog').open,'Staff editor did not open');
@@ -101,6 +103,7 @@ const checks=`(async()=>{
  document.querySelector('.portal-staff-form').requestSubmit();await tick();
  assert(staffWrites[0].id==='s1'&&staffWrites[0].values.first_name==='Endret','Wrong staff saved');
  const grant=document.querySelectorAll('.portal-staff-modules input')[1];grant.click();await tick();
+ assert(grant.checked&&document.querySelector('.portal-staff-modules').nextElementSibling.textContent.includes('aktivert'),'Saved grant not verified and reflected in UI');
  assert(moduleWrites[0].user_id==='u1'&&moduleWrites[0].module_id==='m2','Wrong user/module grant');
  click('#pwp-dialog-close');await tick();
  click('[data-paw-preview]');
@@ -128,7 +131,7 @@ const checks=`(async()=>{
 (async()=>{
  await browser(fixture,checks,[1280,390]);
  const restricted=path.join(dir,'restricted.html');
- fs.writeFileSync(restricted,html.replace(JSON.stringify(data),JSON.stringify({...data,is_supervisor:false,modules:[{module_key:'events'}]})));
+ fs.writeFileSync(restricted,html.replace(JSON.stringify(data),JSON.stringify({...data,is_supervisor:false,can_manage_company:false,modules:[{module_key:'events'}]})));
  await browser(restricted,`(async()=>{
   const assert=(v,m)=>{if(!v)throw Error(m)};
   assert(document.querySelector('[data-pwp-open-setting="events"]'),'Allowed module missing');

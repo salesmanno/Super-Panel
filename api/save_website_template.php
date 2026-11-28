@@ -28,6 +28,8 @@ try {
     if (!$db) {
         throw new Exception('Database tilkobling feilet');
     }
+    require_once __DIR__.'/../includes/company_settings_access.php';
+    companySettingsRequireAccess($db,(string)$companyId);
     
     $stmt = $db->prepare("SELECT template_id FROM website_templates WHERE template_id = ? AND is_active = ?");
     $stmt->execute([$templateId, 1]);

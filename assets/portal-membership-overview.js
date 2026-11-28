@@ -17,9 +17,22 @@
         return Number.isNaN(parsed.valueOf())?String(value):
             parsed.toLocaleString('nb-NO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
     };
-    const statuses={active:'Aktiv',expired:'Utløpt',pending:'Ventende',cancelled:'Avsluttet',
+    const statuses={active:'Aktiv',expired:'Utløpt',pending:'Ventende',cancelled:'Avsluttet',canceled:'Avsluttet',terminated:'Avsluttet',ended:'Avsluttet',
         completed:'Gjennomført',paid:'Betalt',unpaid:'Ubetalt',failed:'Mislykket'};
     const methods={vipps:'Vipps',cash:'Kontant',stripe:'Kort',card:'Kort',faktura:'Faktura',bank:'Bank'};
+    const endedStatuses=new Set(['cancelled','canceled','terminated','ended']);
+    const sortLabels={
+        next_expiry:'Neste utløp',
+        last_expiry:'Siste utløp',
+        surname:'Etternavn A–Å',
+        first_name:'Fornavn A–Å'
+    };
+    const compareText=(a,b)=>String(a||'').localeCompare(String(b||''),'nb',{sensitivity:'base'});
+    const expiryValue=member=>{
+        const value=String(member.expiration_date||'');
+        const parsed=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value)?`${value}T00:00:00`:value.replace(' ','T'));
+        return Number.isNaN(parsed)?null:parsed;
+    };
     function detail(member) {
         const host=document.createElement('article');
         host.className='pmv-person';
@@ -38,7 +51,7 @@
             `<div><dt>${esc(label)}</dt><dd>${esc(value||'Ikke registrert')}</dd></div>`).join('')}</dl>
             <header class="pmv-payments-head"><h3>Betalinger</h3><strong>${esc(money(member.total_paid))} gjennomført</strong></header>
             <p class="pmv-muted">Registrerte betalinger for dette medlemskapet.</p>
-            <div class="pmv-payments">${member.payments.length?member.payments.map(payment=>
+            <div class="pmv-payments">${(Array.isArray(member.payments)?member.payments:[]).length?member.payments.map(payment=>
                 `<section class="pmv-payment"><div><strong>${esc(payment.item_name||member.plan_name)}</strong>
                 <small>${esc(time(payment.transaction_date))} · ${esc(methods[payment.payment_method]||payment.payment_method||'Ikke oppgitt')}</small></div>
                 <div><strong>+${esc(money(payment.selling_price))}</strong><small>${esc(statuses[payment.payment_status]||payment.payment_status)}</small>
@@ -51,24 +64,39 @@
         if (!parent || parent.querySelector('.pmv-overview')) return;
         const host=document.createElement('section'); host.className='pmv-overview';
         parent.classList.add('pmv-managed'); parent.prepend(host);
-        host.innerHTML='<header class="pmv-toolbar"><div><h3>Medlemmer</h3><p>Personopplysninger og betaling per medlemskap</p></div><button type="button" class="btn btn-outline-secondary" data-pmv-reload>Oppdater</button></header><div class="pmv-filters"><label>Søk<input type="search" placeholder="Navn, e-post, medlemsnummer" data-pmv-search></label><label>Status<select data-pmv-status><option value="">Alle medlemmer</option><option value="active">Aktive</option><option value="expired">Utløpte</option><option value="pending">Ventende</option><option value="cancelled">Avsluttede</option></select></label></div><p role="status" data-pmv-message></p><div class="pmv-list"></div>';
+         host.innerHTML='<header class="pmv-toolbar"><div><h3>Medlemmer</h3><p>Personopplysninger og betaling per medlemskap</p></div><button type="button" class="btn btn-outline-secondary" data-pmv-reload>Oppdater</button></header><div class="pmv-filters"><label>Søk<input type="search" placeholder="Navn, e-post, telefon, adresse eller medlemsnummer" data-pmv-search name="pmv-local-filter" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pmv-search-hint" data-lpignore="true" data-1p-ignore="true"></label><span id="pmv-search-hint" class="pmv-search-hint">Søket filtrerer listen lokalt.</span><label>Status<select data-pmv-status><option value="">Alle ikke-avsluttede</option><option value="active">Aktive</option><option value="expired">Utløpte</option><option value="pending">Ventende</option><option value="ended">Avsluttede</option></select></label><div class="pmv-sort"><button type="button" class="pmv-sort-toggle" data-pmv-sort-toggle aria-expanded="false" aria-controls="pmv-sort-select"><span class="pmv-sort-glyph" aria-hidden="true"><i></i><i></i><i></i></span><span>Sorter</span></button><label class="pmv-sort-select-label" for="pmv-sort-select">Sorter medlemskap<select id="pmv-sort-select" data-pmv-sort><option value="next_expiry">Neste utløp</option><option value="last_expiry">Siste utløp</option><option value="surname">Etternavn A–Å</option><option value="first_name">Fornavn A–Å</option></select></label><span class="pmv-sort-current" data-pmv-sort-current aria-live="polite">Neste utløp</span></div></div><p role="status" data-pmv-message></p><div class="pmv-list"></div>';
         let rows=[],busy=false;
         const list=host.querySelector('.pmv-list'),message=host.querySelector('[data-pmv-message]');
+         const searchInput=host.querySelector('[data-pmv-search]');
+         const sortSelect=host.querySelector('[data-pmv-sort]');
+         const sortToggle=host.querySelector('[data-pmv-sort-toggle]');
+         let sortMode='next_expiry';
         function render() {
-            const search=host.querySelector('[data-pmv-search]').value.toLocaleLowerCase('nb-NO');
+             const search=searchInput.value.trim().toLocaleLowerCase('nb-NO');
             const status=host.querySelector('[data-pmv-status]').value;
-            const visible=rows.filter(member=>(!status || member.status===status ||
-                (status==='cancelled' && Number(member.cancellation_active))) &&
-                [member.first_name,member.last_name,member.email,member.phone,member.member_code,member.plan_name]
-                    .join(' ').toLocaleLowerCase('nb-NO').includes(search));
+             const visible=rows.filter(member=>{
+                 const ended=endedStatuses.has(String(member.status||'').toLocaleLowerCase('en'));
+                 return (status==='ended'?ended:!ended && (!status || member.status===status)) &&
+                 [member.first_name,member.last_name,member.email,member.phone,member.member_code,member.plan_name,
+                     member.address_street,member.address_zip,member.address_city]
+                     .join(' ').toLocaleLowerCase('nb-NO').includes(search);
+             });
+             visible.sort((a,b)=>{
+                 if (sortMode==='surname') return compareText(a.last_name,b.last_name)||compareText(a.first_name,b.first_name);
+                 if (sortMode==='first_name') return compareText(a.first_name,b.first_name)||compareText(a.last_name,b.last_name);
+                 const aDate=expiryValue(a),bDate=expiryValue(b);
+                 if (aDate===null) return bDate===null?0:1;
+                 if (bDate===null) return -1;
+                 return sortMode==='last_expiry'?bDate-aDate:aDate-bDate;
+             });
             message.textContent=`${visible.length} av ${rows.length} medlemskap`;
-            list.innerHTML=visible.map(member=>`<button type="button" class="pmv-row" data-member="${esc(member.member_id)}">
+             list.innerHTML=visible.map(member=>`<button type="button" class="pmv-row" data-member="${esc(member.member_id)}" aria-label="Vis ${esc(`${member.first_name||''} ${member.last_name||''}`.trim()||'medlemsopplysninger')}">
                 <span><strong>${esc(`${member.first_name||''} ${member.last_name||''}`.trim()||'Navn ikke registrert')}</strong>
-                <small>${esc(member.email||member.phone||'Kontaktinfo mangler')}</small></span>
+                 <small>${esc(member.email||'E-post mangler')}</small><small>${esc(member.phone||'Telefon mangler')}</small></span>
                 <span><strong>${esc(member.plan_name||'Plan mangler')}</strong><small>${esc(member.member_code)}</small></span>
                 <span><strong>${esc(statuses[member.status]||member.status||'Ukjent status')}</strong>
-                <small>Til ${esc(date(member.expiration_date))}</small></span>
-                <span><strong>${esc(money(member.total_paid))}</strong><small>${member.payments.length} registrerte betalinger</small></span>
+                 <small>Til ${esc(date(member.expiration_date))}</small><small>${esc([member.address_street,`${member.address_zip||''} ${member.address_city||''}`.trim()].filter(Boolean).join(' · ')||'Adresse mangler')}</small></span>
+                 <span><strong>${esc(money(member.total_paid))}</strong><small>${(Array.isArray(member.payments)?member.payments:[]).length} registrerte betalinger</small></span>
                 </button>`).join('')||'<p>Ingen medlemmer passer til valgene.</p>';
         }
         async function load() {
@@ -78,12 +106,30 @@
                 const response=await fetch('/api/portal_memberships.php',{credentials:'same-origin',cache:'no-store'});
                 const result=await response.json();
                 if (!response.ok || !result.success) throw Error(result.message||'Kunne ikke hente medlemmer.');
-                rows=result.members;render();
+                 rows=Array.isArray(result.members)?result.members:[];render();
             } catch(error) {rows=[];list.replaceChildren();message.textContent=error.message;}
             finally {busy=false;}
         }
         host.querySelector('[data-pmv-search]').addEventListener('input',render);
         host.querySelector('[data-pmv-status]').addEventListener('change',render);
+         sortSelect.addEventListener('change',()=>{
+             sortMode=sortSelect.value;
+             host.querySelector('[data-pmv-sort-current]').textContent=sortLabels[sortMode]||sortLabels.next_expiry;
+             render();
+         });
+         sortToggle.addEventListener('click',()=>{
+             const expanded=sortToggle.getAttribute('aria-expanded')==='true';
+             sortToggle.setAttribute('aria-expanded',String(!expanded));
+             host.querySelector('.pmv-sort').classList.toggle('is-open',!expanded);
+             if (!expanded) sortSelect.focus();
+         });
+         sortSelect.addEventListener('keydown',event=>{
+             if (event.key==='Escape') {
+                 sortToggle.setAttribute('aria-expanded','false');
+                 host.querySelector('.pmv-sort').classList.remove('is-open');
+                 sortToggle.focus();
+             }
+         });
         host.querySelector('[data-pmv-reload]').addEventListener('click',load);
         list.addEventListener('click',event=>{
             const row=event.target.closest('[data-member]');

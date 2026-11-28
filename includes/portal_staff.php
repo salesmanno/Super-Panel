@@ -16,7 +16,7 @@ function portalStaffFields(array $input): array {
 }
 
 function portalStaffList(PDO $db,string $company): array {
-    tenantRequireSupervisor($db,$company);
+    tenantRequireCompanyManager($db,$company);
     $q=$db->prepare('SELECT id,first_name,last_name,email,phone,job_title,department,is_active
         FROM tenant_staff WHERE company_id=? ORDER BY is_active DESC,last_name,first_name,id');
     $q->execute([$company]);
@@ -26,7 +26,9 @@ function portalStaffList(PDO $db,string $company): array {
 /** Caller owns transaction; all identifiers are server-owned constants. */
 function portalStaffChange(PDO $db,string $company,array $input): array {
     if (!$db->inTransaction()) throw new LogicException('Ansattendring krever transaksjon.');
-    tenantRequireSupervisor($db,$company,true);
+    $db->prepare('SELECT id FROM tenant_admins WHERE id=? AND company_id=? FOR UPDATE')
+        ->execute([(string)$_SESSION['tenant_admin_id'],$company]);
+    tenantRequireCompanyManager($db,$company);
     $q=$db->prepare('SELECT id FROM tenant_companies WHERE id=? FOR UPDATE');
     $q->execute([$company]);
     $action=$input['action'] ?? '';

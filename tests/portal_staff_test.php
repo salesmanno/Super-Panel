@@ -29,6 +29,9 @@ foreach([
     'tenant_staff(id VARCHAR(36) PRIMARY KEY,company_id TEXT,name TEXT,first_name TEXT,last_name TEXT,email TEXT,phone TEXT,job_title TEXT,department TEXT,is_active INT)',
     'tenant_admins(id VARCHAR(36) PRIMARY KEY,company_id TEXT,tenant_staff_id TEXT,username TEXT,role TEXT,is_active INT,tenant_supervisor INT)',
     'tenant_admin_sessions(tenant_admin_id TEXT,is_active INT,logout_at TEXT)',
+    'system_modules(id TEXT,name TEXT,module_key TEXT,is_active INT)',
+    'tenant_company_modules(company_id TEXT,module_id TEXT,is_active INT)',
+    'tenant_admin_modules(tenant_admin_id TEXT,module_id TEXT)',
     'audit_logs(id TEXT,company_id TEXT,user_id TEXT,user_type TEXT,user_email TEXT,action TEXT,resource_type TEXT,resource_id TEXT,resource_name TEXT,old_values TEXT,new_values TEXT,severity TEXT,performed_at TEXT,module TEXT)',
 ] as $definition)$db->exec('CREATE TABLE '.$definition);
 $db->exec("INSERT INTO tenant_companies VALUES('a','Firma A',1),('b','Firma B',1);
@@ -40,6 +43,8 @@ INSERT INTO tenant_admins VALUES
 ('admin','a','boss','veileder','admin',1,1),
 ('account','a','staff','ada','admin',1,0);
 INSERT INTO tenant_admin_sessions VALUES('account',1,NULL);");
+$db->exec("INSERT INTO system_modules VALUES('web','Website','website',1),('site','Ditt Nettsted','ditt_nettsted',1);
+INSERT INTO tenant_company_modules VALUES('a','web',1),('a','site',1)");
 $_SESSION=['tenant_admin_id'=>'admin','company_id'=>'a','entity_form_csrf'=>'fixture'];
 $_SERVER['REQUEST_METHOD']='POST';
 function row(PDO $db,string $id): array {

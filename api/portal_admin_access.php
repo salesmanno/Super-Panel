@@ -22,12 +22,11 @@ try {
     if (!is_string($module) || !in_array($module,['membership','events','rental','email','economy','company','website','staff','sales','reservations'],true)) {
         throw new DomainException('Ukjent administrasjonsområde.');
     }
-    if (in_array($module,['company','staff'],true)) tenantRequireSupervisor($db,$company);
+    if (in_array($module,['company','staff','website'],true)) tenantRequireCompanyManager($db,$company);
     else {
         $keys=portalModuleKeys($db,$company);
         $allowed=$module==='email'?array_intersect(['email','webmail'],$keys)
-            :($module==='website'?(tenantIsSupervisor($db,$company)||in_array('ditt_nettsted',$keys,true))
-            :($module==='reservations'?array_intersect(['reservations','reservation'],$keys):in_array($module,$keys,true)));
+            :($module==='reservations'?array_intersect(['reservations','reservation'],$keys):in_array($module,$keys,true));
         if (!$allowed) throw new DomainException('Du har ikke lenger tilgang til denne modulen.');
     }
     echo json_encode(['success'=>true]);

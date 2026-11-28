@@ -7,9 +7,7 @@ $controlName = trim((string)($adminName ?? 'Bruker')) ?: 'Bruker';
             <button type="button" data-pwp-admin-close aria-label="Lukk administrasjonsheader">×</button>
         </div>
         <nav id="pwp-admin-links" aria-label="Administrasjonsområder">
-            <?php if (!empty($previewData['experimental'])): ?>
-            <button type="button" data-pwp-open-setting="company">Bedrift og innstillinger</button>
-            <?php else: ?>
+            <?php if (empty($previewData['experimental'])): ?>
             <button type="button" data-pwp-page="about">Bedrift og innstillinger</button>
             <button type="button" data-pwp-page="home">Nyheter</button>
             <button type="button" data-pwp-page="services">Tjenester</button>

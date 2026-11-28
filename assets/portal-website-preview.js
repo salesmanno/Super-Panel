@@ -18,12 +18,14 @@
     function renderIsland() {
         const island = root.querySelector('.pwp-island');
         const actions = [...island.querySelectorAll('[data-pwp-mode], #pwp-new')].filter(button =>
-            page === 'services' || ['read', 'edit'].includes(button.dataset.pwpMode) || button === newButton);
+            page === 'about'
+                ? button.dataset.pwpMode === 'read' || (button.dataset.pwpMode === 'edit' && data.can_manage_company)
+                : page === 'services' || ['read', 'edit'].includes(button.dataset.pwpMode) || button === newButton);
         const pageCount = Math.max(1, Math.ceil(actions.length / 3));
         islandPage = ((islandPage % pageCount) + pageCount) % pageCount;
         island.querySelectorAll('[data-pwp-mode], #pwp-new').forEach(button => {
             const index = actions.indexOf(button);
-            button.hidden = page === 'about' || index < islandPage * 3 || index >= islandPage * 3 + 3;
+            button.hidden = index < islandPage * 3 || index >= islandPage * 3 + 3;
         });
         island.querySelectorAll('[data-pwp-island-step]').forEach(button => {
             button.disabled = pageCount <= 1;
@@ -443,10 +445,10 @@
     }
     function settingChoices() {
         return [
-            ...(data.is_supervisor ? [
+            ...(data.can_manage_company ? [
                 ['company','Bedriften'], ['staff','Ansatte'], ['access','Firmabrukere og modultilgang'], ['about','Om oss-tekst']
             ] : []),
-            ...(data.is_supervisor || modules.has('ditt_nettsted') ? [['website','Webside']] : []),
+            ...(data.can_manage_company ? [['website','Webside']] : []),
             ...(modules.has('email') || modules.has('webmail') ? [['email','E-post']] : []),
             ...(modules.has('economy') ? [['economy','Økonomi']] : []),
             ...[...modules].filter(key => ['sales','events','rental','membership','reservations'].includes(key))
@@ -457,7 +459,7 @@
     const adminLinks = document.getElementById('pwp-admin-links');
     if (adminLinks) {
         const headerKeys = data.experimental
-            ? ['membership','events','rental','email','economy','website','sales','reservations']
+            ? ['membership','events','rental','email','economy','sales','reservations']
             : ['staff','access','website','email','economy','sales'];
         const headerLabels = data.experimental ? {membership:'Memberships',events:'Events',rental:'Rental',sales:'Sales',reservations:'Services'} : {};
         for (const [key,label] of settingChoices().filter(([key])=>headerKeys.includes(key))
@@ -502,8 +504,8 @@
         });
         renderIsland();
         const island = root.querySelector('.pwp-island');
-        island.classList.toggle('is-faded', page === 'about');
-        island.inert = page === 'about';
+        island.classList.toggle('is-faded', page === 'about' && !data.experimental);
+        island.inert = page === 'about' && !data.experimental;
         if (page === 'home') {
             const [hero, ...rest] = data.news;
             content.innerHTML = hero ? `<article class="pwp-hero" data-news-id="${esc(hero.id)}" tabindex="0" role="button"><div><h1>${esc(hero.title)}</h1><p>${esc(text(hero.content).slice(0, 240))}</p></div>${image(hero.image_url, hero.title)}</article>
@@ -575,7 +577,7 @@
             root.querySelector('.pwp-account')?.removeAttribute('open');
             if (!workspace.close()) return;
             page = pageButton.dataset.pwpPage;
-            settingsOpen = data.experimental && page === 'about';
+            settingsOpen = false;
             menu.hidden = true; newButton.setAttribute('aria-expanded', 'false');
             if (page !== 'services' && ['benefits','fields','payments'].includes(mode)) mode = 'read';
             islandPage = 0;
@@ -700,12 +702,17 @@
             async open(type, id) {
                 if (['about','company_address','staff'].includes(type)) {
                     if (!workspace.canLeaveSettings()) return;
-                    if (type==='staff' ? !data.is_supervisor : !(data.is_supervisor||modules.has('ditt_nettsted'))) {
+                    if (mode==='read' && type!=='staff') return;
+                    if (!data.can_manage_company) {
                         throw new Error('Du har ikke tilgang til disse opplysningene.');
                     }
                     // The API checks selected id and current tenant again,
                     // before any fresh company/staff fields are returned.
                     if (type==='staff' && window.PortalStaff) return window.PortalStaff.open(String(id));
+                    if (type==='about') {
+                        document.dispatchEvent(new CustomEvent('portal:company-settings'));
+                        return;
+                    }
                     return window.PortalPreviewContent.open(type,String(id));
                 }
                 // Resolve from the server-backed company catalogue, never trust iframe labels.
@@ -726,6 +733,13 @@
             setPage(next) {
                 if (settingsOpen) return;
                 page = ['home','services','about'].includes(next) ? next : 'home';
+                if ((page!=='services' && !['read','edit'].includes(mode)) ||
+                    (page==='about' && !data.can_manage_company)) {
+                    mode='read';
+                    root.querySelectorAll('[data-pwp-mode]').forEach(button=>
+                        button.setAttribute('aria-pressed',String(button.dataset.pwpMode===mode)));
+                    document.dispatchEvent(new CustomEvent('exp-preview:mode',{detail:{mode}}));
+                }
                 root.dataset.page = page;
                 renderIsland();
             },

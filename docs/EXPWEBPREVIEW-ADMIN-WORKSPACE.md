@@ -10,9 +10,13 @@ Etter bekreftet opprettelse tømmes veiviseren, arbeidsflate og header lukkes, o
 
 Memberships har egen søkbar medlemsoversikt med person-/kontaktdata, postadresse, periode, status og betalinger fra `unified_ledger`. Betalingene knyttes via medlemskapets ID (`source_id`) og bedrift, ikke bare kunde-ID. Dermed blandes ikke samme kundes ulike planer. Kun gjennomførte betalinger teller i betaltbeløpet; ventende forsøk vises separat. Oversikten er lesende, og skjuler interne transaksjons-ID-er og ledger-status.
 
-Ansattadministrasjon finnes også under Bedrift og innstillinger, og ved ansattvalg fra previewen. Ansatte registreres uten automatisk å opprette innloggingskontoer. Modultildeling for eksisterende tilknyttede kontoer bruker samme autoriserte brukeradministrasjon som tidligere.
+Bedrift og Webside finnes ikke lenger som innganger i adminheaderen i expwebpreview. Bedriftsopplysninger åpnes fra Om oss i Rediger-modus, mens tekst og kart beholder inline-redigeringen. Nettstedsinnstillinger åpnes med tannhjulet nederst til venstre over kundesidens header, på alle sider. Plasseringen følger kundesidens rapporterte headerhøyde, ikke adminheaderen. Ansatte administreres fra overlagte tannhjul på ansattlinjen i Om oss; en seksjonsmarkør gir også inngang til å legge til ansatte. Ansattregistrering oppretter ikke automatisk en innloggingskonto.
 
-«Inaktiver ansatt» bevarer historikk og deaktiverer tilknyttede innlogginger. Egen bruker og aktive firmaveiledere kan ikke fjernes gjennom denne inngangen. Lagring krever gyldig økt, fersk firmaveilederkontroll, CSRF og samsvarende versjon. Endring og audit skjer i samme transaksjon; uendret lagring gir ingen audit eller preview-reload.
+Firmaveiledere med ansattkobling arver bedriftens aktive moduler. Ansatte får skjæringspunktet mellom egne tildelinger og bedriftens moduler. Kontoer uten ansattkobling bruker egne tildelinger uavhengig av bedriftens modullisenser. Firma-/nettstedsadministrasjon krever firmaveileder og begge modulene `website` og `ditt_nettsted`; ukoblede kontoer er unntatt veilederkravet, men trenger egne modultilganger. Disse to tilgangene kan ikke delegeres til vanlige ansatte. Tildeling av andre moduler er begrenset til bedriftens aktive moduler som operatøren selv har. Lagring kontrollerer rettighetene på serveren, bekrefter resultatet i databasen og leser det tilbake i grensesnittet.
+
+Medlemsoversikten skjuler avsluttede medlemskap som standard, men tilbyr et eget filter for dem. Aktive medlemskap med fremtidig oppsigelse forblir synlige. Søk er lokalt med autofyll slått av. Sortering finnes bak trelinjeknappen: neste/siste utløp, etternavn og fornavn (norsk alfabet). Adresse, e-post og telefon vises i listen, og kundedetaljer/betalinger åpnes per medlemskap.
+
+«Inaktiver ansatt» bevarer historikk og deaktiverer tilknyttede innlogginger. Egen bruker og aktive firmaveiledere kan ikke fjernes gjennom denne inngangen. Lagring krever gyldig økt, fersk tilgangskontroll, CSRF og samsvarende versjon. Endring og audit skjer i samme transaksjon; uendret lagring gir ingen audit eller preview-reload.
 
 ## Tillegg i kundesideprosjektet
 
@@ -23,7 +27,9 @@ data-exp-type="staff"
 data-exp-id="FAKTISK_TENANT_STAFF_ID"
 ```
 
-Flett staff-tillegget fra den eksisterende referansebroen inn i kundesidens installerte bro. Meldingen `admin` har det nye feltet `canManageStaff`; vis bare tannhjulet når både `enabled` og `canManageStaff` er true. Klikk sender eksisterende `select` med `objectType: "staff"` og faktisk ansatt-ID. Portalen verifiserer ID og bedrift på serveren.
+Flett endringene i `docs/expwebpreview-customer/bridge.js` inn i kundesidens installerte bro, uten å erstatte prosjektets egne integrasjoner. Meldingen `admin` har `canManageStaff` og `staffToolsInParent`. Ved sistnevnte flagg skjules lokale staff-tannhjul; broen sender i stedet `staff-layout` med `anchors: [{id, x, y}]` i iframe-viewportens CSS-piksler, ved adminbytte, scrolling, resize og dynamisk innhold. Portalen tegner tannhjulene over de rapporterte ansattkortene og åpner sitt autoriserte ansattskjema. En gammel bro uten denne rapporteringen kan ikke gi parent-overlegg over en annen origin.
+
+Merk valgfritt ansattseksjonen med `data-exp-staff-section` for et tannhjul som åpner «Legg til ansatt», også når seksjonen er tom. Merk bedriftsprofilen (ikke selve tekst-/adressefeltene) med `data-exp-company-settings` for å åpne bedriftsopplysningene i Rediger-modus. Eksisterende `select` med `objectType: "about"` åpner samme skjema. `data-exp-edit="about"` og `data-exp-edit="address"` beholder inline-redigeringen.
 
 Tannhjulet er et lite overlagt kontrollpunkt, ikke en ny innholdsrad som forskyver kortet. Fjern/skjul det i Kundevisning og uten administrasjonsrett. Ingen administrasjonsknapper skal vises utenfor bekreftet preview.
 

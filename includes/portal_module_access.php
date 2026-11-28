@@ -7,14 +7,11 @@ function portalModuleKeys(PDO $db, string $company): array {
     if ($admin === '' || $company === '' || $company !== (string)($_SESSION['company_id'] ?? '')) {
         throw new DomainException('Logg inn i riktig bedrift.');
     }
-    $q = $db->prepare('SELECT DISTINCT sm.module_key FROM system_modules sm
-        JOIN tenant_admin_modules am ON am.module_id=sm.id
-        JOIN tenant_admins a ON a.id=am.tenant_admin_id
-        JOIN tenant_companies c ON c.id=a.company_id AND c.is_active=1
-        JOIN tenant_company_modules cm ON cm.module_id=sm.id AND cm.company_id=a.company_id
-        WHERE a.id=? AND a.company_id=? AND a.is_active=1 AND sm.is_active=1 AND cm.is_active=1');
-    $q->execute([$admin, $company]);
-    return array_column($q->fetchAll(PDO::FETCH_ASSOC), 'module_key');
+    require_once __DIR__.'/effective_modules.php';
+    $q=$db->prepare('SELECT id FROM tenant_admins WHERE id=? AND company_id=? AND is_active=1');
+    $q->execute([$admin,$company]);
+    if (!$q->fetchColumn()) throw new DomainException('Logg inn i riktig bedrift.');
+    return array_column(tenantEffectiveModules($db,$admin),'module_key');
 }
 
 function portalRequireEmailAccess(array $keys, bool $events = false): void {
