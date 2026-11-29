@@ -3,8 +3,8 @@ const browser=require('./chromium_fixture');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'portal-service-navigation-'));
 const fixture=path.join(dir,'index.html');
 const data={payment_csrf:'token',company:{name:'Firma',footer_mode:'dynamic'},news:[],errors:[],
- modules:['events','rental','membership','sales'].map(module_key=>({module_key})),
- products:['events','rental','membership','sales','events'].map((module,index)=>({
+ modules:['events','rental','membership','sales','reservations'].map(module_key=>({module_key})),
+ products:['events','rental','membership','sales','events','reservations'].map((module,index)=>({
   id:'product-'+index,source_id:'source-'+index,module,name:'Tjeneste '+index,is_visible:true,is_public:true,price:500
  }))};
 const island=fs.readFileSync('includes/portal_website_preview.php','utf8')
@@ -18,8 +18,8 @@ ${fs.readFileSync('assets/portal-website-preview.css','utf8')}</style>
 <div id="pwp-errors"></div><div id="pwp-content" class="pwp-content"></div>
 <footer class="pwp-footer"><strong id="pwp-footer-company"></strong><span id="pwp-contact"></span></footer>
 ${island}<div id="pwp-create-menu" hidden></div><script id="pwp-data" type="application/json">${JSON.stringify(data)}</script></section>
-<div id="portal-legacy">${['events','rental','membership','sales'].map(key=>`<button data-bs-target="#content-${key}"></button><div id="content-${key}"></div>`).join('')}
-${['editEventModal','rentalModal','editPlanModal','participantsModal'].map(id=>`<div class="modal" id="${id}"><div class="modal-dialog"><div class="modal-content"><h2>${id}</h2><div class="modal-body"><form><input id="${id}-name" name="name" value="Original"></form></div></div></div></div>`).join('')}
+<div id="portal-legacy">${['events','rental','membership','sales','reservations'].map(key=>`<button data-bs-target="#content-${key}"></button><div id="content-${key}"></div>`).join('')}
+${['editEventModal','rentalModal','editPlanModal','participantsModal','createServiceModal'].map(id=>`<div class="modal" id="${id}"><div class="modal-dialog"><div class="modal-content"><h2>${id}</h2><div class="modal-body"><form><input id="${id}-name" name="name" value="Original"></form></div></div></div></div>`).join('')}
 <section id="membership-members"><h2 class="card-title">Medlemmer</h2><select id="member-plan-filter"></select></section><a href="#membership-members"></a></div>
 <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close" aria-label="Lukk">×</button></header><div id="pwp-dialog-body"></div></div></dialog>
 <div id="mb-dialog" hidden><div class="mb-editor"><h2>Fordeler</h2></div></div>
@@ -47,6 +47,8 @@ window.loadEvents=async()=>{};window.loadRentalObjects=async()=>{};
 window.editEvent=async id=>{calls.push(['edit','events',id]);bootstrap.Modal.getOrCreateInstance(document.getElementById('editEventModal')).show()};
 window.editRentalObject=async id=>{calls.push(['edit','rental',id]);bootstrap.Modal.getOrCreateInstance(document.getElementById('rentalModal')).show()};
 window.editMembershipPlan=async id=>{calls.push(['edit','membership',id]);bootstrap.Modal.getOrCreateInstance(document.getElementById('editPlanModal')).show()};
+window.loadServices=async()=>{};
+window.editService=async id=>{calls.push(['edit','reservations',id]);bootstrap.Modal.getOrCreateInstance(document.getElementById('createServiceModal')).show()};
 window.EventsDashboard={openParticipants:async id=>{calls.push(['read','events',id]);bootstrap.Modal.getOrCreateInstance(document.getElementById('participantsModal')).show()}};
 window.viewDetails=id=>{calls.push(['read','rental',id]);bootstrap.Modal.getOrCreateInstance(document.getElementById('participantsModal')).show()};
 window.EntityFormFields={mount(host,options){calls.push(['fields',options.entityType,options.entityId]);host.innerHTML='<p>Eksisterende felt for '+options.entityId+'</p>';
@@ -124,6 +126,10 @@ bootstrap.Modal.getInstance(document.getElementById('editPlanModal')).hide();awa
 assert(!document.getElementById('pwp-dialog').open,'Existing save/close API did not close common frame');
 assert(!document.querySelector('#pwp-dialog #editPlanModal'),'Original modal not restored after close');
 click('[data-service-id="product-2"]');await tick();await go('fields');
-return{passed:true,width:innerWidth,checks:'same-source navigation, four service types, existing selections, modal cleanup, native and generic dirty guards, carousel'};
+PortalWorkspace.close(true);click('[data-pwp-mode="fields"]');click('[data-service-id="product-5"]');await tick();checkFrame();
+assert(calls.some(x=>x.join(':')==='fields:reservation_service:source-5'),'Appointment fields lost the selected service');
+await go('edit');
+assert(calls.some(x=>x.join(':')==='edit:reservations:source-5'),'Appointment editing lost the selected service');
+return{passed:true,width:innerWidth,checks:'same-source navigation, five service types, existing selections, modal cleanup, native and generic dirty guards, carousel'};
 })()`;
 browser(fixture,checks,[1280,390,320]).catch(error=>{console.error(error);process.exitCode=1});

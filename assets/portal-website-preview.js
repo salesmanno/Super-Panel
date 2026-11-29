@@ -164,7 +164,7 @@
         window.SalesOnline.edit(id);
     }
     async function openServiceFields(item) {
-        const type = {events:'event',rental:'rental_object',sales:'sales_product',membership:'membership_plan'}[item.module];
+        const type = {events:'event',rental:'rental_object',sales:'sales_product',membership:'membership_plan',services:'reservation_service',reservation:'reservation_service',reservations:'reservation_service'}[item.module];
         const host = document.createElement('div');
         host.id = 'pwp-service-fields';
         if (!type || !window.EntityFormFields?.mount) {
@@ -189,7 +189,7 @@
     const serviceActionLabels = {read:'Se på',edit:'Rediger',fields:'Skjemafelt',benefits:'Fordeler',payments:'Betalingsmetoder'};
     function serviceActions(item) {
         const actions = ['read','edit'];
-        if (['events','rental','membership','sales'].includes(item.module) && window.EntityFormFields?.mount) actions.push('fields');
+        if (['events','rental','membership','sales','services','reservation','reservations'].includes(item.module) && window.EntityFormFields?.mount) actions.push('fields');
         if (modules.has('membership') && window.MembershipBenefits?.openProduct
             && ['events','rental','sales'].includes(item.module) && item.benefit_eligible !== false) actions.push('benefits');
         if (['events','rental','membership'].includes(item.module)) actions.push('payments');

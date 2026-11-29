@@ -26,6 +26,10 @@ try {
             s.is_active,
             s.capacity,
             s.img_url,
+            s.buffer_before_minutes,
+            s.buffer_after_minutes,
+            s.max_daily_bookings,
+            s.payment_methods_json,
             s.assigned_staff_mode,
             s.assigned_staff_ids,
             s.created_at
@@ -64,6 +68,7 @@ try {
     }
     
     foreach ($services as &$service) {
+        $service['payment_methods']=json_decode($service['payment_methods_json']??'[]',true)?:[];
         $service['assigned_staff'] = $staffByService[$service['id']] ?? [];
         $service['staff_count'] = count($service['assigned_staff']);
     }

@@ -63,15 +63,23 @@
                 field('low_stock_threeshold','Lavlagergrense','number',{min:0,step:1}),field('discount_percent','Rabatt (%)','number',{min:0,max:100,step:'.01'}),
                 field('discount_starts_at','Rabatt starter','datetime-local'),field('discount_ends_at','Rabatt slutter','datetime-local'),
                 field('tax_class','Mva-klasse','select',{options:[['standard','Standard'],['food','Næringsmidler'],['transport','Transport'],['exempt','Unntatt'],['custom','Egen sats / nullsats']]}),
-                field('tax_rate','Mva-sats (%)','number',{min:0,max:100,step:'.01'}),field('item_taxable','Mva-pliktig','checkbox',{checked:true})]}
+                field('tax_rate','Mva-sats (%)','number',{min:0,max:100,step:'.01'}),field('item_taxable','Mva-pliktig','checkbox',{checked:true})]},
+            {title:'Tilpasningsfelt',intro:'Velg hvilke opplysninger kunden kan fylle ut for produktet.',fields:[
+                field('form_fields','Produktfelt','entityfields',{wide:true})]}
         ],
         services:[
             {title:'Tjeneste',fields:[field('service_name','Navn','text',{required:true}),field('price','Pris (NOK)','number',{min:0,step:1}),
                 field('description','Beskrivelse','textarea',{wide:true}),field('duration','Varighet (min)','number',{required:true,min:1,step:1}),
                 field('service_type','Kategori'),
-                field('capacity','Kapasitet','number',{min:1,step:1}),field('img_url','Bildeadresse','url'),
+                field('capacity','Kapasitet','number',{min:1,step:1}),
+                field('buffer_before_minutes','Pause før (min)','number',{min:0,step:1}),field('buffer_after_minutes','Pause etter (min)','number',{min:0,step:1}),
+                field('max_daily_bookings','Maks. bestillinger per dag','number',{min:1,step:1}),
+                field('img_url','Bildeadresse','url'),
                 field('available_from','Tilgjengelig fra','time'),field('available_to','Tilgjengelig til','time'),
-                field('is_active','Aktiv','checkbox',{checked:true}),field('assigned_staff','Tilknytt ansatte','checks',{optionsFrom:'staff'})]}
+                field('payment_methods','Betalingsmåter','checks',{optionsFrom:'payment_methods'}),
+                field('is_active','Aktiv','checkbox',{checked:true}),field('assigned_staff','Tilknytt ansatte','checks',{optionsFrom:'staff'})]},
+            {title:'Bestillingsfelt',intro:'Velg hvilke opplysninger kunden skal fylle ut ved bestilling.',fields:[
+                field('form_fields','Bestillingsfelt','entityfields',{wide:true})]}
         ]
     };
     let dialog = null, active = null, opener = null, state = null, hostElement = null, hostWasHidden = false, hiddenSiblings = [], requestRevision = 0;
@@ -137,7 +145,7 @@
         }
         if (def.type === 'select') {
             const opts = optionsFor(def);
-            return `<label class="pcw-field${wide}">${esc(def.label)}<select name="${esc(def.name)}"${required}><option value="">Velg</option>${opts.map(([v,l])=>{const unavailable=def.name==='visibility' && v!=='kiosk' && state.options.online_product_payment_available!==true;return `<option value="${esc(v)}" ${String(value)===String(v)?'selected':''} ${unavailable?'disabled':''}>${esc(l)}${unavailable?' · betalingsoppsett mangler':''}</option>`;}).join('')}</select>${def.name==='visibility'&&state.options.online_product_payment_available!==true?'<small>Nettbutikk krever et aktivt og komplett Vipps-oppsett.</small>':''}</label>`;
+            return `<label class="pcw-field${wide}">${esc(def.label)}<select name="${esc(def.name)}"${required}><option value="">Velg</option>${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(value)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
         }
         if (def.type === 'images') {
             const imgs = Array.isArray(value) && value.length ? value : [{url:'',caption:'',is_primary:true}];
@@ -159,12 +167,21 @@
         }
         if (def.type === 'entityfields') {
             const fields=state.values.form_fields || state.options.form_fields || [];
+            if (!['sales','services'].includes(state.module)) {
+                return `<fieldset class="pcw-field pcw-field--wide"><legend>${esc(def.label)}</legend><div class="pcw-groups">${fields.map((item,index)=>{
+                    const name=item.field_name || item.name || `field_${index}`, always=['first_name','last_name'].includes(name);
+                    return `<div class="pcw-group"><strong>${esc(item.field_label || item.label || name)}</strong><div class="pcw-choice-row"><label class="pcw-choice"><input type="checkbox" data-entity-field="${esc(name)}" data-entity-key="is_visible" ${always||Number(item.is_visible)?'checked':''} ${always?'disabled':''}>Vis felt</label><label class="pcw-choice"><input type="checkbox" data-entity-field="${esc(name)}" data-entity-key="is_required" ${always||Number(item.is_required)?'checked':''} ${always?'disabled':''}>Påkrevd</label></div></div>`;
+                }).join('')}</div><small>Fornavn og etternavn er alltid synlige og påkrevde.</small></fieldset>`;
+            }
             return `<fieldset class="pcw-field pcw-field--wide"><legend>${esc(def.label)}</legend><div class="pcw-groups">${fields.map((item,index)=>{
                 const name=item.field_name || item.name || `field_${index}`;
                 const label=item.field_label || item.label || name;
-                const always=['first_name','last_name'].includes(name);
-                return `<div class="pcw-group"><strong>${esc(label)}</strong><div class="pcw-choice-row"><label class="pcw-choice"><input type="checkbox" data-entity-field="${esc(name)}" data-entity-key="is_visible" ${always||Number(item.is_visible)?'checked':''} ${always?'disabled':''}>Vis felt</label><label class="pcw-choice"><input type="checkbox" data-entity-field="${esc(name)}" data-entity-key="is_required" ${always||Number(item.is_required)?'checked':''} ${always?'disabled':''}>Påkrevd</label></div></div>`;
-            }).join('')}</div><small>Fornavn og etternavn er alltid synlige og påkrevde.</small></fieldset>`;
+                const always=state.module!=='sales' && ['first_name','last_name'].includes(name);
+                const custom=name.startsWith('custom_');
+                const type=item.field_type || item.type || 'text';
+                const optionValues=Array.isArray(item.options)?item.options.map(option=>typeof option==='object'?option.label||option.value:option).join(', '):'';
+                return `<div class="pcw-group"><div class="pcw-grid"><label class="pcw-field">Feltnavn<input type="text" data-custom-label="${esc(name)}" value="${esc(label)}" ${custom?'required':''} ${custom?'':'disabled'}></label><label class="pcw-field">Felttype<select data-custom-type="${esc(name)}" ${custom?'':'disabled'}>${['text','textarea','number','email','tel','select','checkbox','date'].map(option=>`<option value="${option}" ${type===option?'selected':''}>${option}</option>`).join('')}</select></label>${custom?`<label class="pcw-field pcw-field--wide" data-custom-options-wrap="${esc(name)}" ${type==='select'?'':'hidden'}>Valg for nedtrekksliste, separert med komma<input type="text" data-custom-options="${esc(name)}" value="${esc(optionValues)}" placeholder="For eksempel: Liten, Middels, Stor" ${type==='select'?'required':''}></label>`:''}</div><div class="pcw-choice-row"><label class="pcw-choice"><input type="checkbox" data-entity-field="${esc(name)}" data-entity-key="is_visible" ${always||Number(item.is_visible)?'checked':''} ${always?'disabled':''}>Vis felt</label><label class="pcw-choice"><input type="checkbox" data-entity-field="${esc(name)}" data-entity-key="is_required" ${always||Number(item.is_required)?'checked':''} ${always?'disabled':''}>Påkrevd</label></div>${custom?`<button class="pcw-button" type="button" data-remove-custom-field="${esc(name)}">Fjern egendefinert felt</button>`:''}</div>`;
+            }).join('')}</div><div class="pcw-foot-side"><button class="pcw-button" type="button" data-add-custom-field>Legg til egendefinert felt</button></div><small>${state.module==='sales'?'Velg hvilke opplysninger kunden skal fylle ut for varen.':'Fornavn og etternavn er alltid synlige og påkrevde.'} Nye felt kan redigeres videre under Skjemafelt etter opprettelse.</small></fieldset>`;
         }
         if (def.type === 'typeheading') return `<div class="pcw-field pcw-field--wide"><span>${esc(def.label)}</span></div>`;
         let disabled='';
@@ -205,6 +222,18 @@
             const record=(state.values.form_fields||state.options.form_fields||[]).find(item=>String(item.field_name||item.name)===node.dataset.entityField);
             if(record) record[node.dataset.entityKey]=node.checked?1:0;
         });
+        form.querySelectorAll('[data-custom-label]').forEach(node=>{
+            const record=(state.values.form_fields||[]).find(item=>String(item.field_name||item.name)===node.dataset.customLabel);
+            if(record) record.field_label=node.value.trim();
+        });
+        form.querySelectorAll('[data-custom-type]').forEach(node=>{
+            const record=(state.values.form_fields||[]).find(item=>String(item.field_name||item.name)===node.dataset.customType);
+            if(record) record.field_type=node.value;
+        });
+        form.querySelectorAll('[data-custom-options]').forEach(node=>{
+            const record=(state.values.form_fields||[]).find(item=>String(item.field_name||item.name)===node.dataset.customOptions);
+            if(record) record.options=node.value.split(',').map(value=>value.trim()).filter(Boolean);
+        });
         const imageNodes = [...form.querySelectorAll('[data-image-url]')];
         if (imageNodes.length) state.values.images = imageNodes.map((node,index)=>({url:node.value.trim(),caption:form.querySelector(`[data-image-caption="${index}"]`)?.value.trim()||'',is_primary:form.querySelector(`[data-image-primary="${index}"]`)?.checked||false})).filter(item=>item.url);
         const groupPrice=form.querySelector('[data-group-price]');
@@ -225,6 +254,27 @@
         dialog.querySelector('[data-next]').addEventListener('click',()=>review?submit():advance());
         dialog.querySelector('.pcw-content').addEventListener('input',collect);
         dialog.querySelector('.pcw-content').addEventListener('change',collect);
+        dialog.querySelector('[data-add-custom-field]')?.addEventListener('click',()=>{
+            collect();
+            const fields=state.values.form_fields ||= [];
+            if (fields.length>=40) { notice('Du kan ha maksimalt 40 skjemafelt.'); return; }
+            let suffix=fields.length+1, name=`custom_${suffix}`;
+            while(fields.some(item=>String(item.field_name||item.name)===name)){suffix++;name=`custom_${suffix}`;}
+            fields.push({field_name:name,field_label:'',field_type:'text',options:[],is_visible:1,is_required:0});
+            render();
+            dialog.querySelector(`[data-custom-label="${name}"]`)?.focus();
+        });
+        dialog.querySelectorAll('[data-remove-custom-field]').forEach(button=>button.addEventListener('click',()=>{
+            collect();
+            state.values.form_fields=(state.values.form_fields||[]).filter(item=>String(item.field_name||item.name)!==button.dataset.removeCustomField);
+            render();
+        }));
+        dialog.querySelectorAll('[data-custom-type]').forEach(select=>select.addEventListener('change',()=>{
+            collect();
+            const record=(state.values.form_fields||[]).find(item=>String(item.field_name||item.name)===select.dataset.customType);
+            if(record)record.field_type=select.value;
+            render();
+        }));
         dialog.querySelector('[data-add-image]')?.addEventListener('click',()=>{collect();state.values.images ||= [];state.values.images.push({url:'',caption:'',is_primary:false});render();});
         dialog.querySelector('[name="category"]')?.addEventListener('change',event=>{collect();state.values.category=event.target.value;render();});
         dialog.querySelectorAll('[name="registration_type"]').forEach(node=>node.addEventListener('change',()=>{collect();render();}));
@@ -442,13 +492,18 @@
         } else if (state.module==='sales') {
             ['selling_price','cost_price','stock_quantity','reorder_level','low_stock_threeshold','discount_percent','tax_rate'].forEach(key=>{if(values[key]!==undefined && values[key]!=='')values[key]=Number(values[key]);});
             values.is_active=values.is_active?1:0;
+            values.form_fields=values.form_fields||state.options.form_fields||[];
             if(state.options.tax_registered!==true) ['tax_class','tax_rate','item_taxable'].forEach(key=>delete values[key]);
             else values.item_taxable=values.item_taxable?1:0;
         } else if (state.module==='services') {
-            ['price','duration','capacity'].forEach(key=>{if(values[key]==='' || values[key]===undefined) delete values[key]; else values[key]=Number(values[key]);});
+            ['price','duration','capacity','buffer_before_minutes','buffer_after_minutes'].forEach(key=>{if(values[key]==='' || values[key]===undefined) delete values[key]; else values[key]=Number(values[key]);});
+            values.max_daily_bookings=values.max_daily_bookings===''||values.max_daily_bookings===undefined?null:Number(values.max_daily_bookings);
             values.service_type=values.service_type||'other'; values.img_url=values.img_url||null;
-            values.is_active=!!values.is_active;
-            values.assigned_staff=(values.assigned_staff||[]).map(String);
+            values.is_active=values.is_active?1:0;
+            values.assigned_staff=(values.assigned_staff||[]).map(value=>String(value));
+            values.payment_methods=Array.isArray(values.payment_methods)?values.payment_methods:[];
+            values.form_fields=values.form_fields||state.options.form_fields||[];
+            values.entity_type='reservation_service';
         }
         return values;
     }
@@ -524,14 +579,13 @@
             if(key==='sales') {
                 const sales=state.options.sales||{};
                 state.options.tax_registered=Number(sales.tax_registered)===1;
-                state.options.online_product_payment_available=sales.online_product_payment_available===true;
                 state.csrfToken=state.csrfToken||sales.csrf_token||'';
             }
             if (key==='events') state.values={registration_type:'signup',ticket_price:'',allowed_payment_methods:[],default_payment_method:'',payment_methods:[],form_fields:(state.options.form_fields||[]).map(item=>({...item}))};
             if (key==='membership') state.values={billing_cycle:'monthly',for_sale:true,payment_methods:[]};
             if (key==='rental') state.values={category:'',daily_prices:{},price_groups:[],deposit_amount:'',is_available:true,images:[],type_data:{},form_fields:(state.options.form_fields||[]).map(item=>({...item}))};
-            if (key==='sales') state.values={visibility:'kiosk',unit:'stk.',is_active:true,stock_quantity:'0',cost_price:'',selling_price:'',...(state.options.tax_registered?{tax_class:'standard',tax_rate:25,item_taxable:true}:{})};
-            if (key==='services') state.values={price:'0',duration:'60',service_type:'',capacity:'1',available_from:'09:00',available_to:'17:00',is_active:true,assigned_staff:[]};
+            if (key==='sales') state.values={visibility:'kiosk',unit:'stk.',is_active:true,stock_quantity:'0',cost_price:'',selling_price:'',form_fields:(state.options.form_fields||state.options.sales?.form_fields||[]).map(item=>({...item})),...(state.options.tax_registered?{tax_class:'standard',tax_rate:25,item_taxable:true}:{})};
+            if (key==='services') state.values={price:'0',duration:'60',service_type:'',capacity:'1',buffer_before_minutes:'0',buffer_after_minutes:'0',max_daily_bookings:'',payment_methods:[],available_from:'09:00',available_to:'17:00',is_active:true,assigned_staff:(state.options.assigned_staff||[]).map(value=>String(value)),form_fields:(state.options.form_fields||state.options.services?.form_fields||[]).map(item=>({...item}))};
             state.ready=true;
             state.baseline=JSON.stringify(state.values);
             render();

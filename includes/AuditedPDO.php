@@ -159,7 +159,10 @@ final class AuditedPDO extends PDO {
     private function rows(string $table, string $where, array $params, array $privateFields = []): array {
         $columns = $this->columns($table);
         $spec = tenantAuditResourceSpec($table);
-        $select = array_map(static fn($field) => "`$table`.`$field`", array_intersect($spec['fields'], $columns));
+        // Identity is needed even when the resource only audits a small set of
+        // business fields; UPDATE re-reads must never construct an empty IN ().
+        $selectedFields=array_unique(array_merge(['id'],$spec['fields']));
+        $select = array_map(static fn($field) => "`$table`.`$field`", array_intersect($selectedFields, $columns));
         if ($table === 'email_templates') {
             foreach (['body_template','subject_template'] as $field) {
                 if (in_array($field, $columns, true)) $select[] = "SHA2(`$field`,256) AS `{$field}_sha256`";

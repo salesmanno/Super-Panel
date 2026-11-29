@@ -17,7 +17,7 @@ window.fetch=async(url,init={})=>{
  staff:[{id:'staff1',first_name:'Test',last_name:'Ansatt'}],
  rental_schemas:{venue:{label:'Lokale',fields:{capacity:{type:'number',label:'Kapasitet',required:false}}}},
  form_fields:['first_name','last_name','email'].map((field_name,i)=>({field_name,field_label:field_name,field_type:'text',is_visible:1,is_required:i<2?1:0})),
- sales:{tax_registered:false,online_product_payment_available:true}
+  sales:{tax_registered:false,online_product_payment_available:false}
  }})};
 };</script><script>${fs.readFileSync('assets/portal-creation-wizard.js','utf8')}</script>`);
 const checks=`(async()=>{
@@ -46,11 +46,24 @@ const checks=`(async()=>{
  const rental=writes.at(-1).values;
  assert(rental.daily_prices.saturday===null&&rental.daily_prices.sunday===null&&rental.price_groups[0].price==='3000.00','Grouped rental payload wrong');
  for(const visibility of ['kiosk','online','both']) {
-  await open('sales');set('name','Testvare');set('selling_price','50');set('visibility',visibility);await next();await next();await complete('sales');
+   await open('sales');set('name','Testvare');set('selling_price','50');set('visibility',visibility);
+   assert(!q('[name=visibility] option[value="'+visibility+'"]').disabled,'Payment setup blocked catalog preparation');
+   await next();await next();assert(q('[data-entity-field=email]'),'Sales fields missing');
+   click('[data-add-custom-field]');
+   let label=q('[data-custom-label][required]');label.value='Størrelse <test>';label.dispatchEvent(new Event('input',{bubbles:true}));
+   let type=q('[data-custom-type]:not([disabled])');type.value='select';type.dispatchEvent(new Event('change',{bubbles:true}));
+   let opts=q('[data-custom-options]');opts.value='Liten, Stor';opts.dispatchEvent(new Event('input',{bubbles:true}));
+   click('[data-add-custom-field]');const removable=[...document.querySelectorAll('.pcw-root [data-remove-custom-field]')].at(-1);removable.click();
+   await next();await complete('sales');
   assert(created.at(-1).kiosk===(visibility==='kiosk'),'Wrong kiosk redirect '+visibility);
+   assert(writes.at(-1).values.form_fields.some(f=>f.field_label==='Størrelse <test>'&&f.options.join(',')==='Liten,Stor'),'Custom sales fields missing from write');
  }
- await open('reservations');set('service_name','Testtjeneste');click('[name=assigned_staff]');await next();await complete('services');
+  await open('reservations');set('service_name','Testtjeneste');set('buffer_before_minutes','10');set('buffer_after_minutes','5');set('max_daily_bookings','4');click('[name=assigned_staff]');await next();
+  assert(q('[data-entity-field=email]'),'Service fields missing');
+  click('[data-add-custom-field]');const serviceLabel=q('[data-custom-label][required]');serviceLabel.value='Hva ønsker du hjelp med?';serviceLabel.dispatchEvent(new Event('input',{bubbles:true}));
+  await next();await complete('services');
  assert(writes.at(-1).values.assigned_staff[0]==='staff1','Staff missing');
+  assert(writes.at(-1).values.form_fields.length===4 && writes.at(-1).values.buffer_before_minutes===10 && writes.at(-1).values.max_daily_bookings===4,'Service fields/settings missing from write');
  await open('membership');set('name','Ikke lagret');allowDiscard=false;click('.pcw-close');assert(q('[name=name]'),'Close discarded unsaved values');
  assert(!PortalCreationWizard.canLeave(),'Navigation bypassed unsaved guard');allowDiscard=true;assert(PortalCreationWizard.canLeave(),'Cannot discard');
  await open('membership');assert(q('[name=name]').value==='','New wizard retained old values');PortalCreationWizard.reset();

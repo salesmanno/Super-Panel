@@ -9,9 +9,16 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/ShareLinkService.php';
+require_once __DIR__ . '/../includes/reservation_service_admin.php';
 
 try {
-    $data = defined('PORTAL_CREATION_REQUEST') ? $portalCreationValues : json_decode(file_get_contents('php://input'), true);
+    if (($_SERVER['REQUEST_METHOD']??'GET')!=='POST') throw new DomainException('Bruk POST.');
+    $data = defined('PORTAL_CREATION_REQUEST') ? $portalCreationValues
+        : ($reservationServiceValues??json_decode(file_get_contents('php://input'), true,64,JSON_THROW_ON_ERROR));
+    if (!is_array($data)) throw new InvalidArgumentException('Ugyldig skjema.');
+    entityFormRequireCsrf($data);
+    $db = getDBConnection();
+    $data=reservationServiceInput($db,(string)$_SESSION['company_id'],$data);
     
     if (empty($data['service_name'])) {
         echo json_encode(['success' => false, 'message' => 'Mangler tjenestenavn']);
@@ -45,8 +52,10 @@ try {
         $imgUrl = $url;
     }
 
-    $db = getDBConnection();
     $db->beginTransaction();
+    $lock=$db->prepare('SELECT id FROM tenant_companies WHERE id=? FOR UPDATE');
+    $lock->execute([$_SESSION['company_id']]);
+    $data=reservationServiceInput($db,(string)$_SESSION['company_id'],$data);
     
     try {
         // Generate IDs
@@ -106,7 +115,7 @@ try {
                 name, description,
                 is_visible, is_public, is_marketplace_featured, discount_percent,
                 created_at, created_by
-            ) VALUES (?, ?, ?, 'service', ?, ?, ?, 1, 1, 0, 0, NOW(), ?)
+            ) VALUES (?, ?, ?, 'service', ?, ?, ?, ?, ?, 0, 0, NOW(), ?)
         ");
         
         $stmt->execute([
@@ -116,6 +125,8 @@ try {
             $serviceId,
             $data['service_name'],
             $data['description'] ?? null,
+            (int)(bool)($data['is_active']??true),
+            (int)(bool)($data['is_active']??true),
             $_SESSION['tenant_admin_id']
         ]);
         
@@ -146,6 +157,7 @@ try {
             $shareCode
         ]);
         
+        reservationServiceExtras($db,(string)$_SESSION['company_id'],$serviceId,$data,true);
         $db->commit();
         
         echo json_encode([
@@ -160,11 +172,14 @@ try {
         throw $e;
     }
     
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
     if (defined('PORTAL_CREATION_REQUEST')) throw $e;
-    error_log("Error creating reservation service: " . $e->getMessage());
+    $expected=$e instanceof InvalidArgumentException || $e instanceof DomainException || $e instanceof TenantAuditException;
+    http_response_code($expected?400:500);
+    if (!$expected) error_log("Error creating reservation service: " . get_class($e));
     echo json_encode([
         'success' => false,
-        'message' => 'Feil ved opprettelse: ' . $e->getMessage()
+        'message' => $expected?$e->getMessage():'Tjenesten kunne ikke opprettes.'
     ]);
 }

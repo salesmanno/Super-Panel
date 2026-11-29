@@ -10,7 +10,7 @@
   };
   const money = minor => new Intl.NumberFormat('nb-NO', {style:'currency',currency:'NOK'}).format((Number(minor) || 0) / 100);
   const date = value => value ? new Intl.DateTimeFormat('nb-NO',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '–';
-  const state = {csrf:'',taxRegistered:0,onlineProductPaymentAvailable:false,cashierName:'',products:[],methods:[],methodError:'',cart:null,pending:null,selectedMethod:'cash',selectedGatewayId:null,mutationQueue:Promise.resolve(),busy:false,orders:[],pollTimer:0,pollAbort:null,statusRequest:false,cancelSubmitting:false,checkoutSubmitting:false,pollBackoff:6000,dialog:null,lastFocus:null,productController:null,checkoutUncertain:false,cartRecovery:null,cartRecoveryBusy:false,paymentNotice:'',deadlineTimer:0,serverOffset:0,fullscreenPlaceholder:null,fullscreenFallback:false,registerState:null,registerError:'',registerNotice:'',registerBusy:false,registerPrintedDocuments:new Set(),registerMutationKeys:new Map(),registerPrintBusy:false,registerPrintNotices:{},registerDocuments:[],registerDocumentsLoading:false,registerDocumentsRequest:0,registerDocumentsRegisterId:null,registerDocumentsNext:null,productNotice:''};
+  const state = {csrf:'',taxRegistered:0,cashierName:'',products:[],methods:[],methodError:'',cart:null,pending:null,selectedMethod:'cash',selectedGatewayId:null,mutationQueue:Promise.resolve(),busy:false,orders:[],pollTimer:0,pollAbort:null,statusRequest:false,cancelSubmitting:false,checkoutSubmitting:false,pollBackoff:6000,dialog:null,lastFocus:null,productController:null,checkoutUncertain:false,cartRecovery:null,cartRecoveryBusy:false,paymentNotice:'',deadlineTimer:0,serverOffset:0,fullscreenPlaceholder:null,fullscreenFallback:false,registerState:null,registerError:'',registerNotice:'',registerBusy:false,registerPrintedDocuments:new Set(),registerMutationKeys:new Map(),registerPrintBusy:false,registerPrintNotices:{},registerDocuments:[],registerDocumentsLoading:false,registerDocumentsRequest:0,registerDocumentsRegisterId:null,registerDocumentsNext:null,productNotice:''};
   const paymentLocked = () => !!(state.pending || state.cartRecovery || state.checkoutUncertain || state.checkoutSubmitting || state.cancelSubmitting);
   const cartLocked = () => paymentLocked() || state.busy;
   function taxRegisterReady() {
@@ -305,8 +305,6 @@
   function productForm(product = null) {
     const p = product || {};
     const visibility = ['kiosk','online','both'].includes(p.visibility) ? p.visibility : 'kiosk';
-    const onlineUsable = state.onlineProductPaymentAvailable;
-    const onlineConflict = !!product && !onlineUsable && ['online','both'].includes(visibility);
     const localDateTime = value => {
       if(!value)return '';
       const d=new Date(String(value).replace(' ','T'));
@@ -318,8 +316,7 @@
       <label class="sales-span">Produktnavn <input class="form-control" name="name" required maxlength="180" value="${esc(p.name)}" autocomplete="off"></label>
       <div class="sales-form-grid"><label>${state.taxRegistered?'Salgspris inkl. MVA':'Salgspris'} <div class="input-group"><input class="form-control" name="selling_price" type="number" min="0" step=".01" required value="${esc(p.selling_price ?? (Number(p.price_minor||0)/100||''))}"><span class="input-group-text">kr</span></div></label><label>Kostpris <div class="input-group"><input class="form-control" name="cost_price" type="number" min="0" step=".01" value="${esc(p.cost_price ?? '')}"><span class="input-group-text">kr</span></div></label>${product ? '' : '<label>Startbeholdning<input class="form-control" name="stock_quantity" type="number" min="0" step="1" value="0"></label>'}</div>
       <details class="sales-form-details"><summary>Flere produktoplysninger</summary><div class="sales-form-grid"><label class="sales-span">Beskrivelse<textarea class="form-control" name="description" rows="2">${esc(p.description)}</textarea></label><label>Bildeadresse<input class="form-control" type="url" name="img_product" placeholder="https://…" value="${esc(p.img_product)}" autocomplete="off"></label><label>Enhet<input class="form-control" name="unit" value="${esc(p.unit || 'stk.')}"></label><label>Varsel ved lav beholdning<input class="form-control" name="reorder_level" type="number" min="0" step="1" value="${esc(p.reorder_level ?? '')}"></label><label>Lavlagergrense<input class="form-control" name="low_stock_threeshold" type="number" min="0" step="1" value="${esc(p.low_stock_threeshold ?? '')}"></label><label>Rabatt (%)<input class="form-control" name="discount_percent" type="number" min="0" max="100" step=".01" value="${esc(p.discount_percent ?? '')}"></label><label>Rabatt starter<input class="form-control" name="discount_starts_at" type="datetime-local" value="${esc(localDateTime(p.discount_starts_at))}"></label><label>Rabatt slutter<input class="form-control" name="discount_ends_at" type="datetime-local" value="${esc(localDateTime(p.discount_ends_at))}"></label></div></details>
-      ${onlineConflict?'<div class="sales-error" id="sales-online-warning" role="alert">Nettbetaling krever en aktiv Vipps-konfigurasjon med komplette nøkler for valgt test- eller produksjonsmodus. Dette produktet kan ikke lagres som nettvare før oppsettet er klart.</div>':''}
-      <label>Synlighet<select class="form-select" name="visibility"><option value="kiosk" ${visibility==='kiosk'?'selected':''}>Kasse og kiosk</option><option value="online" ${visibility==='online'?'selected':''} ${!onlineUsable&&!product?'disabled':''}>Nettbutikk${!onlineUsable?' · Vipps-oppsett mangler':''}</option><option value="both" ${visibility==='both'?'selected':''} ${!onlineUsable&&!product?'disabled':''}>Kasse og nettbutikk${!onlineUsable?' · Vipps-oppsett mangler':''}</option></select></label>
+      <label>Synlighet<select class="form-select" name="visibility"><option value="kiosk" ${visibility==='kiosk'?'selected':''}>Kasse og kiosk</option><option value="online" ${visibility==='online'?'selected':''}>Nettbutikk</option><option value="both" ${visibility==='both'?'selected':''}>Kasse og nettbutikk</option></select></label>
       <div class="sales-form-grid"><label class="sales-check"><input type="checkbox" name="is_active" ${p.id ? Number(p.is_active)?'checked':'' : 'checked'}> Aktiv</label></div>
       ${tax}
       ${product ? `<section class="sales-code-panel"><div><span class="sales-kicker">Systemgenerert · skrivebeskyttet</span><div class="sales-code-row"><span>SKU</span><code>${esc(p.sku || 'Opprettes ved lagring')}</code><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="${esc(p.sku || '')}" ${p.sku?'':'disabled'}>Kopier</button></div><div class="sales-code-row"><span>Strekkode</span><code>${esc(p.barcode || 'Opprettes ved lagring')}</code><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="${esc(p.barcode || '')}" ${p.barcode?'':'disabled'}>Kopier</button></div></div>${p.id?`<img class="sales-barcode" src="/api/sales_barcode.php?product_id=${encodeURIComponent(p.id)}" alt="Code 128 strekkode for ${esc(p.name)}" loading="lazy">`:''}<button type="button" class="btn btn-sm btn-outline-primary" data-print-barcode="${esc(p.id || '')}" ${p.id?'':'disabled'}>Skriv ut etikett</button></section>
@@ -344,11 +341,6 @@
         syncTax();
       });
     }
-    form.elements.visibility.addEventListener('change',e => {
-      const online = ['online','both'].includes(e.target.value), ok = state.onlineProductPaymentAvailable;
-      if (online && !ok) { $('#sales-product-error').hidden = false; $('#sales-product-error').textContent = 'Nettbutikk krever en aktiv Vipps-konfigurasjon med nøkler for valgt test- eller produksjonsmodus.'; e.target.value = product?.visibility || 'kiosk'; }
-      else $('#sales-product-error').hidden = true;
-    });
     $('#sales-save-product').addEventListener('click', async () => {
       if (!form.reportValidity()) return;
       const button = $('#sales-save-product'), errorBox = $('#sales-product-error');
@@ -356,9 +348,6 @@
         errorBox.hidden=false;
         errorBox.textContent='Lagre eller lukk skjemafeltredigeringen før du lagrer produktet. Utkastene er beholdt.';
         return;
-      }
-      if (!state.onlineProductPaymentAvailable && ['online','both'].includes(form.elements.visibility.value)) {
-        errorBox.hidden=false;errorBox.textContent='Nettbetaling krever en aktiv Vipps-konfigurasjon med nøkler for valgt test- eller produksjonsmodus.';return;
       }
       const fd = new FormData(form), payload = Object.fromEntries(fd.entries());
       ['is_active','item_taxable'].forEach(key => payload[key] = fd.has(key) ? 1 : 0);
@@ -1224,7 +1213,7 @@
     onlineState.loading=true;
     onlineState.error='';
     try {
-      const r=await api('bootstrap');state.csrf=r.csrf_token||'';state.taxRegistered=Number(r.tax_registered)===1?1:0;state.onlineProductPaymentAvailable=r.online_product_payment_available===true;state.methodError=r.method_error||'';state.cashierName=r.register_state?.cashier_name||'';
+      const r=await api('bootstrap');state.csrf=r.csrf_token||'';state.taxRegistered=Number(r.tax_registered)===1?1:0;state.methodError=r.method_error||'';state.cashierName=r.register_state?.cashier_name||'';
       $('#sales-new-product').disabled=false;
       state.products=r.products||[];state.methods=r.methods||[];state.cart=r.cart||emptyCart();
       onlineState.ready=true;
@@ -1300,7 +1289,7 @@
     }
   });
   $('#sales-new-product').addEventListener('click',()=>productForm());
-  $('#sales-refresh-products').addEventListener('click',async()=>{try{const r=await api('products');state.products=r.products||[];state.methods=r.methods||state.methods;state.methodError=r.method_error||'';state.onlineProductPaymentAvailable=r.online_product_payment_available===true;state.taxRegistered=Number(r.tax_registered)===1?1:0;renderMethods();renderProducts();renderAdminProducts();}catch(e){setError(e.message)}});
+  $('#sales-refresh-products').addEventListener('click',async()=>{try{const r=await api('products');state.products=r.products||[];state.methods=r.methods||state.methods;state.methodError=r.method_error||'';state.taxRegistered=Number(r.tax_registered)===1?1:0;renderMethods();renderProducts();renderAdminProducts();}catch(e){setError(e.message)}});
   $('#sales-refresh-orders').addEventListener('click',refreshOrders);
   document.addEventListener('shown.bs.tab',event=>{const target=event.target?.getAttribute('href')||event.target?.dataset?.bsTarget;if(target==='#sales-transactions')refreshOrders();if(target==='#sales-varesalg'&&state.pending)startPolling(true);if(target!=='#sales-varesalg'&&state.pending)stopPolling();});
   document.addEventListener('shown.bs.tab',()=>setTimeout(()=>{if(!state.pending)return;if(paymentPanelShown())startPolling(true);else stopPolling();},0));

@@ -100,12 +100,6 @@ trait SalesProducts {
             return ['methods'=>$result,'method_error'=>'Nettbetalingsoppsettet kunne ikke kontrolleres. Kontant er fortsatt tilgjengelig.'];
         }
     }
-    private function requireOnlinePayment(): void {
-        if(!$this->salesEconomyAccess())
-            throw new DomainException('Økonomimodulen må være aktiv for bedriften og tilgjengelig for brukeren');
-        if(!$this->hasConfiguredOnlineProductGateway())
-            throw new InvalidArgumentException('Nettvarer krever en aktiv Vipps-konfigurasjon med komplette nøkler for valgt test- eller produksjonsmodus.');
-    }
     public function productList(): array {
         $rows=$this->q("SELECT p.*,EXISTS(SELECT 1 FROM dynamic_form_fields f WHERE f.company_id=p.company_id AND f.entity_type='sales_product' AND f.entity_id=p.id AND f.is_visible=1) AS _has_fields FROM sales_products p WHERE p.company_id=? ORDER BY p.name,p.id",[$this->company])->fetchAll(PDO::FETCH_ASSOC);
         return ['products'=>array_map(fn($row)=>$this->productView($row),$rows),
@@ -157,7 +151,8 @@ trait SalesProducts {
             }
             if(array_key_exists('visibility',$data))$row['visibility']=$data['visibility'];
             if(!in_array($row['visibility'],['kiosk','online','both'],true))throw new InvalidArgumentException('Ugyldig salgskanal');
-            if($row['visibility']!=='kiosk')$this->requireOnlinePayment();
+            // Catalog preparation is independent of checkout configuration.
+            // Actual payments still validate their gateway in the order flow.
             if(array_key_exists('tax_class',$data))$row['tax_class']=$data['tax_class'];
             if(!$this->taxRegistered)$row['tax_class']='exempt';
             if(!in_array($row['tax_class'],['standard','food','transport','exempt','custom'],true))throw new InvalidArgumentException('Ugyldig MVA-klasse');
@@ -210,6 +205,14 @@ trait SalesProducts {
             require_once __DIR__.'/source_catalog_links.php';
             ensureSourceCatalogLink($this->db,$this->company,'sales',(string)$row['id'],$this->admin,
                 !$old || array_key_exists('is_active',$changes??[]) || array_key_exists('visibility',$changes??[]));
+            if (array_key_exists('form_fields',$data)) {
+                if (!is_array($data['form_fields'])) throw new InvalidArgumentException('Ugyldige skjemafelt');
+                if ($old && !is_string($data['fields_revision']??null)) {
+                    throw new InvalidArgumentException('Åpne skjemafeltene på nytt før du lagrer.');
+                }
+                entityFormSave($this->db,$this->company,'sales_product',(string)$row['id'],
+                    $data['form_fields'],$old?$data['fields_revision']:null);
+            }
             return ['product'=>$this->productView($this->product($row['id']))];
         });
     }

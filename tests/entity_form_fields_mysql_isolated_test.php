@@ -277,7 +277,88 @@ try {
     formsAssert(formsHttp('update_event.php',$edit)['success'],'Explicit unchecked membership flags saved');
     $read=formsHttp('get_event.php?id='.$id)['event'];
     formsAssert((int)$read['memberverification']===0&&(int)$read['is_member_exclusive']===0,'Both flags can be explicitly cleared');
+    appointmentFieldCases();
+    if (getenv('CATALOG_AUTHORING_ONLY')==='1') {
+        echo "Shared fields: read, create, edit, stale revisions, appointment staff and tenant isolation passed\n";
+        return;
+    }
     require_once $root.'/tests/entity_deletion_fixture_checks.php';
     require_once $root.'/tests/events_dashboard_fixture_checks.php';
 }finally{proc_terminate($worker);proc_close($worker);}
+function appointmentFieldCases(): void {
+global $setup,$db,$root,$temp,$serverDir,$bootstrap,$token;
+// Appointment fields use the same company-scoped storage and conflict protection.
+$setup->exec("CREATE TABLE reservation_services(id CHAR(36),company_id CHAR(36),service_name VARCHAR(255),
+    assigned_staff_ids TEXT,assigned_staff_mode VARCHAR(20),buffer_before_minutes INT,buffer_after_minutes INT,
+    max_daily_bookings INT,payment_methods_json TEXT,output_product_id CHAR(36),description TEXT,price DECIMAL(10,2),
+    duration_minutes INT,service_type VARCHAR(50),available_from TIME,available_to TIME,capacity INT,
+    is_active INT,img_url VARCHAR(255),share_code VARCHAR(6),created_at DATETIME,updated_at DATETIME)");
+$setup->exec("CREATE TABLE staff_services(id CHAR(36) PRIMARY KEY,company_id CHAR(36),service_id CHAR(36),
+    staff_id CHAR(36),is_active INT,worker_primary INT)");
+$setup->exec("ALTER TABLE tenant_staff ADD COLUMN is_active INT DEFAULT 1");
+$setup->exec("INSERT INTO system_modules VALUES('services-module','reservations',1)");
+$setup->exec("INSERT INTO tenant_admin_modules VALUES('admin','services-module')");
+$setup->exec("INSERT INTO reservation_services(id,company_id,service_name) VALUES('service','a','Timebestilling'),('foreign-service','b','Annen')");
+require_once $root.'/includes/reservation_service_admin.php';
+$serviceInput=reservationServiceInput($db,'a',['name'=>'Timebestilling','duration_minutes'=>45,'staff_ids'=>['person'],
+    'form_fields'=>entityFormDefaults('reservation_service')]);
+$db->beginTransaction();
+reservationServiceExtras($db,'a','service',$serviceInput,true);
+$db->commit();
+formsAssert((int)$setup->query("SELECT COUNT(*) FROM staff_services WHERE service_id='service' AND worker_primary=1 AND is_active=1")->fetchColumn()===1,'Service creation populates real booking staff links');
+$loaded=entityFormLoad($db,'a','reservation_service','service');
+formsAssert($loaded['source']==='dynamic' && count($loaded['fields'])===8,'Appointment fields saved in dynamic_form_fields');
+$loaded['fields'][0]['field_label']='Ditt fornavn';
+$revision=entityFormRevision(entityFormLoad($db,'a','reservation_service','service'));
+entityFormSave($db,'a','reservation_service','service',$loaded['fields'],$revision);
+formsAssert(entityFormLoad($db,'a','reservation_service','service')['fields'][0]['field_label']==='Ditt fornavn','Appointment field editing persisted');
+$blocked=false;try{entityFormSave($db,'a','reservation_service','service',[],$revision);}catch(EntityFormConflictException $e){$blocked=true;}
+formsAssert($blocked,'Stale appointment field edits rejected');
+$blocked=false;try{entityFormSave($db,'a','reservation_service','foreign-service',[]);}catch(OutOfBoundsException $e){$blocked=true;}
+formsAssert($blocked,'Appointment field company isolation enforced');
+$blocked=false;try{reservationServiceInput($db,'a',['name'=>'X','staff_ids'=>['foreign']]);}catch(DomainException $e){$blocked=true;}
+formsAssert($blocked,'Foreign appointment staff rejected');
+$blocked=false;try{reservationServiceInput($db,'a',['name'=>'X','staff_ids'=>['person'],'duration_minutes'=>-1]);}catch(InvalidArgumentException $e){$blocked=true;}
+formsAssert($blocked,'Invalid appointment duration rejected');
+$setup->exec("ALTER TABLE output_products ADD name VARCHAR(255),ADD description TEXT,ADD created_at DATETIME");
+mkdir($serverDir.'/services');
+foreach (['create_reservation_service.php','services/create_service.php','services/update_service.php','services/get_services.php'] as $file) {
+    $source=file_get_contents($root.'/api/'.$file);
+    $source=str_replace('session_start();','session_save_path('.var_export($temp.'/sessions',true).');session_start();$_SESSION["company_id"]="a";$_SESSION["tenant_admin_id"]="admin";',$source);
+    $source=preg_replace("~require_once __DIR__\\s*\\.\\s*'/(?:\\.\\./)+config/database.php';~",$bootstrap,$source);
+    $source=preg_replace_callback("~__DIR__\\s*\\.\\s*'/(?:\\.\\./)+includes/([^']+)'~",
+        static fn($m)=>var_export($root.'/includes/'.$m[1],true),$source);
+    file_put_contents($serverDir.'/'.$file,$source);
+}
+$token=formsHttp('get_entity_form_fields.php?entity_type=reservation_service')['csrf_token'];
+$input=['name'=>'Konsultasjon','duration_minutes'=>45,'price'=>500,'staff_ids'=>['person'],
+    'buffer_before_minutes'=>10,'buffer_after_minutes'=>5,'max_daily_bookings'=>4,
+    'csrf_token'=>$token,'form_fields'=>entityFormDefaults('reservation_service')];
+$created=formsHttp('services/create_service.php',$input);
+formsAssert(!empty($created['success']),'Actual service creation endpoint succeeds: '.json_encode($created));
+$id=$created['service_id'];
+$q=$setup->prepare('SELECT * FROM reservation_services WHERE id=?');$q->execute([$id]);$saved=$q->fetch(PDO::FETCH_ASSOC);
+formsAssert((int)$saved['duration_minutes']===45 && (int)$saved['buffer_before_minutes']===10,'Service duration and buffers saved');
+$read=formsHttp('services/get_services.php');
+$match=array_values(array_filter($read['services'],static fn($s)=>$s['id']===$id))[0];
+formsAssert($match['staff_count']===1 && $match['assigned_staff'][0]['id']==='person','Created employee assignment is visible in service list');
+$edit=$input;unset($edit['form_fields']);$edit['id']=$id;$edit['name']='Endret konsultasjon';$edit['buffer_after_minutes']=15;
+formsAssert(formsHttp('services/update_service.php',$edit)['success'],'Service editing endpoint succeeds with worker_primary');
+$q->execute([$id]);$saved=$q->fetch(PDO::FETCH_ASSOC);
+formsAssert($saved['service_name']==='Endret konsultasjon' && (int)$saved['buffer_after_minutes']===15,'Base service edits persisted');
+$readFields=formsHttp('get_entity_form_fields.php?entity_type=reservation_service&entity_id='.$id);
+$readFields['fields'][0]['field_label']='Navn ved bestilling';
+formsAssert(formsHttp('save_entity_form_fields.php',['entity_type'=>'reservation_service','entity_id'=>$id,
+    'fields'=>$readFields['fields'],'expected_revision'=>$readFields['revision'],'csrf_token'=>$token])['success'],'Actual appointment field editor endpoint saves');
+$bad=$edit;$bad['csrf_token']='forged';
+formsAssert(!formsHttp('services/update_service.php',$bad)['success'],'Service edits reject forged CSRF');
+$bad=$edit;$bad['id']='foreign-service';
+formsAssert(!formsHttp('services/update_service.php',$bad)['success'],'Service edits reject foreign-company object');
+$bad=$input;$bad['staff_ids']=['foreign'];
+formsAssert(!formsHttp('services/create_service.php',$bad)['success'],'Service creation rejects foreign staff');
+$bad=$input;$bad['form_fields']=[['field_name'=>'bad name']];
+$before=(int)$setup->query('SELECT COUNT(*) FROM reservation_services')->fetchColumn();
+formsAssert(!formsHttp('services/create_service.php',$bad)['success'],'Service creation rejects invalid fields');
+formsAssert((int)$setup->query('SELECT COUNT(*) FROM reservation_services')->fetchColumn()===$before,'Invalid fields create no partial service');
+}
 echo "Isolated shared form storage, migration, audit, rendering, validation and HTTP tests passed\n";

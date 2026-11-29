@@ -955,6 +955,12 @@ async function saveService() {
     if (id) data.id = id;
     
     try {
+        const tokenParams = new URLSearchParams({entity_type:'reservation_service',csrf_only:'1'});
+        if (id) tokenParams.set('entity_id',id);
+        const tokenResponse = await fetch('/api/get_entity_form_fields.php?' + tokenParams, {cache:'no-store'});
+        const tokenResult = await tokenResponse.json();
+        if (!tokenResponse.ok || !tokenResult.success) throw new Error(tokenResult.message || 'Tilgangen kunne ikke bekreftes.');
+        data.csrf_token = tokenResult.csrf_token;
         const url = id ? '/api/services/update_service.php' : '/api/services/create_service.php';
         const response = await fetch(url, {
             method: 'POST',

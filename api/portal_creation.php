@@ -50,8 +50,9 @@ try {
             require_once __DIR__.'/../includes/rental_schemas.php';
             $options['rental_schemas']=getRentalSchemas();
         }
-        if (in_array($module,['events','rental'],true)) {
-            $options['form_fields']=entityFormDefaults($module==='events'?'event':'rental_object');
+        if (in_array($module,['events','rental','sales','services','reservations'],true)) {
+            $type=match($module){'events'=>'event','rental'=>'rental_object','sales'=>'sales_product',default=>'reservation_service'};
+            $options['form_fields']=entityFormDefaults($type);
         }
         if ($module==='sales') {
             require_once __DIR__.'/../includes/SalesService.php';

@@ -150,7 +150,9 @@ try {
     $blocked=new SalesService($db,'a','admin','blocked-cart',new SalesVipps());
     salesFixtureRegister($blocked);
     salesAssert($blocked->paymentMethods()['methods'][0]['available'],'Cash default even when global cash=0 and Vipps configuration is incomplete');
-    salesReject(fn()=>$blocked->saveProduct($base+['visibility'=>'online']),'Online product blocked without usable database configuration');
+    $unconfigured=$blocked->saveProduct($base+['visibility'=>'online','form_fields'=>entityFormDefaults('sales_product')])['product'];
+    salesAssert($unconfigured['visibility']==='online','Online product can be prepared without usable payment configuration');
+    salesAssert(count(entityFormLoad($db,'a','sales_product',$unconfigured['id'])['fields'])===3,'Product creation saves shared dynamic fields atomically');
     $setup->exec("UPDATE economy_configuration_data SET client_id='fixture-db-client',client_secret_encrypted='fixture-db-secret',subscription_key='fixture-db-subscription',merchant_serial_number='fixture-db-merchant' WHERE id='cfg-a'");
     class SalesFixtureDatabaseVipps extends SalesVipps {
         public array $sent=[];
@@ -177,7 +179,9 @@ try {
     $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id='gateway-a'");
     salesAssert($sales->saveProduct($base+['visibility'=>'online'])['product']['visibility']==='online','A second usable gateway still permits online products');
     $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id='gateway-a-2'");
-    salesReject(fn()=>$sales->saveProduct(['id'=>$pid,'expected_revision'=>$product['revision'],'visibility'=>'both']),'Deactivated gateway blocks editing product into online');
+    $product=$sales->saveProduct(['id'=>$pid,'expected_revision'=>$product['revision'],'visibility'=>'both'])['product'];
+    salesAssert($product['visibility']==='both','Editing into online succeeds with all gateways disabled');
+    $product=$sales->saveProduct(['id'=>$pid,'expected_revision'=>$product['revision'],'visibility'=>'kiosk'])['product'];
     $setup->exec("UPDATE economy_payment_gateways SET is_active=1 WHERE id IN ('gateway-a','gateway-a-2')");
     $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id IN ('gateway-a','gateway-a-2')");
     $setup->exec("UPDATE economy_payment_gateways SET is_active=1 WHERE id='gateway-test'");
@@ -185,6 +189,23 @@ try {
     salesAssert($testModeOnline['visibility']==='online','Active test-mode Vipps configuration permits online product creation');
     $testPaymentMethods=array_column($sales->paymentMethods()['methods'],null,'id');
     salesAssert(!$testPaymentMethods['gateway-test']['available'],'Test-mode gateway remains unavailable for live checkout methods');
+    if (getenv('CATALOG_AUTHORING_ONLY')==='1') {
+        $loaded=entityFormLoad($db,'a','sales_product',$unconfigured['id']);
+        $revision=entityFormRevision($loaded);
+        $changed=$loaded['fields'];
+        $changed[0]['field_label']='Ønsket tekst';
+        $changed[0]['is_visible']=1;
+        $updated=$blocked->saveProduct(['id'=>$unconfigured['id'],'expected_revision'=>$unconfigured['revision'],
+            'form_fields'=>$changed,'fields_revision'=>$revision])['product'];
+        salesAssert($updated['has_fields'] && entityFormLoad($db,'a','sales_product',$updated['id'])['fields'][0]['field_label']==='Ønsket tekst','Product fields can be edited and reloaded');
+        salesReject(fn()=>$blocked->saveProduct(['id'=>$updated['id'],'expected_revision'=>$updated['revision'],
+            'form_fields'=>[],'fields_revision'=>$revision]),'Stale field revisions rejected');
+        $before=(int)$setup->query('SELECT COUNT(*) FROM sales_products')->fetchColumn();
+        salesReject(fn()=>$blocked->saveProduct($base+['visibility'=>'online','form_fields'=>[['field_name'=>'bad name']]]),'Invalid field config rolls back product creation');
+        salesAssert((int)$setup->query('SELECT COUNT(*) FROM sales_products')->fetchColumn()===$before,'Invalid fields leave no partial product');
+        echo "Sales catalog: no payment requirement, online edits, shared field creation/editing, stale protection, atomic rollback and checkout configuration separation passed\n";
+        return;
+    }
     $setup->exec("UPDATE economy_payment_gateways SET is_active=0 WHERE id='gateway-test'");
     $setup->exec("UPDATE economy_payment_gateways SET is_active=1 WHERE id IN ('gateway-a','gateway-a-2')");
     $db->beginTransaction();
