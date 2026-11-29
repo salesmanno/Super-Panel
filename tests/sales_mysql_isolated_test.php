@@ -203,6 +203,16 @@ try {
         $before=(int)$setup->query('SELECT COUNT(*) FROM sales_products')->fetchColumn();
         salesReject(fn()=>$blocked->saveProduct($base+['visibility'=>'online','form_fields'=>[['field_name'=>'bad name']]]),'Invalid field config rolls back product creation');
         salesAssert((int)$setup->query('SELECT COUNT(*) FROM sales_products')->fetchColumn()===$before,'Invalid fields leave no partial product');
+        $answerProduct=$blocked->saveProduct(['id'=>$updated['id'],'expected_revision'=>$updated['revision'],'visibility'=>'both',
+            'form_fields'=>[['field_name'=>'area','field_label'=>'Kvadratmeter','field_type'=>'number','is_visible'=>1,'is_required'=>1]],
+            'fields_revision'=>entityFormRevision(entityFormLoad($db,'a','sales_product',$updated['id']))])['product'];
+        $cart=$sales->cartResult()['cart'];
+        $cart=$sales->mutateCart('add',['product_id'=>$answerProduct['id'],'quantity'=>1,'form_data'=>['area'=>'120'],
+            'revision'=>$cart['revision'],'mutation_id'=>bin2hex(random_bytes(16))])['cart'];
+        salesAssert($cart['items'][0]['form_answers'][0]['label']==='Kvadratmeter' && $cart['items'][0]['form_answers'][0]['value']==='120','Cart displays readable custom answer labels');
+        $receipt=$sales->checkout(['revision'=>$cart['revision'],'expected_total_minor'=>$cart['total_minor'],
+            'payment_method'=>'cash','received_minor'=>$cart['total_minor']])['order'];
+        salesAssert($receipt['items'][0]['form_data']['area']==='120' && $receipt['items'][0]['form_answers'][0]['label']==='Kvadratmeter','Paid order retains answer values and readable labels');
         echo "Sales catalog: no payment requirement, online edits, shared field creation/editing, stale protection, atomic rollback and checkout configuration separation passed\n";
         return;
     }

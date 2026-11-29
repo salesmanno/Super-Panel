@@ -471,7 +471,7 @@ try {
             // SECURITY: Validate that product_id matches the reservation service and get authoritative data
             // Never trust client-supplied duration or service_id - fetch from database
             $stmt = $db->prepare("
-                SELECT id, service_name, price, cost_price, duration_minutes, assigned_staff_ids 
+                SELECT id, service_name, price, duration_minutes, assigned_staff_ids
                 FROM reservation_services 
                 WHERE id = ? AND company_id = ?
             ");

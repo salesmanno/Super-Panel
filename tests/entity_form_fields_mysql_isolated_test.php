@@ -360,5 +360,7 @@ $bad=$input;$bad['form_fields']=[['field_name'=>'bad name']];
 $before=(int)$setup->query('SELECT COUNT(*) FROM reservation_services')->fetchColumn();
 formsAssert(!formsHttp('services/create_service.php',$bad)['success'],'Service creation rejects invalid fields');
 formsAssert((int)$setup->query('SELECT COUNT(*) FROM reservation_services')->fetchColumn()===$before,'Invalid fields create no partial service');
+require_once $root.'/tests/booking_form_answers_cases.php';
+bookingFormAnswerCases($db,$setup,$root,$serverDir,$bootstrap);
 }
 echo "Isolated shared form storage, migration, audit, rendering, validation and HTTP tests passed\n";
