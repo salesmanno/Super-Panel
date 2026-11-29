@@ -9,6 +9,7 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/tenant_customer_contacts.php';
+require_once __DIR__ . '/../../includes/booking_form_answers.php';
 
 try {
     $db = getDBConnection();
@@ -28,6 +29,7 @@ try {
             b.status,
             b.payment_status,
             b.notes,
+            b.form_answers_json,
             b.service_id,
             b.staff_id,
             b.customer_id,
@@ -57,7 +59,7 @@ try {
     
     $stmt = $db->prepare($sql);
     $stmt->execute([$companyId, $today, $currentTime, $today]);
-    $bookings = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $bookings = attachBookingFormAnswers($db,$companyId,$stmt->fetchAll(PDO::FETCH_ASSOC));
     
     $nowDateTime = new DateTime();
     $validBookings = [];

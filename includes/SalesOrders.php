@@ -57,6 +57,7 @@ trait SalesOrders {
         foreach($items as $item) {
             $view['items'][]=['id'=>$item['id'],'product_id'=>$item['product_id'],'description'=>$item['description'],'sku'=>$item['sku'],
                 'quantity'=>(int)$item['quantity'],'notes'=>$item['notes'],'form_data'=>json_decode($item['form_data']??'{}',true,32,JSON_THROW_ON_ERROR),
+                'form_answers'=>$this->productAnswerRows((string)$item['product_id'],$item['form_data']??'{}'),
                 'unit_price_minor'=>SalesMoney::minor($item['unit_price']),'list_price_minor'=>SalesMoney::minor($item['list_price']),
                 'discount_percent'=>$item['discount_percent'],'tax_rate'=>$item['tax_rate'],'tax_minor'=>SalesMoney::minor($item['tax_amount']),
                 'subtotal_minor'=>SalesMoney::minor($item['line_subtotal']),'total_minor'=>SalesMoney::minor($item['line_total'])];

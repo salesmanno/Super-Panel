@@ -10,6 +10,7 @@ require_once __DIR__.'/SalesReceipts.php';
 require_once __DIR__.'/SalesRegisterActions.php';
 require_once __DIR__.'/EmailService.php';
 require_once __DIR__.'/entity_form_input.php';
+require_once __DIR__.'/booking_form_answers.php';
 require_once __DIR__.'/active_payment_methods.php';
 require_once __DIR__.'/UnifiedLedgerService.php';
 require_once __DIR__.'/ProductCatalogService.php';

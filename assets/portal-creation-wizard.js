@@ -63,9 +63,7 @@
                 field('low_stock_threeshold','Lavlagergrense','number',{min:0,step:1}),field('discount_percent','Rabatt (%)','number',{min:0,max:100,step:'.01'}),
                 field('discount_starts_at','Rabatt starter','datetime-local'),field('discount_ends_at','Rabatt slutter','datetime-local'),
                 field('tax_class','Mva-klasse','select',{options:[['standard','Standard'],['food','Næringsmidler'],['transport','Transport'],['exempt','Unntatt'],['custom','Egen sats / nullsats']]}),
-                field('tax_rate','Mva-sats (%)','number',{min:0,max:100,step:'.01'}),field('item_taxable','Mva-pliktig','checkbox',{checked:true})]},
-            {title:'Tilpasningsfelt',intro:'Velg hvilke opplysninger kunden kan fylle ut for produktet.',fields:[
-                field('form_fields','Produktfelt','entityfields',{wide:true})]}
+                field('tax_rate','Mva-sats (%)','number',{min:0,max:100,step:'.01'}),field('item_taxable','Mva-pliktig','checkbox',{checked:true})]}
         ],
         services:[
             {title:'Tjeneste',fields:[field('service_name','Navn','text',{required:true}),field('price','Pris (NOK)','number',{min:0,step:1}),
@@ -77,9 +75,7 @@
                 field('img_url','Bildeadresse','url'),
                 field('available_from','Tilgjengelig fra','time'),field('available_to','Tilgjengelig til','time'),
                 field('payment_methods','Betalingsmåter','checks',{optionsFrom:'payment_methods'}),
-                field('is_active','Aktiv','checkbox',{checked:true}),field('assigned_staff','Tilknytt ansatte','checks',{optionsFrom:'staff'})]},
-            {title:'Bestillingsfelt',intro:'Velg hvilke opplysninger kunden skal fylle ut ved bestilling.',fields:[
-                field('form_fields','Bestillingsfelt','entityfields',{wide:true})]}
+                field('is_active','Aktiv','checkbox',{checked:true}),field('assigned_staff','Tilknytt ansatte','checks',{optionsFrom:'staff'})]}
         ]
     };
     let dialog = null, active = null, opener = null, state = null, hostElement = null, hostWasHidden = false, hiddenSiblings = [], requestRevision = 0;
@@ -492,7 +488,7 @@
         } else if (state.module==='sales') {
             ['selling_price','cost_price','stock_quantity','reorder_level','low_stock_threeshold','discount_percent','tax_rate'].forEach(key=>{if(values[key]!==undefined && values[key]!=='')values[key]=Number(values[key]);});
             values.is_active=values.is_active?1:0;
-            values.form_fields=values.form_fields||state.options.form_fields||[];
+            delete values.form_fields;
             if(state.options.tax_registered!==true) ['tax_class','tax_rate','item_taxable'].forEach(key=>delete values[key]);
             else values.item_taxable=values.item_taxable?1:0;
         } else if (state.module==='services') {
@@ -502,7 +498,7 @@
             values.is_active=values.is_active?1:0;
             values.assigned_staff=(values.assigned_staff||[]).map(value=>String(value));
             values.payment_methods=Array.isArray(values.payment_methods)?values.payment_methods:[];
-            values.form_fields=values.form_fields||state.options.form_fields||[];
+            delete values.form_fields;
             values.entity_type='reservation_service';
         }
         return values;

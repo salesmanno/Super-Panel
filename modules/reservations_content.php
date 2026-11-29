@@ -412,6 +412,7 @@
                 <div class="carousel-booking-info" id="carousel-info">
                     <div class="booking-service" id="carousel-service">Laster...</div>
                     <div class="booking-customer" id="carousel-customer"></div>
+                    <div id="carousel-form-answers" class="small mt-2 text-start"></div>
                     <div class="booking-staff" id="carousel-staff"></div>
                     <div class="booking-price" id="carousel-price"></div>
                     <div class="booking-datetime" id="carousel-datetime"></div>
@@ -1409,6 +1410,13 @@ async function loadSchedule() {
     }
 }
 
+function bookingAnswerHtml(answers) {
+    const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    return (Array.isArray(answers)?answers:[]).map(answer=>
+        `<div><strong>${escape(answer.label)}:</strong> ${escape(answer.display_value??answer.value)}</div>`
+    ).join('');
+}
+
 function renderScheduleTable(bookings) {
     const tbody = document.getElementById('schedule-customers-table');
     
@@ -1435,7 +1443,7 @@ function renderScheduleTable(bookings) {
             <tr>
                 <td><strong>${b.start_time?.substring(0, 5) || '--:--'}</strong></td>
                 <td>${b.customer_name || 'Ukjent kunde'}</td>
-                <td>${b.service_name || '-'}</td>
+                <td>${b.service_name || '-'}<div class="small mt-1">${bookingAnswerHtml(b.form_answers)}</div></td>
                 <td>${b.staff_name || '-'}</td>
                 <td>${statusBadge}</td>
                 <td>
@@ -1484,6 +1492,7 @@ function renderCurrentBooking() {
     const b = carouselBookings[carouselIndex];
     document.getElementById('carousel-current').textContent = carouselIndex + 1;
     document.getElementById('carousel-service').textContent = b.service_name || 'Ukjent tjeneste';
+    document.getElementById('carousel-form-answers').innerHTML = bookingAnswerHtml(b.form_answers);
     document.getElementById('carousel-customer').innerHTML = `<i class="bi bi-person me-1"></i>${b.customer_last_name || ''}, ${b.customer_first_name || ''}`;
     document.getElementById('carousel-staff').innerHTML = `<i class="bi bi-scissors me-1"></i>${b.staff_name || 'Ikke tildelt'}`;
     document.getElementById('carousel-price').textContent = b.price ? `${parseFloat(b.price).toFixed(0)} kr` : '0 kr';

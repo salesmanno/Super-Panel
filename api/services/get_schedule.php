@@ -9,6 +9,7 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/tenant_customer_contacts.php';
+require_once __DIR__ . '/../../includes/booking_form_answers.php';
 
 try {
     $db = getDBConnection();
@@ -30,6 +31,8 @@ try {
             b.payment_status,
             b.payment_method,
             b.notes,
+            b.service_id,
+            b.form_answers_json,
             rs.service_name,
             rs.price as service_price,
             rs.duration_minutes,
@@ -63,7 +66,7 @@ try {
     
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
-    $bookings = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $bookings = attachBookingFormAnswers($db,$companyId,$stmt->fetchAll(PDO::FETCH_ASSOC));
     
     echo json_encode([
         'success' => true,

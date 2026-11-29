@@ -142,11 +142,16 @@
     }).join('');
     renderRegisterGate();
   }
+  function answerSummary(item) {
+    const answers=Array.isArray(item.form_answers)?item.form_answers:
+      Object.entries(item.form_data||{}).map(([label,value])=>({label,value}));
+    return answers.map(answer=>`${esc(answer.label)}: ${esc(answer.display_value??answer.value)}`).join(' · ');
+  }
   function renderCart() {
     const cart = state.cart || emptyCart(), items = cart.items || [];
     $('#sales-cart-count').textContent = cartCount();
     $('#sales-cart-lines').innerHTML = items.length ? items.map(item => `<article class="sales-cart-line">
-      <div class="sales-line-main"><strong>${esc(item.name)}</strong><span>${esc(money(item.unit_price_minor))} / stk.</span>${item.notes ? `<small>${esc(item.notes)}</small>` : ''}${item.form_data && Object.keys(item.form_data).length ? `<small>${Object.entries(item.form_data).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join(' · ')}</small>` : ''}</div>
+      <div class="sales-line-main"><strong>${esc(item.name)}</strong><span>${esc(money(item.unit_price_minor))} / stk.</span>${item.notes ? `<small>${esc(item.notes)}</small>` : ''}${answerSummary(item)?`<small>${answerSummary(item)}</small>`:''}</div>
       <div class="sales-line-actions"><div class="sales-quantity" aria-label="Antall ${esc(item.name)}"><button type="button" data-line-qty="${esc(item.id)}" data-delta="-1" aria-label="Reduser antall">−</button><span>${esc(item.quantity)}</span><button type="button" data-line-qty="${esc(item.id)}" data-delta="1" aria-label="Øk antall">+</button></div><strong>${esc(money(item.total_minor))}</strong><button class="sales-remove" type="button" data-remove-line="${esc(item.id)}" aria-label="Fjern ${esc(item.name)} fra handlekurven"><i class="bi bi-trash3" aria-hidden="true"></i></button></div>
     </article>`).join('') : '<div class="sales-empty"><strong>Ingen varer ennå</strong><span>Velg et produkt for å starte salget.</span></div>';
     $('#sales-subtotal').textContent = money(cart.subtotal_minor); $('#sales-tax').textContent = money(cart.tax_minor); $('#sales-total').textContent = money(cart.total_minor);
@@ -875,6 +880,9 @@
     catch(error){$('#sales-dialog-title').textContent='Dokumentet kunne ikke lastes';$('#sales-dialog-body').innerHTML=`<div class="sales-error" role="alert">${esc(error.message)}</div>`;$('#sales-dialog-foot').innerHTML='<button type="button" class="btn btn-outline-secondary" data-close-dialog>Lukk</button>';return false;}
   }
   function receipt(order) {
+    // Keep the historical receipt renderer's name/value contract, with readable labels.
+    order={...order,items:(order.items||[]).map(item=>({...item,form_data:Array.isArray(item.form_answers)?
+      Object.fromEntries(item.form_answers.map(answer=>[answer.label,answer.display_value??answer.value])):item.form_data}))};
     if(order.register_document) {
       const addActions=()=>{
         if(order.payment_status==='paid') addReceiptEmailAction(order);

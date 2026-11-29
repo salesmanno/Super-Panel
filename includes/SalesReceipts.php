@@ -50,7 +50,8 @@ trait SalesReceipts {
         foreach($order['items'] as $item) {
             $details='';
             if($item['notes'])$details.='<br><small>'.$escape($item['notes']).'</small>';
-            foreach($item['form_data'] as $name=>$value)$details.='<br><small>'.$escape($name).': '.$escape(is_array($value)?self::json($value):$value).'</small>';
+            foreach($item['form_answers']??submittedFormAnswerRows([],$item['form_data']??[]) as $answer)
+                $details.='<br><small>'.$escape($answer['label']).': '.$escape($answer['display_value']).'</small>';
             $rows.='<tr><td style="padding:8px;border-bottom:1px solid #ddd">'.$escape($item['description']).$details.'</td><td style="padding:8px;text-align:center">'.$item['quantity'].'</td><td style="padding:8px;text-align:right">'.$money($item['total_minor']).'</td></tr>';
         }
         $table='<table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Vare</th><th>Antall</th><th align="right">Sum</th></tr></thead><tbody>'.$rows.'</tbody></table>';

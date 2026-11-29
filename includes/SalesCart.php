@@ -78,6 +78,7 @@ trait SalesCart {
             $view['items'][]=['id'=>$line['id'],'product_id'=>$p['id'],'name'=>$p['name'],'img_product'=>$p['img_product'],
                 'quantity'=>(int)$line['quantity'],'notes'=>$line['notes'],
                 'form_data'=>json_decode($line['form_data']??'{}',true,32,JSON_THROW_ON_ERROR),
+                'form_answers'=>$this->productAnswerRows($p['id'],$line['form_data']??'{}'),
                 'available'=>(int)$p['stock_quantity']]+$money;
             foreach(['total_minor','subtotal_minor','tax_minor'] as $key)$view[$key]+=$money[$key];
         }

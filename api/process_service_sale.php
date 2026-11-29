@@ -4,6 +4,7 @@ require_once '../config/database.php';
 require_once '../includes/UnifiedLedgerService.php';
 require_once '../includes/request_date_time.php';
 require_once __DIR__ . '/../includes/tenant_customer_contacts.php';
+require_once __DIR__ . '/../includes/booking_form_answers.php';
 
 header('Content-Type: application/json');
 
@@ -486,6 +487,20 @@ try {
             // Use authoritative duration from database, not client input
             $reservation_duration = intval($service['duration_minutes']);
             $reservation_service_id = $service['id'];
+            $answers=$data['form_answers']??$data['form_data']??[];
+            if(!is_array($answers))throw new InvalidArgumentException('Ugyldige bestillingsopplysninger.');
+            // Contact details belong to the existing customer; custom answers remain on this booking.
+            $submitted=array_replace([
+                'first_name'=>$customer_first_name,'last_name'=>$customer_last_name,
+                'email'=>$customer_email,'phone'=>$customer_phone
+            ],$answers);
+            $definitions=entityFormLoad($db,$company_id,'reservation_service',$reservation_service_id)['fields'];
+            $visibleNames=array_column(array_filter($definitions,static fn($f)=>!empty($f['is_visible'])),'field_name');
+            // Ignore only the automatically supplied contact keys, not unknown submitted fields.
+            foreach(['first_name','last_name','email','phone'] as $key) {
+                if(!in_array($key,$visibleNames,true) && !array_key_exists($key,$answers))unset($submitted[$key]);
+            }
+            $formAnswersJson=bookingFormAnswersJson($db,$company_id,$reservation_service_id,$submitted);
             
             // Validate that selected staff is assigned to this service
             $assigned_staff_array = json_decode($service['assigned_staff_ids'], true) ?? [];
@@ -501,19 +516,21 @@ try {
             $startDateTime = new DateTime($reservation_date . ' ' . $reservation_time);
             $endDateTime = clone $startDateTime;
             $endDateTime->add(new DateInterval('PT' . $reservation_duration . 'M'));
+            if($endDateTime->format('Y-m-d')!==$reservation_date)
+                throw new InvalidArgumentException('Timebestillingen må avsluttes samme dag.');
             
             // Check if time slot is still available
             $checkStmt = $db->prepare("
                 SELECT COUNT(*) as count
                 FROM service_bookings
                 WHERE company_id = ?
-                AND assigned_staff_id = ?
-                AND date_from = ?
+                AND staff_id = ?
+                AND booking_date = ?
                 AND status NOT IN ('cancelled', 'completed')
                 AND (
-                    (time_from < ? AND time_to > ?) OR
-                    (time_from >= ? AND time_from < ?) OR
-                    (time_to > ? AND time_to <= ?)
+                    (start_time < ? AND end_time > ?) OR
+                    (start_time >= ? AND start_time < ?) OR
+                    (end_time > ? AND end_time <= ?)
                 )
             ");
             
@@ -540,38 +557,29 @@ try {
             $booking_id = bin2hex(random_bytes(16));
             $transactionId = $booking_id;
             
-            $booking_payment_status = ($payment_method === 'on_arrival') ? 'pending' : 'confirmed';
+            $booking_payment_status = ($payment_method === 'on_arrival') ? 'pending' : 'paid';
             
             $stmt = $db->prepare("
                 INSERT INTO service_bookings (
-                    id, company_id, tenant_admin_id,
-                    service_name, service_description, selling_price, cost_price,
-                    duration, date_from, time_from, date_to, time_to,
-                    assigned_staff_id, customer_name, customer_email, customer_phone,
-                    status, payment_method, notes, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+                    id, company_id, service_id, customer_id, staff_id,
+                    booking_date, start_time, end_time, status, payment_status,
+                    payment_method, notes, form_answers_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, NOW(), NOW())
             ");
             
             $stmt->execute([
                 $booking_id,
                 $company_id,
-                $admin_id,
-                $service['service_name'],
-                $notes,
-                $total,
-                $service['cost_price'] ?? null,
-                $reservation_duration,
+                $reservation_service_id,
+                $customer_id,
+                $reservation_staff_id,
                 $reservation_date,
                 $startTime,
-                $endDateTime->format('Y-m-d'),
                 $endTime,
-                $reservation_staff_id,
-                $customer_full_name,
-                $customer_email,
-                $customer_phone,
                 $booking_payment_status,
                 $payment_method,
-                $notes
+                $notes,
+                $formAnswersJson
             ]);
             
             // Log to unified_ledger

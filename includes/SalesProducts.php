@@ -22,6 +22,12 @@ trait SalesProducts {
         $loaded=entityFormLoad($this->db,$this->company,'sales_product',$product);
         return array_values(array_filter($loaded['fields'],static fn($f)=>!empty($f['is_visible'])));
     }
+    private function productAnswerRows(string $product,$stored): array {
+        $fields=$this->q("SELECT field_name,field_label,field_type FROM dynamic_form_fields
+            WHERE company_id=? AND entity_type='sales_product' AND entity_id=? ORDER BY sort_order,id",
+            [$this->company,$product])->fetchAll(PDO::FETCH_ASSOC);
+        return submittedFormAnswerRows($fields,$stored);
+    }
     private function salesEconomyAccess(): bool {
         return (bool)$this->q("SELECT sm.id FROM system_modules sm
             JOIN tenant_admin_modules am ON am.module_id=sm.id

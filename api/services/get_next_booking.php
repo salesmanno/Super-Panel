@@ -8,6 +8,7 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 }
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/booking_form_answers.php';
 
 try {
     $db = getDBConnection();
@@ -25,6 +26,8 @@ try {
             b.status,
             b.payment_status,
             b.notes,
+            b.service_id,
+            b.form_answers_json,
             rs.service_name,
             rs.price,
             CONCAT(ts.first_name, ' ', ts.last_name) as staff_name,
@@ -33,7 +36,7 @@ try {
         FROM service_bookings b
         LEFT JOIN reservation_services rs ON b.service_id = rs.id
         LEFT JOIN tenant_staff ts ON b.staff_id = ts.id
-        LEFT JOIN tenant_customers tc ON b.customer_id = tc.id
+        LEFT JOIN tenant_customers tc ON b.customer_id = tc.id AND tc.company_id = b.company_id
         WHERE b.company_id = ?
         AND (
             (b.booking_date = ? AND b.start_time > ?)
@@ -49,6 +52,7 @@ try {
     $nextBooking = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if ($nextBooking) {
+        $nextBooking=attachBookingFormAnswers($db,$companyId,[$nextBooking])[0];
         $bookingDateTime = new DateTime($nextBooking['booking_date'] . ' ' . $nextBooking['start_time']);
         $nowDateTime = new DateTime();
         $interval = $nowDateTime->diff($bookingDateTime);
