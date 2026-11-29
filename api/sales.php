@@ -37,6 +37,7 @@ try {
         'cart'=>$service->cartResult(),
         'orders'=>['orders'=>$service->orders()],
         'order'=>['order'=>$service->orderView((string)($_GET['order_id']??''))],
+        'online_order_ship'=>$service->shipOnlineOrder($data),
         'fields'=>['fields'=>$service->fields((string)($_GET['product_id']??''))],
         'product_save'=>$service->saveProduct($data),
         'product_remove'=>$service->removeProduct($data),

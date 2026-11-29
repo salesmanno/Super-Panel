@@ -7,6 +7,7 @@ require_once __DIR__.'/SalesProducts.php';
 require_once __DIR__.'/SalesProductImages.php';
 require_once __DIR__.'/SalesCart.php';
 require_once __DIR__.'/SalesOrders.php';
+require_once __DIR__.'/SalesOnlineOrders.php';
 require_once __DIR__.'/SalesReceipts.php';
 require_once __DIR__.'/SalesRegisterActions.php';
 require_once __DIR__.'/EmailService.php';
@@ -20,7 +21,7 @@ require_once __DIR__.'/tenant_supervisor.php';
 class SalesConflict extends RuntimeException {}
 
 final class SalesService {
-    use SalesProducts, SalesProductImages, SalesCart, SalesOrders, SalesReceipts, SalesRegisterActions;
+    use SalesProducts, SalesProductImages, SalesCart, SalesOrders, SalesOnlineOrders, SalesReceipts, SalesRegisterActions;
     private array $actor;
     private bool $taxRegistered;
     public function __construct(private PDO $db,private string $company,private string $admin,

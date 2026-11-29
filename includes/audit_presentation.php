@@ -58,6 +58,7 @@ function tenantAuditPresentationLabels(): array {
             'field_name'=>'Feltnøkkel','field_label'=>'Feltnavn','field_type'=>'Felttype','sort_order'=>'Rekkefølge',
             'priority'=>'Prioritet','news_priority'=>'Nyhetsprioritet','role'=>'Rolle','username'=>'Brukernavn',
             'member_code'=>'Medlemsnummer','customer_number'=>'Kundenummer','order_number'=>'Ordrenummer',
+            'fulfillment_status'=>'Leveringsstatus','tracking_number'=>'Sporingsnummer',
             'sku'=>'Varenummer','barcode'=>'Strekkode','currency'=>'Valuta','category'=>'Kategori',
             'template_id'=>'Malreferanse','module_source'=>'Kildemodul','source_id'=>'Kildereferanse',
             'attempts'=>'Forsøk','attempt_number'=>'Forsøksnummer','max_attempts'=>'Maksimalt antall forsøk',
@@ -67,6 +68,7 @@ function tenantAuditPresentationLabels(): array {
         ],
         'values' => [
             'pending'=>'Venter','unpaid'=>'Ubetalt','paid'=>'Betalt','completed'=>'Fullført',
+            'shipped'=>'Sendt','new'=>'Ny',
             'cancelled'=>'Avbrutt','canceled'=>'Avbrutt','refunded'=>'Refundert','expired'=>'Utløpt',
             'failed'=>'Mislyktes','approved'=>'Godkjent','rejected'=>'Avslått','active'=>'Aktiv',
             'inactive'=>'Inaktiv','draft'=>'Utkast','published'=>'Publisert','hidden'=>'Skjult',

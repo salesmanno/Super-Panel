@@ -17,6 +17,7 @@ replit.md
 !sql/sales_register_setup.sql
 !sql/membership_product_modifications.sql
 !sql/rental_week_pricing.sql
+!sql/sales_online_orders.sql
 !db_migrations/tenant_customer_contacts_backfill.sql
 !db_migrations/tenant_customer_contacts_setup.sql
 *.log

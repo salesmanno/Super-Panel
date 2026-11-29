@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/assets/sales-admin.css?v=<?=substr(hash_file('sha256',__DIR__.'/../assets/sales-admin.css'),0,12)?>">
+<link rel="stylesheet" href="/assets/sales-online-orders.css?v=<?=substr(hash_file('sha256',__DIR__.'/../assets/sales-online-orders.css'),0,12)?>">
 <div class="module-content sales-admin" id="sales-admin">
   <section id="sales-varesalg" class="subtab-content active" aria-label="Kasse">
     <header class="sales-heading">
@@ -55,7 +56,12 @@
   </section>
 
   <section id="sales-transactions" class="subtab-content" style="display:none" aria-label="Salg">
-    <header class="sales-heading"><div><span class="sales-kicker">Oppgjørshistorikk</span><h2>Salg</h2><p>Gjennomførte og avventende betalinger.</p></div><button type="button" class="btn btn-outline-primary" id="sales-refresh-orders"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Oppdater</button></header>
+    <header class="sales-heading"><div><span class="sales-kicker">Ordreoversikt</span><h2>Salgsordre</h2><p>Hold nettbestillinger og kassasalg tydelig adskilt.</p></div><button type="button" class="btn btn-outline-primary" id="sales-refresh-orders"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Oppdater</button></header>
+    <nav class="sales-order-filters" aria-label="Filtrer salgsordre">
+      <button type="button" data-sales-order-filter="all" aria-pressed="true">Alle</button>
+      <button type="button" data-sales-order-filter="online" aria-pressed="false">Nett</button>
+      <button type="button" data-sales-order-filter="kiosk" aria-pressed="false">Kasse</button>
+    </nav>
     <div class="sales-ledger-wrap"><table class="table sales-ledger"><thead><tr><th>Ordre</th><th>Tidspunkt</th><th>Betaling</th><th>Status</th><th class="text-end">Sum</th><th></th></tr></thead><tbody id="sales-orders"><tr><td colspan="6"><div class="sales-skeleton"></div></td></tr></tbody></table></div>
   </section>
 
@@ -70,4 +76,5 @@
   </div>
 </div>
 <script src="/assets/entity-form-fields.js"></script>
+<script src="/assets/sales-online-orders.js?v=<?=substr(hash_file('sha256',__DIR__.'/../assets/sales-online-orders.js'),0,12)?>" defer></script>
 <script src="/assets/sales-admin.js?v=<?=substr(hash_file('sha256',__DIR__.'/../assets/sales-admin.js'),0,12)?>" defer></script>

@@ -67,29 +67,40 @@
     if (state.dialog?.kind === 'fields' && !closeFields()) return false;
     const dialog = $('#sales-dialog'); if(dialog.hidden)state.lastFocus = document.activeElement;
     dialog.classList.toggle('sales-product-dialog',opts.kind==='product');
+    dialog.classList.toggle('sales-online-order-dialog',opts.kind==='online-order');
     $('#sales-dialog-title').textContent = title; $('#sales-dialog-kicker').textContent = opts.kicker || 'Salgsrom';
     $('#sales-dialog-body').innerHTML = content; $('#sales-dialog-foot').innerHTML = opts.footer || '';
     dialog.hidden = false; document.body.classList.add('sales-dialog-open'); state.dialog = opts;
-    if (opts.kind==='product' && document.body.classList.contains('portal-wpreview') && window.PortalWorkspace) {
+    if (['product','online-order'].includes(opts.kind) && document.body.classList.contains('portal-wpreview') && window.PortalWorkspace) {
       document.body.classList.remove('sales-dialog-open');
       const previewHost=document.getElementById('pwp-dialog');
-      previewHost?.classList.add('pwp-sales-product-open');
-      if (!window.PortalWorkspace.show(dialog,title,{
+      const previewClass=opts.kind==='product'?'pwp-sales-product-open':'pwp-sales-order-open';
+      const reuseSurface=previewHost?.open && previewHost.contains(dialog);
+      if(reuseSurface) {
+        const heading=document.getElementById('pwp-dialog-title');
+        if(heading)heading.textContent=title;
+      }
+      if (!reuseSurface && !window.PortalWorkspace.show(dialog,title,{
         className:'sales-admin pwp-sales-surface',
-        beforeClose:()=>!$('#sales-save-product')?.disabled && !state.checkoutSubmitting && !state.cancelSubmitting && (state.dialog?.kind!=='fields' || closeFields()),
-        onClose:()=>{previewDialogClosing=true;try{closeDialog(true);}finally{previewDialogClosing=false;previewHost?.classList.remove('pwp-sales-product-open');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');}}
-      })) { dialog.hidden=true;dialog.classList.remove('sales-product-dialog');previewHost?.classList.remove('pwp-sales-product-open');return false; }
+        beforeClose:()=>!window.SalesOnlineOrders?.isBusy?.() && !$('#sales-save-product')?.disabled && !state.checkoutSubmitting && !state.cancelSubmitting && (state.dialog?.kind!=='fields' || closeFields()),
+        onClose:()=>{previewDialogClosing=true;try{closeDialog(true);}finally{previewDialogClosing=false;previewHost?.classList.remove('pwp-sales-product-open','pwp-sales-order-open');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');}}
+      })) { dialog.hidden=true;dialog.classList.remove('sales-product-dialog','sales-online-order-dialog');previewHost?.classList.remove('pwp-sales-product-open','pwp-sales-order-open');return false; }
+      previewHost?.classList.remove('pwp-sales-product-open','pwp-sales-order-open');
+      previewHost?.classList.add(previewClass);
+      // The workspace's generic mount uses block; these surfaces need a bounded flex chain.
+      dialog.style.display='flex';
       dialog.setAttribute('role','group');dialog.removeAttribute('aria-modal');
     }
     const initial = dialog.querySelector('[data-initial-focus]') || dialog.querySelector('.sales-dialog-close') || dialog.querySelector('.sales-dialog-card');
     initial?.focus(); return true;
   }
   function closeDialog(force = false) {
+    if(window.SalesOnlineOrders?.isBusy?.())return false;
     if (!previewDialogClosing && $('#sales-dialog').closest('#pwp-dialog')) return window.PortalWorkspace.close(force);
     if(state.checkoutSubmitting || state.cancelSubmitting)return false;
     if (!force && state.dialog?.kind === 'fields' && !closeFields()) return;
     const dialog = $('#sales-dialog'); dialog.hidden = true; document.body.classList.remove('sales-dialog-open'); state.dialog = null;
-    dialog.classList.remove('sales-product-dialog');
+    dialog.classList.remove('sales-product-dialog','sales-online-order-dialog');
     state.productController?.abort(); state.productController = null;
     state.lastFocus?.focus?.();
   }
@@ -112,6 +123,7 @@
     }
     return result;
   }
+  window.SalesOnlineOrdersApi = api;
   function setError(message) { const box = $('#sales-cart-error'); box.hidden = !message; box.textContent = message || ''; }
   function emptyCart() { return {id:null,revision:'',items:[],total_minor:0,subtotal_minor:0,tax_minor:0}; }
   function updateCart(cart) {
@@ -1288,15 +1300,19 @@
     const host=$('#sales-orders');host.innerHTML='<tr><td colspan="6"><div class="sales-skeleton"></div></td></tr>';
     try {
       const r=await api('orders');state.orders=r.orders||[];
-      host.innerHTML=state.orders.length?state.orders.map(o=>`<tr><td><strong>${esc(o.order_number||'Salg')}</strong></td><td>${esc(date(o.created_at))}</td><td>${esc(methodName({method_type:o.payment_method,method_name:o.payment_method}))}</td><td><span class="sales-ledger-status">${esc(statusLabel(o.payment_status||o.status))}</span></td><td class="text-end"><strong>${esc(money(o.total_minor))}</strong></td><td class="text-end"><button class="btn btn-sm btn-outline-primary" type="button" data-order="${esc(o.id)}">Detaljer</button></td></tr>`).join(''):'<tr><td colspan="6"><div class="sales-empty"><strong>Ingen salg ennå</strong><span>Fullfør et salg for å se oppgjøret her.</span></div></td></tr>';
+      if(window.SalesOnlineOrders?.render)window.SalesOnlineOrders.render(state.orders);
+      else host.innerHTML=state.orders.length?state.orders.map(o=>`<tr><td><strong>${esc(o.order_number||'Salg')}</strong></td><td>${esc(date(o.created_at))}</td><td>${esc(methodName({method_type:o.payment_method,method_name:o.payment_method}))}</td><td><span class="sales-ledger-status">${esc(statusLabel(o.payment_status||o.status))}</span></td><td class="text-end"><strong>${esc(money(o.total_minor))}</strong></td><td class="text-end"><button class="btn btn-sm btn-outline-primary" type="button" data-order="${esc(o.id)}">Detaljer</button></td></tr>`).join(''):'<tr><td colspan="6"><div class="sales-empty"><strong>Ingen salg ennå</strong><span>Fullfør et salg for å se oppgjøret her.</span></div></td></tr>';
     } catch(e) {host.innerHTML=`<tr><td colspan="6"><div class="sales-error" role="alert">${esc(e.message)} <button type="button" id="sales-retry-orders">Prøv igjen</button></div></td></tr>`;$('#sales-retry-orders')?.addEventListener('click',refreshOrders);}
   }
   async function showOrder(id) {
     modal('Laster kvittering…','<div class="sales-skeleton"></div>',{kind:'loading'});
     const controller=new AbortController();state.productController=controller;
-    try {const r=await api('order',{query:{order_id:id},signal:controller.signal});if(state.productController!==controller)return;receipt(r.order);}
+    try {const r=await api('order',{query:{order_id:id},signal:controller.signal});if(state.productController!==controller)return;if(r.order?.channel==='online'&&window.SalesOnlineOrders?.showDetail)window.SalesOnlineOrders.showDetail(r.order);else receipt(r.order);}
     catch(e){if(e.name!=='AbortError'){$('#sales-dialog-title').textContent='Kvittering kunne ikke lastes';$('#sales-dialog-body').innerHTML=`<div class="sales-error" role="alert">${esc(e.message)}</div><button id="sales-retry-order" class="btn btn-outline-primary" type="button">Prøv igjen</button>`;$('#sales-retry-order').addEventListener('click',()=>showOrder(id));}}
   }
+  window.SalesAdminOpenDialog = modal;
+  window.SalesAdminShowOrder = showOrder;
+  window.SalesOnlineOrdersRefresh = refreshOrders;
   async function bootstrap() {
     onlineState.loading=true;
     onlineState.error='';

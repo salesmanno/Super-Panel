@@ -36,6 +36,7 @@ trait SalesOrders {
     }
     public function orderView(string $id): array {
         $row=$this->orderRow($id);$ledger=$this->orderLedger($id);$items=$this->orderItems($id);
+        if(($row['channel']??'')==='online')return $this->onlineOrderView($row,$ledger,$items);
         $safe= $ledger && count($ledger)===count($items);
         $control=$safe?$this->control($ledger):[];
         $origin=$ledger?json_decode($ledger[0]['metadata'],true,32,JSON_THROW_ON_ERROR):[];
@@ -68,18 +69,36 @@ trait SalesOrders {
     }
     public function orders(): array {
         // One grouped read, never one remote database roundtrip per receipt.
-        $rows=$this->q("SELECT o.*,COUNT(l.id) AS ledger_count,COUNT(DISTINCT l.payment_status) AS status_count,
+        $ready=salesOnlineStorageReady($this->db);
+        $shipping=$ready?"MAX(d.fulfillment_status) AS fulfillment_status,MAX(d.tracking_number) AS tracking_number,
+            MAX(CASE WHEN JSON_VALID(d.customer_snapshot) THEN JSON_UNQUOTE(JSON_EXTRACT(d.customer_snapshot,'$.name')) ELSE NULL END) AS customer_name"
+            :"NULL AS fulfillment_status,NULL AS tracking_number,NULL AS customer_name";
+        // IDs can originate in older installations with different table collations.
+        $join=$ready?'LEFT JOIN sales_online_order_details d ON BINARY d.order_id=BINARY o.id AND BINARY d.company_id=BINARY o.company_id':'';
+        $rows=$this->q("SELECT o.*,$shipping,COUNT(l.id) AS ledger_count,COUNT(DISTINCT l.payment_status) AS status_count,
+            SUM(CASE WHEN l.status='active' THEN 1 ELSE 0 END) AS active_ledger_count,
             MIN(l.payment_status) AS ledger_status,MIN(l.payment_method) AS method,SUM(l.selling_price) AS ledger_total,
             (SELECT COUNT(*) FROM sales_orders_items i WHERE i.order_id=o.id) AS item_count,
             MAX(CASE WHEN JSON_VALID(l.metadata) THEN JSON_UNQUOTE(JSON_EXTRACT(l.metadata,'$.sales.provider_state')) ELSE 'UNKNOWN' END) AS provider_state
-            FROM sales_orders o JOIN unified_ledger l ON l.company_id=o.company_id AND l.order_id=o.id AND l.module_source='sales'
-            WHERE o.company_id=? GROUP BY o.id ORDER BY o.created_at DESC,o.id DESC LIMIT 200",[$this->company])->fetchAll(PDO::FETCH_ASSOC);
-        return array_map(static function($row){
+            FROM sales_orders o LEFT JOIN unified_ledger l ON l.company_id=o.company_id AND l.order_id=o.id AND l.module_source='sales'
+            $join WHERE o.company_id=? AND (o.channel='online' OR l.id IS NOT NULL)
+            GROUP BY o.id ORDER BY o.created_at DESC,o.id DESC LIMIT 200",[$this->company])->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(static function($row)use($ready){
             $consistent=(int)$row['ledger_count']===(int)$row['item_count'] && (int)$row['status_count']===1
                 && SalesMoney::minor($row['ledger_total'])===SalesMoney::minor($row['total']);
             $status=$consistent?$row['ledger_status']:'unknown';
-            if($row['status']==='pending' && $row['provider_state']==='UNKNOWN')$status='unknown';
+            if(($row['channel']??'')==='online') {
+                if((int)$row['active_ledger_count']!==(int)$row['ledger_count'])$status='unknown';
+                if(!(int)$row['ledger_count'] && (int)$row['item_count']>0) {
+                    $status=$row['status']==='pending'?'pending':
+                        (SalesMoney::minor($row['total'])===0 && in_array($row['status'],['paid','completed'],true)?'paid':'unknown');
+                }
+                if(in_array($row['status'],['cancelled','refunded'],true))$status=$row['status'];
+            } elseif($row['status']==='pending' && $row['provider_state']==='UNKNOWN')$status='unknown';
             return ['id'=>$row['id'],'order_number'=>$row['order_number'],'created_at'=>$row['created_at'],'status'=>$row['status'],
+                'channel'=>$row['channel']??'kiosk','customer_name'=>$row['customer_name']??$row['guest_name']??'',
+                'fulfillment_status'=>$row['fulfillment_status']??'new','tracking_number'=>$row['tracking_number']??'',
+                'shipping_available'=>$ready,
                 'payment_status'=>$status==='completed'?'paid':$status,'payment_method'=>$row['method'],'provider_state'=>$row['provider_state'],
                 'total_minor'=>SalesMoney::minor($row['total']),'subtotal_minor'=>SalesMoney::minor($row['subtotal']),
                 'tax_minor'=>SalesMoney::minor($row['tax_total'])];

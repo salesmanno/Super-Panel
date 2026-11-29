@@ -217,6 +217,8 @@ try {
         salesAssert($receipt['items'][0]['form_data']['area']==='120' && $receipt['items'][0]['form_answers'][0]['label']==='Kvadratmeter','Paid order retains answer values and readable labels');
         require_once $root.'/tests/sales_product_image_cases.php';
         salesProductImageCases($sales,$setup,$base);
+        require_once $root.'/tests/sales_online_order_cases.php';
+        salesOnlineOrderCases($sales,$db,$setup,$base,$root);
         echo "Sales catalog: no payment requirement, online edits, shared field creation/editing, stale protection, atomic rollback and checkout configuration separation passed\n";
         return;
     }
