@@ -152,9 +152,9 @@ try {
     $blocked=new SalesService($db,'a','admin','blocked-cart',new SalesVipps());
     salesFixtureRegister($blocked);
     salesAssert($blocked->paymentMethods()['methods'][0]['available'],'Cash default even when global cash=0 and Vipps configuration is incomplete');
-    $unconfigured=$blocked->saveProduct($base+['visibility'=>'online','form_fields'=>entityFormDefaults('sales_product')])['product'];
+    $unconfigured=$blocked->saveProduct($base+['visibility'=>'online','form_fields'=>entityFormCreationDefaults('sales_product')])['product'];
     salesAssert($unconfigured['visibility']==='online','Online product can be prepared without usable payment configuration');
-    salesAssert(entityFormLoad($db,'a','sales_product',$unconfigured['id'])['fields']===[],'Product creation stores empty customization without injecting name, color or size');
+    salesAssert(array_column(entityFormLoad($db,'a','sales_product',$unconfigured['id'])['fields'],'field_name')===array_column(entityFormCreationDefaults('sales_product'),'field_name'),'Product wizard stores all seven contact defaults without color/size');
     $setup->exec("UPDATE economy_configuration_data SET client_id='fixture-db-client',client_secret_encrypted='fixture-db-secret',subscription_key='fixture-db-subscription',merchant_serial_number='fixture-db-merchant' WHERE id='cfg-a'");
     class SalesFixtureDatabaseVipps extends SalesVipps {
         public array $sent=[];
@@ -198,7 +198,7 @@ try {
         $changed[]=['field_name'=>'custom_text','field_label'=>'Ønsket tekst','field_type'=>'text','is_visible'=>1,'is_required'=>0];
         $updated=$blocked->saveProduct(['id'=>$unconfigured['id'],'expected_revision'=>$unconfigured['revision'],
             'form_fields'=>$changed,'fields_revision'=>$revision])['product'];
-        salesAssert($updated['has_fields'] && entityFormLoad($db,'a','sales_product',$updated['id'])['fields'][0]['field_label']==='Ønsket tekst','Product fields can be edited and reloaded');
+        salesAssert($updated['has_fields'] && array_column(entityFormLoad($db,'a','sales_product',$updated['id'])['fields'],'field_label','field_name')['custom_text']==='Ønsket tekst','Product fields can be edited and reloaded');
         salesReject(fn()=>$blocked->saveProduct(['id'=>$updated['id'],'expected_revision'=>$updated['revision'],
             'form_fields'=>[],'fields_revision'=>$revision]),'Stale field revisions rejected');
         $before=(int)$setup->query('SELECT COUNT(*) FROM sales_products')->fetchColumn();

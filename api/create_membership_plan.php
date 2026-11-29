@@ -77,6 +77,8 @@ try {
         if (defined('PORTAL_CREATION_REQUEST')) {
             $q=$db->prepare('UPDATE membership_plans SET payment_methods_json=? WHERE id=? AND company_id=?');
             $q->execute([$data['payment_methods_json'],$planId,$_SESSION['company_id']]);
+            require_once __DIR__.'/../includes/entity_form_fields.php';
+            entityFormSave($db,(string)$_SESSION['company_id'],'membership_plan',$planId,$data['form_fields']);
         }
         // Only create output_products entry if for_sale is true
         $outputProductId = null;

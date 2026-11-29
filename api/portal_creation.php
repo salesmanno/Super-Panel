@@ -50,9 +50,9 @@ try {
             require_once __DIR__.'/../includes/rental_schemas.php';
             $options['rental_schemas']=getRentalSchemas();
         }
-        if (in_array($module,['events','rental','sales','services','reservations'],true)) {
-            $type=match($module){'events'=>'event','rental'=>'rental_object','sales'=>'sales_product',default=>'reservation_service'};
-            $options['form_fields']=entityFormDefaults($type);
+        if (in_array($module,['events','membership','rental','sales','services','reservations'],true)) {
+            $type=match($module){'events'=>'event','membership'=>'membership_plan','rental'=>'rental_object','sales'=>'sales_product',default=>'reservation_service'};
+            $options['form_fields']=entityFormCreationDefaults($type);
         }
         if ($module==='sales') {
             require_once __DIR__.'/../includes/SalesService.php';
@@ -70,6 +70,12 @@ try {
         unset($portalCreationValues[$field]);
     }
     $portalCreationValues['csrf_token']=$input['csrf_token']??'';
+    $type=match($module){'events'=>'event','membership'=>'membership_plan','rental'=>'rental_object','sales'=>'sales_product',default=>'reservation_service'};
+    $portalCreationValues['form_fields']??=entityFormCreationDefaults($type);
+    if (!is_array($portalCreationValues['form_fields'])) throw new InvalidArgumentException('Ugyldige skjemafelt.');
+    if ($module==='events' && ($portalCreationValues['registration_type']??'signup')==='none') {
+        $portalCreationValues['form_fields']=[];
+    }
     if (in_array($module,['events','membership','rental'],true)) {
         $selected=$portalCreationValues['payment_methods']??[];
         if (!is_array($selected)) throw new InvalidArgumentException('Velg betalingsmetoder fra listen.');

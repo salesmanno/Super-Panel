@@ -462,6 +462,7 @@
             values.payment_methods=values.registration_type==='none'?[]:methods;
             values.csrf_token=state.csrfToken || csrfFromPage();
         } else if (state.module==='membership') {
+            values.form_fields=values.form_fields||state.options.form_fields||[];
             values.image_url=values.plan_image_url||null; delete values.plan_image_url;
             values.for_sale=values.for_sale?1:0;
             values.price=Number(values.price);
@@ -488,7 +489,7 @@
         } else if (state.module==='sales') {
             ['selling_price','cost_price','stock_quantity','reorder_level','low_stock_threeshold','discount_percent','tax_rate'].forEach(key=>{if(values[key]!==undefined && values[key]!=='')values[key]=Number(values[key]);});
             values.is_active=values.is_active?1:0;
-            delete values.form_fields;
+            values.form_fields=values.form_fields||state.options.form_fields||[];
             if(state.options.tax_registered!==true) ['tax_class','tax_rate','item_taxable'].forEach(key=>delete values[key]);
             else values.item_taxable=values.item_taxable?1:0;
         } else if (state.module==='services') {
@@ -498,7 +499,7 @@
             values.is_active=values.is_active?1:0;
             values.assigned_staff=(values.assigned_staff||[]).map(value=>String(value));
             values.payment_methods=Array.isArray(values.payment_methods)?values.payment_methods:[];
-            delete values.form_fields;
+            values.form_fields=values.form_fields||state.options.form_fields||[];
             values.entity_type='reservation_service';
         }
         return values;
@@ -578,7 +579,7 @@
                 state.csrfToken=state.csrfToken||sales.csrf_token||'';
             }
             if (key==='events') state.values={registration_type:'signup',ticket_price:'',allowed_payment_methods:[],default_payment_method:'',payment_methods:[],form_fields:(state.options.form_fields||[]).map(item=>({...item}))};
-            if (key==='membership') state.values={billing_cycle:'monthly',for_sale:true,payment_methods:[]};
+            if (key==='membership') state.values={billing_cycle:'monthly',for_sale:true,payment_methods:[],form_fields:(state.options.form_fields||[]).map(item=>({...item}))};
             if (key==='rental') state.values={category:'',daily_prices:{},price_groups:[],deposit_amount:'',is_available:true,images:[],type_data:{},form_fields:(state.options.form_fields||[]).map(item=>({...item}))};
             if (key==='sales') state.values={visibility:'kiosk',unit:'stk.',is_active:true,stock_quantity:'0',cost_price:'',selling_price:'',form_fields:(state.options.form_fields||state.options.sales?.form_fields||[]).map(item=>({...item})),...(state.options.tax_registered?{tax_class:'standard',tax_rate:25,item_taxable:true}:{})};
             if (key==='services') state.values={price:'0',duration:'60',service_type:'',capacity:'1',buffer_before_minutes:'0',buffer_after_minutes:'0',max_daily_bookings:'',payment_methods:[],available_from:'09:00',available_to:'17:00',is_active:true,assigned_staff:(state.options.assigned_staff||[]).map(value=>String(value)),form_fields:(state.options.form_fields||state.options.services?.form_fields||[]).map(item=>({...item}))};

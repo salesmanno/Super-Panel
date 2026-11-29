@@ -147,6 +147,17 @@ try {
 $setup->exec("INSERT INTO system_modules VALUES('membership-module','membership',1)");
 $setup->exec("INSERT INTO tenant_admin_modules VALUES('admin','membership-module')");
 entityFormRequireModuleAccess($db,'a','membership_plan');
+$db->beginTransaction();
+$db->exec("INSERT INTO events_eventdata(id,company_id,title,registration_type) VALUES('creation-event','a','Nytt arrangement','signup')");
+$db->exec("INSERT INTO rental_objects(id,company_id,object_name) VALUES('creation-rental','a','Nytt utleieobjekt')");
+$db->exec("INSERT INTO membership_plans(id,name,company_id) VALUES('creation-member','Ny plan','a')");
+foreach (['event'=>'creation-event','rental_object'=>'creation-rental','membership_plan'=>'creation-member'] as $type=>$id) {
+    $defaults=entityFormCreationDefaults($type);
+    entityFormSave($db,'a',$type,$id,$defaults);
+    formsAssert(array_column(entityFormLoad($db,'a',$type,$id)['fields'],'field_name')===array_column($defaults,'field_name'),
+        "All seven creation contacts persisted for $type");
+}
+$db->rollBack();
 $memberFields=entityFormLoad($db,'a','membership_plan','plan');
 formsAssert($memberFields['fields'][0]['field_label']==='Medlemskontakt','Existing membership field row must load by plan');
 $memberEdit=$memberFields['fields'];$memberEdit[0]['field_label']='E-post til medlem';
@@ -301,17 +312,17 @@ $setup->exec("INSERT INTO tenant_admin_modules VALUES('admin','services-module')
 $setup->exec("INSERT INTO reservation_services(id,company_id,service_name) VALUES('service','a','Timebestilling'),('foreign-service','b','Annen')");
 require_once $root.'/includes/reservation_service_admin.php';
 $serviceInput=reservationServiceInput($db,'a',['name'=>'Timebestilling','duration_minutes'=>45,'staff_ids'=>['person'],
-    'form_fields'=>entityFormDefaults('reservation_service')]);
+    'form_fields'=>entityFormCreationDefaults('reservation_service')]);
 $db->beginTransaction();
 reservationServiceExtras($db,'a','service',$serviceInput,true);
 $db->commit();
 formsAssert((int)$setup->query("SELECT COUNT(*) FROM staff_services WHERE service_id='service' AND worker_primary=1 AND is_active=1")->fetchColumn()===1,'Service creation populates real booking staff links');
 $loaded=entityFormLoad($db,'a','reservation_service','service');
-formsAssert($loaded['source']==='dynamic' && $loaded['fields']===[],'Appointment starts without invented customization/contact fields');
+formsAssert($loaded['source']==='dynamic' && count($loaded['fields'])===7,'Appointment creation stores seven default contacts');
 $loaded['fields'][]=['field_name'=>'area','field_label'=>'Kvadratmeter','field_type'=>'number','is_visible'=>1,'is_required'=>0];
 $revision=entityFormRevision(entityFormLoad($db,'a','reservation_service','service'));
 entityFormSave($db,'a','reservation_service','service',$loaded['fields'],$revision);
-formsAssert(entityFormLoad($db,'a','reservation_service','service')['fields'][0]['field_label']==='Kvadratmeter','Explicit appointment field editing persisted');
+formsAssert(array_column(entityFormLoad($db,'a','reservation_service','service')['fields'],'field_label','field_name')['area']==='Kvadratmeter','Explicit appointment field editing persisted alongside contacts');
 require_once $root.'/includes/portal_service_payments.php';
 $setup->exec("UPDATE tenant_companies SET cash_payment=1 WHERE id='a'");
 $servicePayment=portalServicePayments($db,'a','reservations','service');
@@ -340,7 +351,7 @@ foreach (['create_reservation_service.php','services/create_service.php','servic
 $token=formsHttp('get_entity_form_fields.php?entity_type=reservation_service')['csrf_token'];
 $input=['name'=>'Konsultasjon','duration_minutes'=>45,'price'=>500,'staff_ids'=>['person'],
     'buffer_before_minutes'=>10,'buffer_after_minutes'=>5,'max_daily_bookings'=>4,
-    'csrf_token'=>$token,'form_fields'=>entityFormDefaults('reservation_service')];
+    'csrf_token'=>$token,'form_fields'=>entityFormCreationDefaults('reservation_service')];
 $created=formsHttp('services/create_service.php',$input);
 formsAssert(!empty($created['success']),'Actual service creation endpoint succeeds: '.json_encode($created));
 $id=$created['service_id'];
@@ -354,7 +365,7 @@ formsAssert(formsHttp('services/update_service.php',$edit)['success'],'Service e
 $q->execute([$id]);$saved=$q->fetch(PDO::FETCH_ASSOC);
 formsAssert($saved['service_name']==='Endret konsultasjon' && (int)$saved['buffer_after_minutes']===15,'Base service edits persisted');
 $readFields=formsHttp('get_entity_form_fields.php?entity_type=reservation_service&entity_id='.$id);
-formsAssert($readFields['fields']===[],'New appointment HTTP endpoint does not inject contact fields');
+formsAssert(array_column($readFields['fields'],'field_name')===array_column(entityFormCreationDefaults('reservation_service'),'field_name'),'New appointment HTTP endpoint stores all seven wizard contacts');
 $readFields['fields'][]=['field_name'=>'area','field_label'=>'Kvadratmeter','field_type'=>'number','is_visible'=>1,'is_required'=>0];
 formsAssert(formsHttp('save_entity_form_fields.php',['entity_type'=>'reservation_service','entity_id'=>$id,
     'fields'=>$readFields['fields'],'expected_revision'=>$readFields['revision'],'csrf_token'=>$token])['success'],'Actual appointment field editor endpoint saves');

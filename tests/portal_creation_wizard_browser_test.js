@@ -1,5 +1,7 @@
 // Synthetic browser fixtures only: no app database, authentication or provider requests.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const contactDefaults=JSON.parse(execFileSync('php',['-r',`require 'includes/entity_form_fields.php';$out=[];foreach(['events'=>'event','membership'=>'membership_plan','rental'=>'rental_object','sales'=>'sales_product','services'=>'reservation_service'] as $module=>$type)$out[$module]=entityFormCreationDefaults($type);echo json_encode($out);`],{encoding:'utf8'}));
 const browser=require('./chromium_fixture');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'portal-creation-wizard-'));
 const fixture=path.join(dir,'index.html');
@@ -8,6 +10,7 @@ fs.writeFileSync(fixture,`<!doctype html><meta charset="utf-8"><meta name="viewp
 ${fs.readFileSync('assets/portal-creation-wizard.css','utf8')}</style>
 <div class="pane"><div class="old">Original oversikt skal ikke forskyves</div><div id="host" class="paw-wizard-host" hidden></div></div>
 <script>window.errors=[];onerror=(m)=>errors.push(m);window.writes=[];window.created=[];window.rejectSave=false;window.allowDiscard=true;
+window.contactDefaults=${JSON.stringify(contactDefaults)};
 window.confirm=()=>allowDiscard;
 document.addEventListener('portal:wizard-created',e=>created.push(e.detail));
 window.fetch=async(url,init={})=>{
@@ -16,7 +19,7 @@ window.fetch=async(url,init={})=>{
  payment_methods:[{method_type:'vipps',method_name:'Vipps',is_configured:true,is_demo:true}],
  staff:[{id:'staff1',first_name:'Test',last_name:'Ansatt'}],
  rental_schemas:{venue:{label:'Lokale',fields:{capacity:{type:'number',label:'Kapasitet',required:false}}}},
- form_fields:['first_name','last_name','email'].map((field_name,i)=>({field_name,field_label:field_name,field_type:'text',is_visible:1,is_required:i<2?1:0})),
+ form_fields:contactDefaults[new URL(url,'http://fixture.local').searchParams.get('module')],
   sales:{tax_registered:false,online_product_payment_available:false}
  }})};
 };</script><script>${fs.readFileSync('assets/portal-creation-wizard.js','utf8')}</script>`);
@@ -27,7 +30,7 @@ const checks=`(async()=>{
  const click=s=>{assert(q(s),'Missing '+s);q(s).click();};
  const next=async()=>{click('[data-next]');await tick();};
  const open=async key=>{assert(await PortalCreationWizard.open(key,document.getElementById('host')),'Open '+key);assert(document.querySelector('.old').hidden,'Old content not hidden');assert(!document.querySelector('dialog'),'Nested dialog');};
- const complete=async key=>{assert(q('.pcw-review'),'Missing final review '+key);await next();assert(created.at(-1).module===key,'Wrong success event '+key);assert(!document.querySelector('.pcw-root'),'Success did not clear');assert(!document.querySelector('.old').hidden,'Original list not restored');};
+ const complete=async key=>{assert(q('.pcw-review'),'Missing final review '+key);await next();assert(created.at(-1).module===key,'Wrong success event '+key);assert(!document.querySelector('.pcw-root'),'Success did not clear');assert(!document.querySelector('.old').hidden,'Original list not restored');const fields=writes.at(-1).values.form_fields;assert(Array.isArray(fields)&&fields.length===7,'Missing seven contact defaults for '+key);assert(fields.every(f=>Number(f.is_visible)===1),'Hidden default contacts for '+key);assert(JSON.stringify(fields.map(f=>f.field_name))===JSON.stringify(contactDefaults[key].map(f=>f.field_name)),'Wrong contact field names/order for '+key);};
  await open('membership');set('name','Plan A');set('price','500');await next();
  assert(!q('.pcw-review').textContent.includes('Billing_cycle'),'Database fields shown in review');
  window.rejectSave=true;await next();assert(q('.pcw-notice').textContent==='Testfeil','Failed save hidden');
@@ -52,13 +55,13 @@ const checks=`(async()=>{
    assert(!q('[data-entity-field]')&&!q('[data-add-custom-field]'),'Sales creation still edits form fields');
    await complete('sales');
   assert(created.at(-1).kiosk===(visibility==='kiosk'),'Wrong kiosk redirect '+visibility);
-   assert(!('form_fields' in writes.at(-1).values),'Sales creation overwrites separate field configuration');
+   assert(writes.at(-1).values.form_fields.length===7,'Sales creation omitted default contacts');
  }
   await open('reservations');set('service_name','Testtjeneste');set('buffer_before_minutes','10');set('buffer_after_minutes','5');set('max_daily_bookings','4');click('[name=assigned_staff]');await next();
   assert(!q('[data-entity-field]')&&!q('[data-add-custom-field]'),'Service creation still edits form fields');
   await complete('services');
  assert(writes.at(-1).values.assigned_staff[0]==='staff1','Staff missing');
-  assert(!('form_fields' in writes.at(-1).values) && writes.at(-1).values.buffer_before_minutes===10 && writes.at(-1).values.max_daily_bookings===4,'Service settings missing or creation contains form fields');
+  assert(writes.at(-1).values.form_fields.length===7 && writes.at(-1).values.buffer_before_minutes===10 && writes.at(-1).values.max_daily_bookings===4,'Service settings/default contacts missing');
  await open('membership');set('name','Ikke lagret');allowDiscard=false;click('.pcw-close');assert(q('[name=name]'),'Close discarded unsaved values');
  assert(!PortalCreationWizard.canLeave(),'Navigation bypassed unsaved guard');allowDiscard=true;assert(PortalCreationWizard.canLeave(),'Cannot discard');
  await open('membership');assert(q('[name=name]').value==='','New wizard retained old values');PortalCreationWizard.reset();

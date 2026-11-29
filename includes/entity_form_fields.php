@@ -64,6 +64,27 @@ function entityFormDefaults(string $type): array {
     return $fields;
 }
 
+/** New wizard entities get contact fields; saved/legacy definitions stay untouched. */
+function entityFormCreationDefaults(string $type): array {
+    if (!in_array($type,['event','rental_object','membership_plan','sales_product','reservation_service'],true)) {
+        throw new InvalidArgumentException('Ugyldig skjematype');
+    }
+    $fields=[];
+    $aliases=$type==='event'?['street_address'=>'street','postal_code'=>'zip']:[];
+    foreach (entityFormDefaults('rental_object') as $field) {
+        if ($field['field_name']==='age') continue;
+        $field['field_name']=$aliases[$field['field_name']]??$field['field_name'];
+        $field['is_visible']=1;
+        $field['is_required']=(int)($type==='event' && in_array($field['field_name'],['first_name','last_name'],true));
+        $fields[$field['field_name']]=$field;
+    }
+    $order=['first_name','last_name','phone','email',$aliases['street_address']??'street_address',
+        $aliases['postal_code']??'postal_code','city'];
+    return array_map(static function($name,$index) use($fields) {
+        $field=$fields[$name];$field['sort_order']=$index;return $field;
+    },$order,array_keys($order));
+}
+
 function entityFormPresets(string $type): array {
     if (in_array($type, ['sales_product','reservation_service'], true)) return [];
     $standard = entityFormDefaults($type);
