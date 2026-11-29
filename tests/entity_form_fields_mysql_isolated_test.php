@@ -307,11 +307,18 @@ reservationServiceExtras($db,'a','service',$serviceInput,true);
 $db->commit();
 formsAssert((int)$setup->query("SELECT COUNT(*) FROM staff_services WHERE service_id='service' AND worker_primary=1 AND is_active=1")->fetchColumn()===1,'Service creation populates real booking staff links');
 $loaded=entityFormLoad($db,'a','reservation_service','service');
-formsAssert($loaded['source']==='dynamic' && count($loaded['fields'])===8,'Appointment fields saved in dynamic_form_fields');
-$loaded['fields'][0]['field_label']='Ditt fornavn';
+formsAssert($loaded['source']==='dynamic' && $loaded['fields']===[],'Appointment starts without invented customization/contact fields');
+$loaded['fields'][]=['field_name'=>'area','field_label'=>'Kvadratmeter','field_type'=>'number','is_visible'=>1,'is_required'=>0];
 $revision=entityFormRevision(entityFormLoad($db,'a','reservation_service','service'));
 entityFormSave($db,'a','reservation_service','service',$loaded['fields'],$revision);
-formsAssert(entityFormLoad($db,'a','reservation_service','service')['fields'][0]['field_label']==='Ditt fornavn','Appointment field editing persisted');
+formsAssert(entityFormLoad($db,'a','reservation_service','service')['fields'][0]['field_label']==='Kvadratmeter','Explicit appointment field editing persisted');
+require_once $root.'/includes/portal_service_payments.php';
+$setup->exec("UPDATE tenant_companies SET cash_payment=1 WHERE id='a'");
+$servicePayment=portalServicePayments($db,'a','reservations','service');
+$db->beginTransaction();
+portalServicePayments($db,'a','reservations','service',['version'=>$servicePayment['version'],'methods'=>['cash']]);
+$db->commit();
+formsAssert(portalServicePayments($db,'a','reservations','service')['selected']===['cash'],'Appointment payment selection persists through real MySQL');
 $blocked=false;try{entityFormSave($db,'a','reservation_service','service',[],$revision);}catch(EntityFormConflictException $e){$blocked=true;}
 formsAssert($blocked,'Stale appointment field edits rejected');
 $blocked=false;try{entityFormSave($db,'a','reservation_service','foreign-service',[]);}catch(OutOfBoundsException $e){$blocked=true;}
@@ -347,7 +354,8 @@ formsAssert(formsHttp('services/update_service.php',$edit)['success'],'Service e
 $q->execute([$id]);$saved=$q->fetch(PDO::FETCH_ASSOC);
 formsAssert($saved['service_name']==='Endret konsultasjon' && (int)$saved['buffer_after_minutes']===15,'Base service edits persisted');
 $readFields=formsHttp('get_entity_form_fields.php?entity_type=reservation_service&entity_id='.$id);
-$readFields['fields'][0]['field_label']='Navn ved bestilling';
+formsAssert($readFields['fields']===[],'New appointment HTTP endpoint does not inject contact fields');
+$readFields['fields'][]=['field_name'=>'area','field_label'=>'Kvadratmeter','field_type'=>'number','is_visible'=>1,'is_required'=>0];
 formsAssert(formsHttp('save_entity_form_fields.php',['entity_type'=>'reservation_service','entity_id'=>$id,
     'fields'=>$readFields['fields'],'expected_revision'=>$readFields['revision'],'csrf_token'=>$token])['success'],'Actual appointment field editor endpoint saves');
 $bad=$edit;$bad['csrf_token']='forged';

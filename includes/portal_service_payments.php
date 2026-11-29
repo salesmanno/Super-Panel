@@ -8,6 +8,8 @@ function portalServicePaymentTarget(string $module): array {
         'events' => ['events_eventdata', 'event', 'title'],
         'rental' => ['rental_objects', 'rental_object', 'object_name'],
         'membership' => ['membership_plans', 'membership_plan', 'name'],
+        'sales' => ['sales_products', 'sales_product', 'name'],
+        'reservations', 'reservation', 'services' => ['reservation_services', 'reservation_service', 'service_name'],
         default => throw new InvalidArgumentException('Denne tjenesten støtter ikke valg av betalingsmetoder.'),
     };
 }
@@ -65,6 +67,7 @@ function portalServicePaymentSnapshot(array $row): string {
 
 /** Caller owns the transaction, so permission, source, configuration and audit stay atomic. */
 function portalServicePayments(PDO $db, string $company, string $module, string $id, ?array $input = null): array {
+    $module = in_array($module, ['services','reservation'], true) ? 'reservations' : $module;
     [$table, $type, $name] = portalServicePaymentTarget($module);
     $actor = entityFormRequireModuleAccess($db, $company, $type);
     $columns = $module === 'events' ? ',registration_type,default_payment_method,payment_timing' : '';

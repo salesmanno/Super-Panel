@@ -345,9 +345,9 @@
     async function openServicePayments(item) {
         const host = document.createElement('form');
         host.className = 'pwp-payment-settings';
-        const supported = ['events', 'membership', 'rental'].includes(item.module);
+        const supported = ['events', 'membership', 'rental', 'sales', 'reservations', 'reservation', 'services'].includes(item.module);
         if (!supported) {
-            host.textContent = 'Betalingsmetoder kan velges for arrangementer, medlemskap og utleie.';
+            host.textContent = 'Denne tjenesten støtter ikke valg av betalingsmetoder.';
             workspace.showTemporary(host, `Betalingsmetoder · ${item.name}`);
             return;
         }

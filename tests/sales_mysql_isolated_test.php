@@ -154,7 +154,7 @@ try {
     salesAssert($blocked->paymentMethods()['methods'][0]['available'],'Cash default even when global cash=0 and Vipps configuration is incomplete');
     $unconfigured=$blocked->saveProduct($base+['visibility'=>'online','form_fields'=>entityFormDefaults('sales_product')])['product'];
     salesAssert($unconfigured['visibility']==='online','Online product can be prepared without usable payment configuration');
-    salesAssert(count(entityFormLoad($db,'a','sales_product',$unconfigured['id'])['fields'])===3,'Product creation saves shared dynamic fields atomically');
+    salesAssert(entityFormLoad($db,'a','sales_product',$unconfigured['id'])['fields']===[],'Product creation stores empty customization without injecting name, color or size');
     $setup->exec("UPDATE economy_configuration_data SET client_id='fixture-db-client',client_secret_encrypted='fixture-db-secret',subscription_key='fixture-db-subscription',merchant_serial_number='fixture-db-merchant' WHERE id='cfg-a'");
     class SalesFixtureDatabaseVipps extends SalesVipps {
         public array $sent=[];
@@ -195,8 +195,7 @@ try {
         $loaded=entityFormLoad($db,'a','sales_product',$unconfigured['id']);
         $revision=entityFormRevision($loaded);
         $changed=$loaded['fields'];
-        $changed[0]['field_label']='Ønsket tekst';
-        $changed[0]['is_visible']=1;
+        $changed[]=['field_name'=>'custom_text','field_label'=>'Ønsket tekst','field_type'=>'text','is_visible'=>1,'is_required'=>0];
         $updated=$blocked->saveProduct(['id'=>$unconfigured['id'],'expected_revision'=>$unconfigured['revision'],
             'form_fields'=>$changed,'fields_revision'=>$revision])['product'];
         salesAssert($updated['has_fields'] && entityFormLoad($db,'a','sales_product',$updated['id'])['fields'][0]['field_label']==='Ønsket tekst','Product fields can be edited and reloaded');
@@ -219,6 +218,14 @@ try {
         salesProductImageCases($sales,$setup,$base);
         require_once $root.'/tests/sales_online_order_cases.php';
         salesOnlineOrderCases($sales,$db,$setup,$base,$root);
+        require_once $root.'/includes/portal_service_payments.php';
+        $setup->exec('ALTER TABLE sales_products ADD COLUMN payment_methods_json LONGTEXT NULL');
+        $setup->exec("UPDATE tenant_companies SET cash_payment=1 WHERE id='a'");
+        $payments=portalServicePayments($db,'a','sales',$updated['id']);
+        $db->beginTransaction();
+        portalServicePayments($db,'a','sales',$updated['id'],['version'=>$payments['version'],'methods'=>['cash']]);
+        $db->commit();
+        salesAssert(portalServicePayments($db,'a','sales',$updated['id'])['selected']===['cash'],'Online product payment selection persists through real MySQL');
         echo "Sales catalog: no payment requirement, online edits, shared field creation/editing, stale protection, atomic rollback and checkout configuration separation passed\n";
         return;
     }

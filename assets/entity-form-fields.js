@@ -417,6 +417,7 @@
                 if (!options.createMode && result.registration_type) registrationType = result.registration_type;
                 fields = (result.fields || []).map((field,index) => normalize(field,index,!!(options.strictRentalValidation || options.strictEventValidation))).sort((a, b) => a.sort_order - b.sort_order);
                 presets = result.presets || [];
+                host.querySelector('.entity-fields-presets').hidden = presets.length === 0;
                 presetSelect.innerHTML = '<option value="">Forhåndsoppsett</option>' + presets.map(item => `<option value="${esc(item.key)}">${esc(item.label)}</option>`).join('');
                 const notice = host.querySelector('[data-fields-notice]');
                 const disabled = options.entityType === 'event' && registrationType === 'none';

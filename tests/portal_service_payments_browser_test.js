@@ -6,8 +6,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(),'portal-service-payments-'));
 const fixture = path.join(dir,'index.html');
 const php = fs.readFileSync('includes/portal_website_preview.php','utf8');
 const island = php.match(/<div class="pwp-island"[\s\S]*?<\/div>/)[0].replace(/<\?php[\s\S]*?\?>/g,'');
-const data = {payment_csrf:'csrf-token',company:{name:'Testfirma',footer_mode:'dynamic'},modules:['membership','events','rental'].map(module_key=>({module_key})),news:[],errors:[],
- products:['events','membership','rental'].map((module,index)=>({id:'product-'+index,source_id:'source-'+index,module,name:['Arrangement','Medlemskap','Utleie'][index],description:'Test',price:500,is_visible:true,is_public:true}))};
+const data = {payment_csrf:'csrf-token',company:{name:'Testfirma',footer_mode:'dynamic'},modules:['membership','events','rental','sales','reservations'].map(module_key=>({module_key})),news:[],errors:[],
+ products:['events','membership','rental','sales','reservations'].map((module,index)=>({id:'product-'+index,source_id:'source-'+index,module,name:['Arrangement','Medlemskap','Utleie','Salgsvare','Timebestilling'][index],description:'Test',price:500,is_visible:true,is_public:true}))};
 fs.writeFileSync(fixture,`<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>html,body{margin:0;font-family:Arial}*{box-sizing:border-box}${fs.readFileSync('assets/portal-website-preview.css','utf8')}${fs.readFileSync('assets/portal-preview-settings.css','utf8')}</style>
 <body class="portal-wpreview"><section id="portal-website-preview"><header class="pwp-brand"><div class="pwp-brand-identity"><img id="pwp-logo" hidden><strong id="pwp-company-name"></strong></div></header>
@@ -51,7 +51,7 @@ assert(visible().some(b=>b.dataset.pwpMode==='read'),'Next must wrap to first pa
 click('[data-pwp-island-step="-1"]');
 assert(visible().some(b=>b.dataset.pwpMode==='payments'),'Previous must wrap to last page');
 click('[data-pwp-mode="payments"]');
-for(let i=0;i<3;i++){
+for(let i=0;i<5;i++){
  click('[data-service-id="product-'+i+'"]');await tick();
  assert(document.querySelector('#pwp-dialog').open,'Modal not opened');
  assert(document.querySelector('input[value="vipps"]').checked,'Existing selection not loaded');
@@ -68,7 +68,7 @@ for(let i=0;i<3;i++){
  assert(writes.length===(i+1)*2,'Duplicate submit was not blocked');
  const saved=writes[writes.length-1];
  assert(saved.id==='source-'+i&&saved.csrf_token==='csrf-token','Wrong source/CSRF');
- assert(saved.module===['events','membership','rental'][i],'Wrong module');
+ assert(saved.module===['events','membership','rental','sales','reservations'][i],'Wrong module');
  assert(saved.methods.join(',')==='vipps,stripe','Multi-select payload incorrect');
  assert(document.querySelector('.pwp-payment-settings [role="status"]').textContent.includes('er lagret'),'Save success missing');
  click('#close');

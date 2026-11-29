@@ -25,7 +25,7 @@ class ServicePaymentStatement extends PDOStatement {
             $this->result = [['id'=>'admin','username'=>'Test','role'=>'Administrator','company_name'=>'Testfirma']];
         } elseif (str_contains($sql, 'JOIN tenant_admin_modules')) {
             $this->result = $this->db->authorized ? [['id'=>'module']] : [];
-        } elseif (preg_match('/SELECT id,(?:title|object_name|name) AS name,payment_methods_json.*?FROM (\w+)/s', $sql, $match)) {
+        } elseif (preg_match('/SELECT id,(?:title|object_name|name|service_name) AS name,payment_methods_json.*?FROM (\w+)/s', $sql, $match)) {
             $this->result = isset($this->db->rows[$match[1]]) && $params === ['object','company']
                 ? [$this->db->rows[$match[1]]] : [];
         } elseif (str_contains($sql, 'SELECT id FROM tenant_companies')) {
@@ -67,9 +67,15 @@ function paymentReject(callable $run, string $message): void {
 }
 $_SESSION = ['tenant_admin_id'=>'admin','company_id'=>'company', 'entity_form_csrf'=>'token'];
 $_SERVER['REQUEST_METHOD'] = 'POST';
+foreach (['sales_product','reservation_service'] as $type) {
+    paymentAssert(entityFormDefaults($type)===[] && entityFormPresets($type)===[], 'Customization must not inject standard fields');
+    $custom=[['field_name'=>'color','field_label'=>'Min farge','field_type'=>'text','is_visible'=>1]];
+    paymentAssert(entityFormNormalize($type,$custom)[0]['field_label']==='Min farge','Explicit custom field was discarded');
+}
 paymentReject(fn()=>entityFormRequireCsrf(['csrf_token'=>'wrong']), 'CSRF accepted');
 entityFormRequireCsrf(['csrf_token'=>'token']);
-foreach (['events'=>'events_eventdata','rental'=>'rental_objects','membership'=>'membership_plans'] as $module=>$table) {
+foreach (['events'=>'events_eventdata','rental'=>'rental_objects','membership'=>'membership_plans',
+    'sales'=>'sales_products','reservations'=>'reservation_services','services'=>'reservation_services'] as $module=>$table) {
     $db = new ServicePaymentPDO;
     $db->rows[$table] = ['id'=>'object','name'=>'Testtjeneste','payment_methods_json'=>'["vipps"]'];
     if ($module === 'events') $db->rows[$table] += ['registration_type'=>'signup', 'default_payment_method'=>'vipps','payment_timing'=>'both'];
@@ -104,7 +110,7 @@ paymentReject(fn()=>portalServicePaymentValidate(['cash'],['cash'],'binding'), '
 paymentReject(fn()=>portalServicePaymentValidate([],['vipps'],'binding'), 'Binding accepted no methods');
 paymentReject(fn()=>portalServicePaymentValidate(['vipps'],['vipps'],'none'), 'No-signup event accepted payment');
 paymentReject(fn()=>portalServicePaymentValidate(['first'=>'vipps'],['vipps']), 'Object accepted instead of list');
-paymentReject(fn()=>portalServicePaymentTarget('sales'), 'Unsupported table accepted');
+paymentReject(fn()=>portalServicePaymentTarget('unknown'), 'Unsupported table accepted');
 paymentAssert(portalServicePaymentValidate(['Vipps','vipps','kontant'],['vipps','cash']) === ['vipps','cash'], 'Canonical names/duplicates incorrect');
 foreach (['vipps', "'vipps'", "['vipps']", '"vipps"'] as $legacy) {
     paymentAssert(portalServicePaymentSelection($legacy) === ['vipps'], 'Legacy Vipps value failed');

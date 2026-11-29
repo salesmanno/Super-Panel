@@ -42,15 +42,9 @@ function entityFormRequireModuleAccess(PDO $db,string $company,string $type): ar
 }
 
 function entityFormDefaults(string $type): array {
-    if ($type === 'sales_product') {
-        $fields=[];
-        foreach (['custom_text'=>'Tilpasningstekst','size'=>'Størrelse','color'=>'Farge'] as $name=>$label) {
-            $fields[]=['field_name'=>$name,'field_label'=>$label,'field_type'=>'text',
-                'is_required'=>0,'is_visible'=>0,'sort_order'=>count($fields),
-                'default_value'=>null,'options'=>[],'validation_rules'=>['max_length'=>255]];
-        }
-        return $fields;
-    }
+    // Product/service customization is explicitly configured, not customer identity
+    // or invented product attributes. Saved definitions remain authoritative.
+    if (in_array($type, ['sales_product','reservation_service'], true)) return [];
     $definitions = $type === 'event'
         ? ['first_name'=>'Fornavn','last_name'=>'Etternavn','email'=>'E-postadresse','phone'=>'Telefonnummer',
             'street'=>'Gateadresse','zip'=>'Postnummer','city'=>'Poststed','age'=>'Alder']
@@ -71,8 +65,8 @@ function entityFormDefaults(string $type): array {
 }
 
 function entityFormPresets(string $type): array {
+    if (in_array($type, ['sales_product','reservation_service'], true)) return [];
     $standard = entityFormDefaults($type);
-    if ($type === 'sales_product') return [['key'=>'standard','label'=>'Produktfelt','fields'=>$standard]];
     $minimal = $standard;
     foreach ($minimal as &$field) {
         $field['is_visible'] = (int)in_array($field['field_name'],['first_name','last_name','email'],true);

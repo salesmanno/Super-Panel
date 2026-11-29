@@ -51,6 +51,10 @@ window.addEventListener('unhandledrejection',e=>testErrors.push(String(e.reason)
 window.fixtureSaveResults=[]; window.fixtureFieldCalls=[];
 window.fetch=async(url,options={})=>{
  const parsed=new URL(String(url),'http://fixture.local');
+ if(parsed.pathname.endsWith('/api/get_entity_form_fields.php') && ['sales_product','reservation_service'].includes(parsed.searchParams.get('entity_type'))) {
+  const fields=parsed.searchParams.get('entity_type')==='sales_product'?[]:[{field_name:'area',field_label:'Kvadratmeter',field_type:'number',is_visible:1}];
+  return {ok:true,json:async()=>({success:true,fields,presets:[],revision:'a'.repeat(64),csrf_token:'csrf-fixture'})};
+ }
  if(parsed.pathname.endsWith('/api/get_event_fields.php')) return {ok:true,json:async()=>({success:true,fields:[
    {field_name:'hidden_one',field_label:'Skjult',field_type:'text',is_visible:0},
    {field_name:'first_name',field_label:'Fornavn',field_type:'text',is_visible:1,is_required:1},
@@ -223,6 +227,14 @@ const checks = `(async()=>{
  checkbox.checked=false;
  const values=collectDynamicRegistrationValues();
  check(values.accept===0&&values.phone==='123'&&values.choice==='B'&&!Object.hasOwn(values,'email'),'optional dictionary preserves values without duplicating attendee email');
+ for(const type of ['sales_product','reservation_service']){
+  const host=document.createElement('div');host.id='custom-'+type;document.body.append(host);
+  const editor=mount(host,{entityType:type,entityId:'custom-offer'});
+  await editor.refresh();
+  check(host.querySelector('.entity-fields-presets').hidden,'No empty preset selector for '+type);
+  check(editor.getFields().length===(type==='sales_product'?0:1),'Invented customization fields in '+type);
+  if(type==='reservation_service')check(editor.getFields()[0].field_label==='Kvadratmeter','Existing custom service field lost');
+ }
  check(window.testErrors.length===0,'no browser errors: '+window.testErrors.join('; '));
  return {passed:true,width:visualViewport.width};
 })()`;
