@@ -64,7 +64,6 @@
     if(!root.contains(salesDialog) && event.target.closest('[data-close-dialog]'))closeDialog();
   });
   function modal(title, content, opts = {}) {
-    if (state.dialog?.kind === 'fields' && !closeFields()) return false;
     const dialog = $('#sales-dialog'); if(dialog.hidden)state.lastFocus = document.activeElement;
     dialog.classList.toggle('sales-product-dialog',opts.kind==='product');
     dialog.classList.toggle('sales-online-order-dialog',opts.kind==='online-order');
@@ -82,7 +81,7 @@
       }
       if (!reuseSurface && !window.PortalWorkspace.show(dialog,title,{
         className:'sales-admin pwp-sales-surface',
-        beforeClose:()=>!window.SalesOnlineOrders?.isBusy?.() && !$('#sales-save-product')?.disabled && !state.checkoutSubmitting && !state.cancelSubmitting && (state.dialog?.kind!=='fields' || closeFields()),
+        beforeClose:()=>!window.SalesOnlineOrders?.isBusy?.() && !$('#sales-save-product')?.disabled && !state.checkoutSubmitting && !state.cancelSubmitting,
         onClose:()=>{previewDialogClosing=true;try{closeDialog(true);}finally{previewDialogClosing=false;previewHost?.classList.remove('pwp-sales-product-open','pwp-sales-order-open');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');}}
       })) { dialog.hidden=true;dialog.classList.remove('sales-product-dialog','sales-online-order-dialog');previewHost?.classList.remove('pwp-sales-product-open','pwp-sales-order-open');return false; }
       previewHost?.classList.remove('pwp-sales-product-open','pwp-sales-order-open');
@@ -98,7 +97,6 @@
     if(window.SalesOnlineOrders?.isBusy?.())return false;
     if (!previewDialogClosing && $('#sales-dialog').closest('#pwp-dialog')) return window.PortalWorkspace.close(force);
     if(state.checkoutSubmitting || state.cancelSubmitting)return false;
-    if (!force && state.dialog?.kind === 'fields' && !closeFields()) return;
     const dialog = $('#sales-dialog'); dialog.hidden = true; document.body.classList.remove('sales-dialog-open'); state.dialog = null;
     dialog.classList.remove('sales-product-dialog','sales-online-order-dialog');
     state.productController?.abort(); state.productController = null;
@@ -359,7 +357,7 @@
       <div class="sales-form-grid"><label class="sales-check"><input type="checkbox" name="is_active" ${p.id ? Number(p.is_active)?'checked':'' : 'checked'}> Aktiv</label></div>
       ${tax}
       ${product ? `<section class="sales-code-panel"><div><span class="sales-kicker">Systemgenerert · skrivebeskyttet</span><div class="sales-code-row"><span>SKU</span><code>${esc(p.sku || 'Opprettes ved lagring')}</code><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="${esc(p.sku || '')}" ${p.sku?'':'disabled'}>Kopier</button></div><div class="sales-code-row"><span>Strekkode</span><code>${esc(p.barcode || 'Opprettes ved lagring')}</code><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="${esc(p.barcode || '')}" ${p.barcode?'':'disabled'}>Kopier</button></div></div>${p.id?`<img class="sales-barcode" src="/api/sales_barcode.php?product_id=${encodeURIComponent(p.id)}" alt="Code 128 strekkode for ${esc(p.name)}" loading="lazy">`:''}<button type="button" class="btn btn-sm btn-outline-primary" data-print-barcode="${esc(p.id || '')}" ${p.id?'':'disabled'}>Skriv ut etikett</button></section>
-        <div class="sales-field-tools"><div><strong>Tilpasningsfelt</strong><small>Kundespørsmål før varen legges i kassen.</small></div><button type="button" class="btn btn-sm btn-outline-primary" id="sales-open-fields" ${p.id?'':'disabled'}>Rediger felt</button></div><div id="sales-fields-host" hidden></div>` : '<p class="sales-muted small mb-0">SKU og strekkode opprettes automatisk når produktet lagres.</p>'}
+        ` : '<p class="sales-muted small mb-0">SKU og strekkode opprettes automatisk når produktet lagres.</p>'}
       <div class="sales-error" id="sales-product-error" role="alert" hidden></div>
     </form>`;
     modal(product ? 'Rediger produkt' : 'Nytt produkt',body,{kind:'product',footer:`${product?'<button type="button" class="btn btn-outline-danger me-auto" id="sales-remove-product">Fjern produkt</button>':''}<button type="button" class="btn btn-outline-secondary" data-close-dialog>Avbryt</button><button type="button" class="btn btn-primary" id="sales-save-product">${product?'Lagre endringer':'Opprett produkt'}</button>`});
@@ -489,13 +487,6 @@
           try {const result=await api('products');state.products=result.products||[];renderProducts();renderAdminProducts();} catch(_){}
         }
       });
-      $('#sales-open-fields').addEventListener('click',()=>{
-        if(state.dialog?.kind==='fields') {
-          if(closeFields()){$('#sales-fields-host').hidden=true;$('#sales-open-fields').textContent='Rediger felt';}
-          return;
-        }
-        openFields(product);
-      });
       form.querySelectorAll('[data-copy]').forEach(btn=>btn.addEventListener('click',async()=>{
         try {await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent='Kopiert'; setTimeout(()=>{if(btn.isConnected)btn.textContent='Kopier'},1200);}
         catch(_){btn.textContent='Kopiering utilgjengelig';}
@@ -533,26 +524,6 @@
       try {const r=await api('stock',{method:'POST',data:{product_id:product.id,quantity:Number(form.elements.quantity.value),reason:form.elements.reason.value.trim(),expected_quantity:Number(product.stock_quantity)}});const i=state.products.findIndex(p=>p.id===product.id);if(i>=0)state.products[i]=r.product;closeDialog(true);renderProducts();renderAdminProducts();}
       catch(e){error.hidden=false;error.textContent=`${e.message} Utkastet er beholdt.`;}finally{if(button.isConnected)button.disabled=false;}
     });
-  }
-  async function openFields(product) {
-    if (!window.EntityFormFields?.mount) {$('#sales-product-error').hidden=false;$('#sales-product-error').textContent='Skjemafeltredigering er ikke tilgjengelig på denne siden.';return;}
-    const host=$('#sales-fields-host'); host.hidden=false;host.innerHTML='';
-    const instance=window.EntityFormFields.mount(host,{entityType:'sales_product',entityId:product.id,eventLayout:true,onSaved:()=>{
-      host.hidden=true;state.dialog={kind:'product'};$('#sales-open-fields').textContent='Rediger felt';
-      const status=document.createElement('p');status.className='sales-muted small mt-2';status.setAttribute('role','status');status.textContent='Skjemafeltene er lagret.';host.parentElement.insertBefore(status,host);
-    }});
-    $('#sales-open-fields').textContent='Lukk feltredigering';
-    state.dialog={kind:'fields',instance};
-    try {await instance.refresh();} catch (_) {}
-  }
-  function closeFields() {
-    if(state.dialog?.kind!=='fields') return true;
-    const instance=state.dialog.instance;
-    if(instance?.isBusy?.())return false;
-    if(instance?.isDirty?.() && !window.confirm('Du har ulagrede feltendringer. Forkaste dem og lukke?'))return false;
-    state.dialog={kind:'product'};
-    // Editor intentionally remains open until its save callback or explicit product dialog close.
-    return true;
   }
   const salesIdempotency = () => crypto.randomUUID();
   function registerIntentSignature(payload) {

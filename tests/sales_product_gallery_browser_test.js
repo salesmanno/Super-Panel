@@ -34,6 +34,7 @@ const checks=`(async()=>{
  SalesOnline.edit('gallery-product');await wait();
  const form=document.querySelector('#sales-product-form');
  assert(form,'Missing product editor');
+ assert(!form.querySelector('#sales-open-fields,#sales-fields-host')&&!form.innerText.includes('Tilpasningsfelt'),'Product editor must not duplicate the separate Skjemafelt editor');
  const embedded=document.body.classList.contains('portal-wpreview');
  if(embedded)assert(document.querySelector('#pwp-dialog').open,'Real PortalWorkspace not opened');
  form.querySelector('details').open=true;await wait();

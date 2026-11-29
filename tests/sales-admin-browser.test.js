@@ -258,18 +258,16 @@ const checks = `(async()=>{
  document.querySelector('[data-stock-product="prod-1"]').click();
  const stockForm=document.querySelector('#sales-stock-form');stockForm.elements.quantity.value='11';stockForm.elements.reason.value='Testopptelling';
  document.querySelector('#sales-save-stock').click();await new Promise(resolve=>setTimeout(resolve,50));
- document.querySelector('[data-edit-product="prod-1"]').click();document.querySelector('#sales-open-fields').click();await new Promise(resolve=>setTimeout(resolve,40));
- const addField=document.querySelector('#sales-fields-host [data-add]');if(!addField)return {passed:false,reason:'field editor',width:innerWidth};
-  addField.click();window.confirm=()=>false;document.querySelector('#sales-dialog [data-close-dialog]').click();
-  const dirtyGuardStayedOpen=!document.querySelector('#sales-dialog').hidden;
-  document.querySelector('#sales-fields-host [data-save]').click();await new Promise(resolve=>setTimeout(resolve,50));
-  const editorClosed= document.querySelector('#sales-fields-host').hidden&&!document.querySelector('#sales-dialog').hidden;
+  document.querySelector('[data-edit-product="prod-1"]').click();
+   if(document.querySelector('#sales-open-fields,#sales-fields-host')||document.querySelector('#sales-product-form').innerText.includes('Tilpasningsfelt'))return {passed:false,reason:'duplicate field editor',width:innerWidth};
+   const productEditorOpen=!document.querySelector('#sales-dialog').hidden;
+   const productSaveAvailable=!!document.querySelector('#sales-save-product');
   document.querySelector('#sales-dialog [data-close-dialog]').click();
   window.setMethodError('Vipps setup unavailable');document.querySelector('#sales-refresh-products').click();await new Promise(resolve=>setTimeout(resolve,30));
   document.querySelector('#sales-new-product').click();
   const onlineBlocked=document.querySelector('#sales-product-form [name="visibility"] option[value="online"]').disabled;
   document.querySelector('#sales-dialog [data-close-dialog]').click();
-   const results={fallbackWorks,fallbackRestored,deniedFallback,fallbackEscapeCleared,nativeOn,nativeExitCleared,belowBlocked,exactAllowed,typedChange,denominationBelowBlocked,denominationChange,restored,nextBlocked,nextCustomerWorks,unknown,selectedGatewaySent,vippsContract,vippsModalAccessible:!!vippsModalAccessible,keypadTouchTargets,phoneGuard,keypadAndEnterSafe,completedNumberSafe,enterSafe,duplicateSendBlocked,countdown,countdownsUnique,countdownBothTick,autoEarlyPoll,pendingCloseSafe:!!pendingCloseSafe,pendingEscapeSafe:!!pendingEscapeSafe,paymentOpenerFocused,pendingReopened,pendingOpenerRestored,pendingDialogPreserved,statusDuplicateBlocked,cancelDuplicateBlocked,earlyPaymentCartRecovery,terminalRejected,knownFailureRecoverable,cancelCapture,checkoutError,uncertainNoRetry,unavailableExplained,ledger,draftKept,revisionSent,dirtyGuardStayedOpen,editorClosed,onlineBlocked,dialogClosed:document.querySelector('#sales-dialog').hidden,noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
+   const results={fallbackWorks,fallbackRestored,deniedFallback,fallbackEscapeCleared,nativeOn,nativeExitCleared,belowBlocked,exactAllowed,typedChange,denominationBelowBlocked,denominationChange,restored,nextBlocked,nextCustomerWorks,unknown,selectedGatewaySent,vippsContract,vippsModalAccessible:!!vippsModalAccessible,keypadTouchTargets,phoneGuard,keypadAndEnterSafe,completedNumberSafe,enterSafe,duplicateSendBlocked,countdown,countdownsUnique,countdownBothTick,autoEarlyPoll,pendingCloseSafe:!!pendingCloseSafe,pendingEscapeSafe:!!pendingEscapeSafe,paymentOpenerFocused,pendingReopened,pendingOpenerRestored,pendingDialogPreserved,statusDuplicateBlocked,cancelDuplicateBlocked,earlyPaymentCartRecovery,terminalRejected,knownFailureRecoverable,cancelCapture,checkoutError,uncertainNoRetry,unavailableExplained,ledger,draftKept,revisionSent,productEditorOpen,productSaveAvailable,onlineBlocked,dialogClosed:document.querySelector('#sales-dialog').hidden,noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
     return {passed:Object.values(results).every(Boolean),reason:'fullscreen fallback/native exit, cash, gateway identity, Vipps countdown/status/late capture, unavailable reasons and existing admin flows',width:innerWidth,results};
 })()`;
 

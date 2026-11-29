@@ -235,6 +235,35 @@ const checks = `(async()=>{
   check(editor.getFields().length===(type==='sales_product'?0:1),'Invented customization fields in '+type);
   if(type==='reservation_service')check(editor.getFields()[0].field_label==='Kvadratmeter','Existing custom service field lost');
  }
+ for(const type of ['event','rental_object','membership_plan','sales_product','reservation_service']){
+  const host=document.createElement('div');host.id='batch-'+type;document.body.append(host);
+  let commits=0;
+  const editor=mount(host,{entityType:type,entityId:type==='event'?'event-a':'batch-offer',eventLayout:true,onSaved:()=>commits++});
+  await editor.refresh();
+  const original=editor.getFields(),posts=fixtureSaveResults.length,prompts=confirmCount;
+  window.confirmAnswer=false;
+  const label=value=>{const input=host.querySelector('[data-prop="field_label"]');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));};
+  const open=name=>host.querySelectorAll('.event-fields-order-label')[editor.getFields().findIndex(f=>f.field_name===name)].click();
+  host.querySelector('[data-add]').click();const first=editor.getFields().at(-1).field_name;label('Felt A');
+  host.querySelector('[data-add]').click();const removed=editor.getFields().at(-1).field_name;label('Felt B');
+  open(first);label('Endret felt A');
+  host.querySelector('[data-close-field]').click();
+  check(editor.isDirty()&&!host.querySelector('.entity-field-row'),'Back to field list preserves the draft for '+type);
+  host.querySelector('[data-add]').click();const last=editor.getFields().at(-1).field_name;label('Felt C');
+  open(removed);host.querySelector('[data-remove]').click();
+  open(first);
+  check(host.querySelector('[data-prop="field_label"]').value==='Endret felt A','Switching fields lost the edited label for '+type);
+  check(confirmCount===prompts&&fixtureSaveResults.length===posts&&commits===0,'Field edits required confirmation/save/preview refresh for '+type);
+  check(editor.getFields().length===original.length+2&&!editor.getFields().some(f=>f.field_name===removed),'Batch deletion/additions lost for '+type);
+  check(await editor.save(),'Aggregate field save failed for '+type);
+  check(fixtureSaveResults.length===posts+1&&commits===1&&!editor.isDirty(),'Batch did not commit exactly once for '+type);
+  const payload=fixtureSaveResults.at(-1);
+  check(payload.fields.some(f=>f.field_name===first&&f.field_label==='Endret felt A')&&payload.fields.some(f=>f.field_name===last)&&!payload.fields.some(f=>f.field_name===removed),'Saved batch contents wrong for '+type);
+  host.querySelector('[data-add]').click();
+  check(!editor.confirmClose()&&editor.isDirty(),'Closing editor must protect entire unsaved batch for '+type);
+  window.confirmAnswer=true;
+  check(editor.confirmClose()&&!editor.isDirty()&&editor.getFields().length===payload.fields.length,'Confirmed discard did not restore saved batch for '+type);
+ }
  check(window.testErrors.length===0,'no browser errors: '+window.testErrors.join('; '));
  return {passed:true,width:visualViewport.width};
 })()`;

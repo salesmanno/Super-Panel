@@ -77,7 +77,7 @@
         host.innerHTML = `<section class="entity-fields-editor${options.rentalLayout === true ? ' entity-fields-editor-rental' : ''}${options.eventLayout === true ? ' entity-fields-editor-event' : ''}" aria-label="Skjemafelt">
             <div class="entity-fields-head">
                 <div><span class="entity-fields-kicker">Deltakerinformasjon</span><h6 class="mb-1">Skjemafelt</h6>
-                <p class="small text-muted mb-0">Feltene følger ${options.entityType === 'reservation_service' ? 'denne timebestillingstjenesten' : `dette ${options.entityType === 'event' ? 'arrangementet' : options.entityType === 'sales_product' ? 'produktet' : options.entityType === 'membership_plan' ? 'medlemskapet' : 'utleieobjektet'}`}.</p></div>
+                <p class="small text-muted mb-0">Feltene følger ${options.entityType === 'reservation_service' ? 'denne timebestillingstjenesten' : `dette ${options.entityType === 'event' ? 'arrangementet' : options.entityType === 'sales_product' ? 'produktet' : options.entityType === 'membership_plan' ? 'medlemskapet' : 'utleieobjektet'}`}. Gjør flere feltendringer og lagre dem samlet.</p></div>
                 <div class="entity-fields-presets"><label class="visually-hidden" for="${host.id}-preset">Forhåndsoppsett</label>
                     <select class="form-select form-select-sm" id="${host.id}-preset" data-preset disabled><option value="">Forhåndsoppsett</option></select>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-apply-preset disabled>Bruk</button>
@@ -91,8 +91,8 @@
             <div data-fields-list aria-live="polite"><div class="entity-fields-loading"><span class="entity-skeleton"></span><span class="entity-skeleton"></span></div></div>
             <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                 <button type="button" class="btn btn-sm btn-outline-primary" data-add disabled>Legg til felt</button>
-                  <button type="button" class="btn btn-sm btn-primary ms-auto" data-save disabled>${options.createMode ? 'Behold feltendringer' : 'Lagre skjemafelt'}</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary" data-close-field hidden>Lukk feltredigering</button>
+                  <button type="button" class="btn btn-sm btn-primary ms-auto" data-save disabled>${options.createMode ? 'Behold feltendringer' : 'Lagre alle feltendringer'}</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" data-close-field hidden>Tilbake til feltlisten</button>
                 <span class="small ms-auto" data-fields-status role="status" aria-live="polite"></span>
             </div>
         </section>`;
@@ -108,7 +108,6 @@
         };
         const openField = name => {
             if (busy || loading || selectedName === name) return;
-            if (selectedName && dirty && !confirmClose()) return;
             if (!fields.some(field => field.field_name === name)) {
                 const definition = presets[0]?.fields.find(field => field.field_name === name);
                 if (!definition) return;
@@ -120,7 +119,13 @@
             render();
             host.querySelector('[data-prop="field_label"]')?.focus();
         };
-        host.querySelector('[data-close-field]').addEventListener('click', confirmClose);
+        // Only leaving the whole editor may discard a draft. Field navigation
+        // keeps the same in-memory collection until one explicit aggregate save.
+        host.querySelector('[data-close-field]').addEventListener('click', () => {
+            if (busy || loading) return;
+            selectedName=null;
+            render();
+        });
         const render = () => {
             const list = host.querySelector('[data-fields-list]');
             if (options.entityType==='event') fields.forEach(field=>{
@@ -389,7 +394,6 @@
         host.querySelector('[data-apply-preset]').addEventListener('click', applyPreset);
         host.querySelector('[data-add]').addEventListener('click', () => {
             if (busy || loading) return;
-            if (selectedName && dirty && !confirmClose()) return;
             fields.push(normalize({field_name: `custom_${Date.now()}_${fields.length}`, field_label: 'Nytt felt', field_type: 'text', is_visible: true}, fields.length));
             selectedName=fields[fields.length-1].field_name;
             dirty = true;
