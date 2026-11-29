@@ -408,6 +408,50 @@
 .portal-wpreview .pwp-service-navigation button { display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border:1px solid #cadbe4;border-radius:50%;background:#fff;color:#25485c;font:26px/1 system-ui;cursor:pointer; }
 .portal-wpreview .pwp-service-navigation button:hover { background:#e5eef4; }
 .portal-wpreview .pwp-service-navigation :is(button,select):focus-visible { outline:2px solid #3976ac;outline-offset:2px; }
+
+/* The product editor is reparented into the shared preview dialog. Give it a
+   bounded flex column so only its form body scrolls and its save actions remain visible. */
+.portal-wpreview #pwp-dialog.pwp-sales-product-open #pwp-dialog-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+.portal-wpreview #pwp-dialog.pwp-sales-product-open #pwp-dialog-body > .pwp-sales-surface {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+}
+.portal-wpreview #pwp-dialog #sales-dialog.sales-product-dialog {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+}
+.portal-wpreview #pwp-dialog #sales-dialog.sales-product-dialog .sales-dialog-card {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+}
+.portal-wpreview #pwp-dialog #sales-dialog.sales-product-dialog .sales-dialog-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.portal-wpreview #pwp-dialog #sales-dialog.sales-product-dialog .sales-dialog-foot {
+    flex: 0 0 auto;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
 .portal-wpreview .pwp-service-navigation :disabled { opacity:.45;cursor:wait; }
 .portal-wpreview .pwp-surface-tabs {
     display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;

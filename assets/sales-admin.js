@@ -2,7 +2,13 @@
   'use strict';
   const root = document.getElementById('sales-admin');
   if (!root) return;
-  const $ = (selector, scope = root) => scope.querySelector(selector);
+  // PortalWorkspace reparents this existing dialog outside #sales-admin.
+  // Keep addressing the same controls after the move, not an empty former host.
+  const salesDialog = document.getElementById('sales-dialog');
+  const $ = (selector, scope = root) => scope.querySelector(selector) ||
+    (scope === root && salesDialog
+      ? (salesDialog.matches(selector) ? salesDialog : salesDialog.querySelector(selector))
+      : null);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl = value => {
     if (typeof value !== 'string' || !value.trim()) return '';
@@ -54,19 +60,25 @@
   const paymentKey = m => m.method_type==='cash'?'cash':m.id;
   const selectedPayment = () => usableMethods().find(m=>m.method_type===state.selectedMethod && (m.method_type==='cash' || m.id===state.selectedGatewayId));
   let previewDialogClosing = false;
+  salesDialog?.addEventListener('click',event=>{
+    if(!root.contains(salesDialog) && event.target.closest('[data-close-dialog]'))closeDialog();
+  });
   function modal(title, content, opts = {}) {
     if (state.dialog?.kind === 'fields' && !closeFields()) return false;
     const dialog = $('#sales-dialog'); if(dialog.hidden)state.lastFocus = document.activeElement;
+    dialog.classList.toggle('sales-product-dialog',opts.kind==='product');
     $('#sales-dialog-title').textContent = title; $('#sales-dialog-kicker').textContent = opts.kicker || 'Salgsrom';
     $('#sales-dialog-body').innerHTML = content; $('#sales-dialog-foot').innerHTML = opts.footer || '';
     dialog.hidden = false; document.body.classList.add('sales-dialog-open'); state.dialog = opts;
     if (opts.kind==='product' && document.body.classList.contains('portal-wpreview') && window.PortalWorkspace) {
       document.body.classList.remove('sales-dialog-open');
+      const previewHost=document.getElementById('pwp-dialog');
+      previewHost?.classList.add('pwp-sales-product-open');
       if (!window.PortalWorkspace.show(dialog,title,{
         className:'sales-admin pwp-sales-surface',
         beforeClose:()=>!$('#sales-save-product')?.disabled && !state.checkoutSubmitting && !state.cancelSubmitting && (state.dialog?.kind!=='fields' || closeFields()),
-        onClose:()=>{previewDialogClosing=true;try{closeDialog(true);}finally{previewDialogClosing=false;dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');}}
-      })) { dialog.hidden=true;return false; }
+        onClose:()=>{previewDialogClosing=true;try{closeDialog(true);}finally{previewDialogClosing=false;previewHost?.classList.remove('pwp-sales-product-open');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');}}
+      })) { dialog.hidden=true;dialog.classList.remove('sales-product-dialog');previewHost?.classList.remove('pwp-sales-product-open');return false; }
       dialog.setAttribute('role','group');dialog.removeAttribute('aria-modal');
     }
     const initial = dialog.querySelector('[data-initial-focus]') || dialog.querySelector('.sales-dialog-close') || dialog.querySelector('.sales-dialog-card');
@@ -77,6 +89,7 @@
     if(state.checkoutSubmitting || state.cancelSubmitting)return false;
     if (!force && state.dialog?.kind === 'fields' && !closeFields()) return;
     const dialog = $('#sales-dialog'); dialog.hidden = true; document.body.classList.remove('sales-dialog-open'); state.dialog = null;
+    dialog.classList.remove('sales-product-dialog');
     state.productController?.abort(); state.productController = null;
     state.lastFocus?.focus?.();
   }
@@ -310,6 +323,15 @@
   function productForm(product = null) {
     const p = product || {};
     const visibility = ['kiosk','online','both'].includes(p.visibility) ? p.visibility : 'kiosk';
+    const sourceImages = Array.isArray(p.images) && p.images.length
+      ? p.images
+      : (p.img_product ? [{image_url:p.img_product,alt_text:'',is_primary:1,sort_order:0}] : []);
+    let galleryImages = sourceImages.slice(0,12).map((image,index)=>({
+      image_url:String(image?.image_url || ''), alt_text:String(image?.alt_text || ''),
+      is_primary:Number(image?.is_primary)===1 || image?.is_primary===true,
+      sort_order:Number.isFinite(Number(image?.sort_order))?Number(image.sort_order):index
+    }));
+    if(galleryImages.length && !galleryImages.some(image=>image.is_primary))galleryImages[0].is_primary=true;
     const localDateTime = value => {
       if(!value)return '';
       const d=new Date(String(value).replace(' ','T'));
@@ -320,8 +342,8 @@
     const body = `<form id="sales-product-form" class="sales-product-form">
       <label class="sales-span">Produktnavn <input class="form-control" name="name" required maxlength="180" value="${esc(p.name)}" autocomplete="off"></label>
       <div class="sales-form-grid"><label>${state.taxRegistered?'Salgspris inkl. MVA':'Salgspris'} <div class="input-group"><input class="form-control" name="selling_price" type="number" min="0" step=".01" required value="${esc(p.selling_price ?? (Number(p.price_minor||0)/100||''))}"><span class="input-group-text">kr</span></div></label><label>Kostpris <div class="input-group"><input class="form-control" name="cost_price" type="number" min="0" step=".01" value="${esc(p.cost_price ?? '')}"><span class="input-group-text">kr</span></div></label>${product ? '' : '<label>Startbeholdning<input class="form-control" name="stock_quantity" type="number" min="0" step="1" value="0"></label>'}</div>
-      <details class="sales-form-details"><summary>Flere produktoplysninger</summary><div class="sales-form-grid"><label class="sales-span">Beskrivelse<textarea class="form-control" name="description" rows="2">${esc(p.description)}</textarea></label><label>Bildeadresse<input class="form-control" type="url" name="img_product" placeholder="https://…" value="${esc(p.img_product)}" autocomplete="off"></label><label>Enhet<input class="form-control" name="unit" value="${esc(p.unit || 'stk.')}"></label><label>Varsel ved lav beholdning<input class="form-control" name="reorder_level" type="number" min="0" step="1" value="${esc(p.reorder_level ?? '')}"></label><label>Lavlagergrense<input class="form-control" name="low_stock_threeshold" type="number" min="0" step="1" value="${esc(p.low_stock_threeshold ?? '')}"></label><label>Rabatt (%)<input class="form-control" name="discount_percent" type="number" min="0" max="100" step=".01" value="${esc(p.discount_percent ?? '')}"></label><label>Rabatt starter<input class="form-control" name="discount_starts_at" type="datetime-local" value="${esc(localDateTime(p.discount_starts_at))}"></label><label>Rabatt slutter<input class="form-control" name="discount_ends_at" type="datetime-local" value="${esc(localDateTime(p.discount_ends_at))}"></label></div></details>
-      <label>Synlighet<select class="form-select" name="visibility"><option value="kiosk" ${visibility==='kiosk'?'selected':''}>Kasse og kiosk</option><option value="online" ${visibility==='online'?'selected':''}>Nettbutikk</option><option value="both" ${visibility==='both'?'selected':''}>Kasse og nettbutikk</option></select></label>
+      <details class="sales-form-details"><summary>Flere produktoplysninger</summary><div class="sales-form-grid"><label class="sales-span">Beskrivelse<textarea class="form-control" name="description" rows="2">${esc(p.description)}</textarea></label><section class="sales-gallery sales-span" aria-labelledby="sales-gallery-heading"><div class="sales-gallery-head"><div><strong id="sales-gallery-heading">Produktbilder</strong><small>Velg hovedbilde, sorter bildene og legg til alternativ tekst. Maks 12 bilder.</small></div><button type="button" class="btn btn-sm btn-outline-primary" id="sales-gallery-add" ${galleryImages.length>=12?'disabled':''}>Legg til bilde</button></div><div id="sales-gallery-list"></div></section><input type="hidden" data-sales-legacy-image-mirror value="${esc(p.img_product || '')}"><label>Enhet<input class="form-control" name="unit" value="${esc(p.unit || 'stk.')}"></label><label>Varsel ved lav beholdning<input class="form-control" name="reorder_level" type="number" min="0" step="1" value="${esc(p.reorder_level ?? '')}"></label><label>Lavlagergrense<input class="form-control" name="low_stock_threeshold" type="number" min="0" step="1" value="${esc(p.low_stock_threeshold ?? '')}"></label><label>Rabatt (%)<input class="form-control" name="discount_percent" type="number" min="0" max="100" step=".01" value="${esc(p.discount_percent ?? '')}"></label><label>Rabatt starter<input class="form-control" name="discount_starts_at" type="datetime-local" value="${esc(localDateTime(p.discount_starts_at))}"></label><label>Rabatt slutter<input class="form-control" name="discount_ends_at" type="datetime-local" value="${esc(localDateTime(p.discount_ends_at))}"></label></div></details>
+      <label>Synlighet<select class="form-select" name="visibility"><option value="kiosk" ${visibility==='kiosk'?'selected':''}>Kasse</option><option value="online" ${visibility==='online'?'selected':''}>Nett</option><option value="both" ${visibility==='both'?'selected':''}>Kasse og nett</option></select></label>
       <div class="sales-form-grid"><label class="sales-check"><input type="checkbox" name="is_active" ${p.id ? Number(p.is_active)?'checked':'' : 'checked'}> Aktiv</label></div>
       ${tax}
       ${product ? `<section class="sales-code-panel"><div><span class="sales-kicker">Systemgenerert · skrivebeskyttet</span><div class="sales-code-row"><span>SKU</span><code>${esc(p.sku || 'Opprettes ved lagring')}</code><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="${esc(p.sku || '')}" ${p.sku?'':'disabled'}>Kopier</button></div><div class="sales-code-row"><span>Strekkode</span><code>${esc(p.barcode || 'Opprettes ved lagring')}</code><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="${esc(p.barcode || '')}" ${p.barcode?'':'disabled'}>Kopier</button></div></div>${p.id?`<img class="sales-barcode" src="/api/sales_barcode.php?product_id=${encodeURIComponent(p.id)}" alt="Code 128 strekkode for ${esc(p.name)}" loading="lazy">`:''}<button type="button" class="btn btn-sm btn-outline-primary" data-print-barcode="${esc(p.id || '')}" ${p.id?'':'disabled'}>Skriv ut etikett</button></section>
@@ -330,6 +352,50 @@
     </form>`;
     modal(product ? 'Rediger produkt' : 'Nytt produkt',body,{kind:'product',footer:`${product?'<button type="button" class="btn btn-outline-danger me-auto" id="sales-remove-product">Fjern produkt</button>':''}<button type="button" class="btn btn-outline-secondary" data-close-dialog>Avbryt</button><button type="button" class="btn btn-primary" id="sales-save-product">${product?'Lagre endringer':'Opprett produkt'}</button>`});
     const form = $('#sales-product-form');
+    const renderGallery = () => {
+      const host=$('#sales-gallery-list');
+      if(!host)return;
+      host.innerHTML=galleryImages.length?galleryImages.map((image,index)=>`<article class="sales-gallery-item" data-gallery-index="${index}">
+        <div class="sales-gallery-item-top"><span class="sales-gallery-number">Bilde ${index+1}${image.is_primary?' · Hovedbilde':''}</span><div class="sales-gallery-actions">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-gallery-up="${index}" aria-label="Flytt bilde ${index+1} opp" ${index===0?'disabled':''}>Opp</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-gallery-down="${index}" aria-label="Flytt bilde ${index+1} ned" ${index===galleryImages.length-1?'disabled':''}>Ned</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" data-gallery-remove="${index}" aria-label="Fjern bilde ${index+1}">Fjern</button></div></div>
+        <label class="sales-gallery-url">Bildeadresse<input class="form-control" type="text" inputmode="url" data-portal-image-module="sales" data-gallery-url="${index}" placeholder="https://… eller /bilder/produkt.jpg" value="${esc(image.image_url)}" autocomplete="url" aria-label="Bildeadresse ${index+1}"></label>
+        <label class="sales-gallery-alt">Alternativ tekst <span class="sales-muted">(valgfritt)</span><input class="form-control" type="text" maxlength="255" data-gallery-alt="${index}" value="${esc(image.alt_text)}" aria-label="Alternativ tekst for bilde ${index+1}"></label>
+        <label class="sales-gallery-primary"><input type="radio" name="sales-gallery-primary" data-gallery-primary="${index}" ${image.is_primary?'checked':''} aria-label="Bruk bilde ${index+1} som hovedbilde"> Hovedbilde</label>
+      </article>`).join(''):'<div class="sales-gallery-empty">Ingen produktbilder ennå. Legg til et bilde eller skriv inn en bildeadresse.</div>';
+      $('#sales-gallery-add').disabled=galleryImages.length>=12;
+      window.SharedImageUpload?.scan(host);
+    };
+    renderGallery();
+    const syncGallery = () => {
+      form.querySelectorAll('[data-gallery-url]').forEach(input=>{const image=galleryImages[Number(input.dataset.galleryUrl)];if(image)image.image_url=input.value.trim();});
+      form.querySelectorAll('[data-gallery-alt]').forEach(input=>{const image=galleryImages[Number(input.dataset.galleryAlt)];if(image)image.alt_text=input.value;});
+      const primary=form.querySelector('[data-gallery-primary]:checked');
+      if(primary)galleryImages.forEach((image,index)=>image.is_primary=index===Number(primary.dataset.galleryPrimary));
+    };
+    $('#sales-gallery-add').addEventListener('click',()=>{
+      if(galleryImages.length>=12)return;
+      if((window.SharedImageUpload?.getPendingControls(form)||[]).length){errorBox.hidden=false;errorBox.textContent='Fullfør eller løs bildeopplastingen før du endrer bilderekkefølgen. Utkastet er beholdt.';return;}
+      syncGallery();
+      galleryImages.push({image_url:'',alt_text:'',is_primary:galleryImages.length===0,sort_order:galleryImages.length});
+      renderGallery();
+      const input=form.querySelector(`[data-gallery-url="${galleryImages.length-1}"]`);input?.focus();
+    });
+    $('#sales-gallery-list').addEventListener('input',syncGallery);
+    $('#sales-gallery-list').addEventListener('change',syncGallery);
+    $('#sales-gallery-list').addEventListener('click',event=>{
+      const remove=event.target.closest('[data-gallery-remove]'),up=event.target.closest('[data-gallery-up]'),down=event.target.closest('[data-gallery-down]');
+      if(remove||up||down){
+        if((window.SharedImageUpload?.getPendingControls(form)||[]).length){errorBox.hidden=false;errorBox.textContent='Fullfør eller løs bildeopplastingen før du endrer bilderekkefølgen. Utkastet er beholdt.';return;}
+      }
+      if(remove){syncGallery();const index=Number(remove.dataset.galleryRemove);galleryImages.splice(index,1);if(galleryImages.length&&!galleryImages.some(image=>image.is_primary))galleryImages[0].is_primary=true;renderGallery();}
+      if(up||down){syncGallery();const index=Number((up||down).dataset[up?'galleryUp':'galleryDown']),next=index+(up?-1:1);if(next<0||next>=galleryImages.length)return;[galleryImages[index],galleryImages[next]]=[galleryImages[next],galleryImages[index]];renderGallery();form.querySelector(`[data-gallery-url="${next}"]`)?.focus();}
+    });
+    form.addEventListener('invalid',event=>{
+      const details=event.target.closest('details');
+      if(details){details.open=true;const errorBox=$('#sales-product-error');errorBox.hidden=false;errorBox.textContent='Et felt lenger ned i produktopplysningene må rettes. Seksjonen er åpnet, og utkastet er beholdt.';window.setTimeout(()=>event.target.focus(),0);}
+    },true);
     if (state.taxRegistered) {
       const taxClass=form.elements.tax_class,rate=form.elements.tax_rate,taxable=form.elements.item_taxable;
       taxClass.value=product?.tax_class || 'standard';
@@ -347,14 +413,28 @@
       });
     }
     $('#sales-save-product').addEventListener('click', async () => {
-      if (!form.reportValidity()) return;
       const button = $('#sales-save-product'), errorBox = $('#sales-product-error');
+      const uploader=window.SharedImageUpload;
+      const blocked=uploader?.getPendingControls(form) || [];
+      if(blocked.length){
+        errorBox.hidden=false;errorBox.textContent=blocked.some(record=>record.state==='pending')?'Vent til bildeopplastingen er ferdig før du lagrer. Utkastet er beholdt.':'En bildeopplasting feilet. Prøv på nytt, fjern feilen eller skriv inn en bildeadresse manuelt før du lagrer.';
+        blocked[0].container.scrollIntoView({behavior:'smooth',block:'center'});blocked[0].pickButton.focus({preventScroll:true});return;
+      }
+      syncGallery();
+      const images=galleryImages.map((image,index)=>({...image,sort_order:index})).filter(image=>image.image_url);
+      if(images.length>12){errorBox.hidden=false;errorBox.textContent='Et produkt kan ha maksimalt 12 bilder.';return;}
+      if(images.some(image=>!safeUrl(image.image_url))){errorBox.hidden=false;errorBox.textContent='Kontroller bildeadressene. Bruk en gyldig HTTP- eller HTTPS-adresse.';form.querySelector('[data-gallery-url]')?.focus();return;}
+      if(images.length&&!images.some(image=>image.is_primary))images[0].is_primary=true;
+      if (!form.reportValidity()) return;
       if (state.dialog?.kind === 'fields' && (state.dialog.instance?.isBusy?.() || state.dialog.instance?.isDirty?.())) {
         errorBox.hidden=false;
         errorBox.textContent='Lagre eller lukk skjemafeltredigeringen før du lagrer produktet. Utkastene er beholdt.';
         return;
       }
       const fd = new FormData(form), payload = Object.fromEntries(fd.entries());
+      delete payload['sales-gallery-primary'];
+      payload.images=images.map((image,index)=>({image_url:image.image_url,alt_text:image.alt_text,is_primary:image.is_primary?1:0,sort_order:index}));
+      payload.img_product=images.find(image=>image.is_primary)?.image_url || '';
       ['is_active','item_taxable'].forEach(key => payload[key] = fd.has(key) ? 1 : 0);
       ['selling_price','cost_price','stock_quantity','tax_rate','reorder_level','low_stock_threeshold','discount_percent'].forEach(key => {
         if(payload[key]===undefined)return;

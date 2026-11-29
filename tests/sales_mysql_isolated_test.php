@@ -61,6 +61,8 @@ try {
         "CREATE TABLE unified_ledger(id CHAR(36) PRIMARY KEY,order_id VARCHAR(100),company_id CHAR(36),module_source VARCHAR(50),item_type VARCHAR(50),source_id CHAR(36),item_name VARCHAR(255),quantity INT,selling_price DECIMAL(10,2),cost_price DECIMAL(10,2),customer_id CHAR(36),payment_method VARCHAR(50),payment_status VARCHAR(50),status VARCHAR(50),transaction_date DATETIME,transaction_type VARCHAR(20),category VARCHAR(100),metadata JSON)",
     ];
     foreach($ddl as $sql)$setup->exec($sql);
+    $setup->exec("CREATE TABLE sales_product_images(id CHAR(36) PRIMARY KEY,product_id CHAR(36),company_id CHAR(36),
+        image_url VARCHAR(500),alt_text VARCHAR(255),sort_order INT,is_primary TINYINT,created_at DATETIME)");
     $attachment=file_get_contents($root.'/attached_assets/Pasted-Jeg-vil-at-du-n-skal-se-p-sales-modulen-Denne-har-aller_1792017775339.txt');
     foreach(['sales_products','sales_cart','sales_cart_items'] as $table) {
         salesAssert((bool)preg_match('/CREATE TABLE '.preg_quote($table,'/').' \\(.*?ENGINE=InnoDB[^;]*;/s',$attachment,$match),'Fixture DDL found: '.$table);
@@ -213,6 +215,8 @@ try {
         $receipt=$sales->checkout(['revision'=>$cart['revision'],'expected_total_minor'=>$cart['total_minor'],
             'payment_method'=>'cash','received_minor'=>$cart['total_minor']])['order'];
         salesAssert($receipt['items'][0]['form_data']['area']==='120' && $receipt['items'][0]['form_answers'][0]['label']==='Kvadratmeter','Paid order retains answer values and readable labels');
+        require_once $root.'/tests/sales_product_image_cases.php';
+        salesProductImageCases($sales,$setup,$base);
         echo "Sales catalog: no payment requirement, online edits, shared field creation/editing, stale protection, atomic rollback and checkout configuration separation passed\n";
         return;
     }

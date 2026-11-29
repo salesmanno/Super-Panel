@@ -4,6 +4,7 @@ declare(strict_types=1);
 /** Explicit portal coverage; session history and full email logs are not audit resources. */
 function tenantAuditResourceSpec(string $table): ?array {
     if ($table === 'output_products') return ['module'=>'settings','fields'=>['promotional_service','promoted_service_name']];
+    if ($table === 'sales_product_images') return ['module'=>'sales','fields'=>['id','product_id','image_url','alt_text','sort_order','is_primary']];
     $exact = [
         'tenant_companies' => 'settings', 'tenant_staff' => 'access', 'tenant_admins' => 'access',
         'tenant_admin_modules' => 'access', 'tenant_staff_modules' => 'access',

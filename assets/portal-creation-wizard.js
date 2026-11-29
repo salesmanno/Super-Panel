@@ -57,7 +57,7 @@
             {title:'Produkt',fields:[field('name','Produktnavn','text',{required:true,maxlength:180}),field('selling_price','Salgspris (NOK)','number',{required:true,min:0,step:'.01'}),
                 field('cost_price','Kostpris (NOK)','number',{min:0,step:'.01'}),field('stock_quantity','Startbeholdning','number',{min:0,step:1}),
                 field('description','Beskrivelse','textarea',{wide:true}),field('img_product','Bildeadresse','url'),field('unit','Enhet','text'),
-                field('visibility','Synlighet','select',{required:true,options:[['kiosk','Kiosk'],['online','Nettbutikk'],['both','Kiosk og nettbutikk']]}),
+                field('visibility','Synlighet','select',{required:true,options:[['kiosk','Kasse'],['online','Nett'],['both','Kasse og nett']]}),
                 field('is_active','Aktiv','checkbox',{checked:true})]},
             {title:'Lager, rabatt og avgift',fields:[field('reorder_level','Varsel ved lav beholdning','number',{min:0,step:1}),
                 field('low_stock_threeshold','Lavlagergrense','number',{min:0,step:1}),field('discount_percent','Rabatt (%)','number',{min:0,max:100,step:'.01'}),

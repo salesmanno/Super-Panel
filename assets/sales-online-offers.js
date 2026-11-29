@@ -95,9 +95,9 @@
         const price = effectivePrice(product);
         const list = Math.max(0, Number(product.selling_price) || 0);
         const discounted = Number.isFinite(Number(product.price_minor)) && price < list;
-        const privateLabel = visibility === 'kiosk' ? 'Kasse og kiosk' : visibility === 'both' ? 'Nett og kiosk' : 'Kun nett';
+        const privateLabel = visibility === 'kiosk' ? 'Kasse' : visibility === 'both' ? 'Kasse og nett' : 'Nett';
         const inactiveLabel = active ? '' : '<span class="soo-card-state">Inaktiv · vises ikke offentlig</span>';
-        const visibilityLabel = publicVisibility ? (visibility === 'both' ? 'Nett og kiosk' : 'Nett') : 'Kiosk · ikke offentlig';
+        const visibilityLabel = publicVisibility ? (visibility === 'both' ? 'Kasse og nett' : 'Nett') : 'Kasse · ikke offentlig';
         return `<button class="soo-product${active && publicVisibility ? '' : ' is-nonpublic'}" type="button" data-soo-product="${esc(product.id)}" aria-label="Rediger ${esc(product.name || 'vare')}">
             <span class="soo-product-image">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : '<span class="soo-image-placeholder" aria-hidden="true"><span></span></span>'}
                 <span class="soo-image-tag">${esc(privateLabel)}</span></span>
@@ -152,7 +152,7 @@
             <nav class="soo-site-nav" data-position="${navPosition}" aria-label="Simulert nettmeny"><span>Hjem</span><span>Om klubben</span><span class="is-current">Varetilbud</span></nav>
             <div class="soo-catalog-inner">
                 <div class="soo-catalog-intro"><div><span class="soo-section-label">${esc(name)}</span><h3>Varetilbud</h3><p>Varer fra klubben, presentert i den merkede tjenesten.</p></div><span class="soo-admin-stamp">Administrativ visning</span></div>
-                ${visible.length ? `<div class="soo-product-grid">${visible.map(productCard).join('')}</div>` : `<div class="soo-filter-empty"><strong>Ingen nettvarer å vise.</strong><span>${showHidden.checked ? 'Ingen produkter er tilgjengelige.' : 'Vis kioskvarer og inaktive varer for å redigere øvrige produkter.'}</span></div>`}
+                ${visible.length ? `<div class="soo-product-grid">${visible.map(productCard).join('')}</div>` : `<div class="soo-filter-empty"><strong>Ingen nettvarer å vise.</strong><span>${showHidden.checked ? 'Ingen produkter er tilgjengelige.' : 'Vis kassevarer og inaktive varer for å redigere øvrige produkter.'}</span></div>`}
                 <footer class="soo-catalog-foot"><span>Forhåndsvisning for administrator</span><span>${visible.length} ${visible.length === 1 ? 'vare' : 'varer'}</span></footer>
             </div>`;
         previewEl.classList.toggle('soo-phone-view', viewport === 'phone');

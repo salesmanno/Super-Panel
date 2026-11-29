@@ -446,6 +446,52 @@ body.sales-fullscreen-open {overflow:hidden}
   box-shadow:0 2px 0 rgba(22,59,92,.035);
 }
 .sales-admin .sales-product-grid {align-content:start}
+
+/* Product image gallery — aligned with the compact teal sales editor. */
+.sales-admin .sales-gallery {grid-column:1/-1;min-width:0;border:1px solid var(--sale-line);border-radius:10px;padding:.75rem;background:#f8fbfa}
+.sales-admin .sales-gallery-head,.sales-admin .sales-gallery-item-top {display:flex;justify-content:space-between;align-items:center;gap:.65rem}
+.sales-admin .sales-gallery-head>div {display:flex;flex-direction:column;gap:.15rem}
+.sales-admin .sales-gallery-head strong {font-size:.84rem}
+.sales-admin .sales-gallery-head small {color:var(--sale-muted);font-size:.7rem}
+.sales-admin .sales-gallery-item {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:.55rem .75rem;align-items:end;margin-top:.65rem;padding:.65rem;border:1px solid #dce7e6;border-radius:9px;background:#fff}
+.sales-admin .sales-gallery-item>.shared-image-upload {grid-column:1/-1}
+.sales-admin .sales-gallery-item-top {grid-column:1/-1;padding-bottom:.4rem;border-bottom:1px solid #edf1f1}
+.sales-admin .sales-gallery-number {font-size:.74rem;font-weight:750;color:var(--sale-ink)}
+.sales-admin .sales-gallery-actions {display:flex;gap:.3rem}
+.sales-admin .sales-gallery-item label {display:flex;flex-direction:column;gap:.28rem;min-width:0;font-size:.72rem;font-weight:700}
+.sales-admin .sales-gallery-item input {min-width:0;font-size:.79rem}
+.sales-admin .sales-gallery-primary {flex-direction:row!important;align-items:center;white-space:nowrap}
+.sales-admin .sales-gallery-primary input {margin:0}
+.sales-admin .sales-gallery-empty {padding:1rem .5rem;text-align:center;color:var(--sale-muted);font-size:.75rem}
+@media(max-width:767.98px) {
+  .sales-admin .sales-gallery {grid-column:1}
+  .sales-admin .sales-gallery-item {grid-template-columns:minmax(0,1fr)}
+  .sales-admin .sales-gallery-item-top {align-items:flex-start;flex-direction:column}
+  .sales-admin .sales-gallery-actions {flex-wrap:wrap}
+  .sales-admin .sales-gallery-primary {grid-row:auto}
+}
+
+/* Product editor only: keep actions in view while the form content scrolls. */
+.sales-admin .sales-dialog.sales-product-dialog .sales-dialog-card {
+  height:min(92dvh,900px);
+  max-height:min(92dvh,900px);
+  min-height:0;
+}
+.sales-admin .sales-dialog.sales-product-dialog .sales-dialog-body {
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.sales-admin .sales-dialog.sales-product-dialog .sales-dialog-foot {
+  flex:0 0 auto;
+}
+@media(max-width:767.98px) {
+  .sales-admin .sales-dialog.sales-product-dialog .sales-dialog-card {
+    height:94dvh;
+    max-height:94dvh;
+  }
+}
 .sales-admin #sales-search,
 .sales-admin #sales-scanner,
 .sales-admin #sales-admin-search {

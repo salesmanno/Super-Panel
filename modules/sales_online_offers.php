@@ -8,7 +8,7 @@
                 <p>Forhåndsvis og rediger bedriftens varer for nett.</p>
             </div>
             <div class="soo-tools">
-                <label class="soo-hidden-toggle"><input id="soo-show-hidden" type="checkbox"> Vis også kioskvarer og inaktive varer</label>
+                <label class="soo-hidden-toggle"><input id="soo-show-hidden" type="checkbox"> Vis også kassevarer og inaktive varer</label>
                 <div class="soo-viewport" role="group" aria-label="Forhåndsvisningsstørrelse">
                     <button type="button" data-soo-viewport="desktop" aria-pressed="true">Desktop</button>
                     <button type="button" data-soo-viewport="phone" aria-pressed="false">Mobil</button>

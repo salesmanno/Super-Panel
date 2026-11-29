@@ -9,6 +9,7 @@
     const configCache = new Map();
     const inputSelector = [
         'input[data-portal-image-module="reservation"]',
+        'input[data-portal-image-module="sales"]',
         'input[name="img_product"]',
         'input.image-url-input',
         'input[name="event_image_url"]',
@@ -22,6 +23,7 @@
     ].join(',');
     const moduleFor = input => {
         if (input.matches('[data-portal-image-module="reservation"]')) return 'reservation';
+        if (input.matches('[data-portal-image-module="sales"]')) return 'sales';
         if (input.matches('[name="img_product"]')) return 'sales';
         if (input.matches('.image-url-input')) return 'rental';
         if (input.matches('[name="event_image_url"]')) return 'events';

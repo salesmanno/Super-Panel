@@ -7,13 +7,16 @@ trait SalesProducts {
         if (!$row) throw new OutOfBoundsException('Produktet finnes ikke');
         return $row;
     }
-    private function productRevision(array $row): string {
-        ksort($row);return hash('sha256',self::json($row));
+    private function productRevision(array $row,?array $images=null): string {
+        ksort($row);
+        return hash('sha256',self::json(['product'=>$row,'images'=>$images??$this->productImages($row['id'])]));
     }
-    private function productView(array $row): array {
+    private function productView(array $row,?array $images=null): array {
         $hasFields=array_key_exists('_has_fields',$row)?(bool)$row['_has_fields']:null;
         unset($row['_has_fields']);
-        $row['revision']=$this->productRevision($row);
+        $images??=$this->productImages($row['id']);
+        $row['revision']=$this->productRevision($row,$images);
+        $row['images']=$images?:(!empty($row['img_product'])?[['id'=>null,'image_url'=>$row['img_product'],'alt_text'=>'','sort_order'=>0,'is_primary'=>1]]:[]);
         $row['price_minor']=SalesMoney::line($row,1,$this->taxRegistered)['unit_price_minor'];
         $row['has_fields']=$hasFields??(bool)$this->q("SELECT COUNT(*) FROM dynamic_form_fields WHERE company_id=? AND entity_type='sales_product' AND entity_id=? AND field_name<>'__configured' AND is_visible=1",[$this->company,$row['id']])->fetchColumn();
         return $row;
@@ -108,7 +111,12 @@ trait SalesProducts {
     }
     public function productList(): array {
         $rows=$this->q("SELECT p.*,EXISTS(SELECT 1 FROM dynamic_form_fields f WHERE f.company_id=p.company_id AND f.entity_type='sales_product' AND f.entity_id=p.id AND f.is_visible=1) AS _has_fields FROM sales_products p WHERE p.company_id=? ORDER BY p.name,p.id",[$this->company])->fetchAll(PDO::FETCH_ASSOC);
-        return ['products'=>array_map(fn($row)=>$this->productView($row),$rows),
+        $images=[];
+        foreach($this->q('SELECT product_id,id,image_url,alt_text,sort_order,is_primary FROM sales_product_images
+            WHERE company_id=? ORDER BY sort_order,id',[$this->company])->fetchAll(PDO::FETCH_ASSOC) as $image) {
+            $id=$image['product_id'];unset($image['product_id']);$images[$id][]=$image;
+        }
+        return ['products'=>array_map(fn($row)=>$this->productView($row,$images[$row['id']]??[]),$rows),
             'tax_registered'=>$this->taxRegistered,
             'online_product_payment_available'=>$this->onlineProductPaymentAvailable()]+$this->paymentMethods();
     }
@@ -133,6 +141,20 @@ trait SalesProducts {
             if ($row['name']==='') throw new InvalidArgumentException('Produktnavn er påkrevd');
             if (!empty($row['img_product']) && (!preg_match('~^(?:https?://|/(?!/))~',$row['img_product']) || preg_match('/[\x00-\x20]/',$row['img_product'])))
                 throw new InvalidArgumentException('Bruk en gyldig bildeadresse');
+            $images=null;
+            if(array_key_exists('images',$data)) {
+                $images=self::normalizeProductImages($data['images']);
+            } elseif(array_key_exists('img_product',$data) && (!$old || ($old['img_product']??'')!==$row['img_product'])) {
+                // Keep older single-image editors compatible, preserving the other gallery pictures.
+                $images=$old?$this->productImages($row['id']):[];
+                $images=array_values(array_filter($images,static fn($image)=>!(int)$image['is_primary'] && $image['image_url']!==$row['img_product']));
+                if($row['img_product'])array_unshift($images,['image_url'=>$row['img_product'],'alt_text'=>'','is_primary'=>1]);
+                $images=self::normalizeProductImages($images);
+            }
+            if($images!==null) {
+                $primary=array_values(array_filter($images,static fn($image)=>(int)$image['is_primary']===1));
+                $row['img_product']=$primary[0]['image_url']??null;
+            }
             if(!$old && !array_key_exists('selling_price',$data))throw new InvalidArgumentException('Salgspris er påkrevd');
             // Missing optional fields preserve existing/default values. Explicit
             // blanks clear optional numeric values to zero, never the sale price.
@@ -203,6 +225,7 @@ trait SalesProducts {
                 $keys=array_keys($row);
                 $this->q('INSERT INTO sales_products (`'.implode('`,`',$keys).'`) VALUES ('.implode(',',array_fill(0,count($keys),'?')).')',array_values($row));
             }
+            if($images!==null)$this->saveProductImages($row['id'],$images);
             if(!$old || !empty($changes)) {
                 $this->registerProductEvent($old?'product.changed':'product.created',
                     ['product_id'=>$row['id'],'before'=>$old?array_intersect_key($old,$changes):null,'after'=>$old?$changes:$row]);
@@ -245,7 +268,7 @@ trait SalesProducts {
             $ids=array_values(array_unique([$id,...$catalog]));
             foreach($references as $reference) {
                 $table=$reference['TABLE_NAME'];$column=$reference['COLUMN_NAME'];
-                if(in_array($table,['sales_products','output_products'],true))continue;
+                if(in_array($table,['sales_products','output_products','sales_product_images'],true))continue;
                 $quoted=fn(string $v)=>'`'.str_replace('`','``',$v).'`';
                 if($this->q('SELECT 1 FROM '.$quoted($table).' WHERE '.$quoted($column).' IN ('.implode(',',array_fill(0,count($ids),'?')).') LIMIT 1',$ids)->fetchColumn())
                     $retained=true;
@@ -265,6 +288,7 @@ trait SalesProducts {
                 if($retained)$this->q('UPDATE sales_products SET is_active=0,updated_at=NOW() WHERE company_id=? AND id=? AND is_active<>0',[$this->company,$id]);
                 else {
                     $this->q("DELETE FROM dynamic_form_fields WHERE company_id=? AND entity_type='sales_product' AND entity_id=?",[$this->company,$id]);
+                    $this->q('DELETE FROM sales_product_images WHERE company_id=? AND product_id=?',[$this->company,$id]);
                     // Break the source-to-catalogue link before deleting either end.
                     $this->q('UPDATE sales_products SET output_product_id=NULL WHERE company_id=? AND id=?',[$this->company,$id]);
                 }
