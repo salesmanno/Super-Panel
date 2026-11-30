@@ -42,7 +42,7 @@ module.exports = async function chromiumFixture(fixture, checks, widths, options
         const {targetId} = await send('Target.createTarget',{url:'about:blank'});
         const {sessionId} = await send('Target.attachToTarget',{targetId,flatten:true});
         for (const width of widths) {
-            await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+            await send('Emulation.setDeviceMetricsOverride',{width,height:options.height||900,deviceScaleFactor:1,mobile:false},sessionId);
             await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:options.reducedMotion===false?'no-preference':'reduce'}]},sessionId);
             await send('Page.navigate',{url:/^https?:\/\//.test(fixture)?fixture:'file://'+fixture},sessionId);
             await new Promise(resolve => setTimeout(resolve,600));

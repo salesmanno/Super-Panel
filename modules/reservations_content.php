@@ -1,4 +1,9 @@
 <style>
+#createServiceModal:not(.pwp-embedded-modal) { overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y; }
+#createServiceModal:not(.pwp-embedded-modal) .modal-content {
+    max-height:none;overflow:visible;
+}
+#createServiceModal:not(.pwp-embedded-modal) .modal-body { max-height:none;overflow:visible; }
 .service-card {
     border: 1px solid #e9ecef;
     border-radius: 12px;
@@ -824,7 +829,7 @@
     </div>
 </div>
 
-<div class="modal fade" id="createServiceModal" tabindex="-1">
+<div class="modal fade" id="createServiceModal" tabindex="-1" data-bs-backdrop="static">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -901,7 +906,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Tilknytt ansatte</label>
-                        <div id="service-staff-checkboxes" class="border rounded p-2" style="max-height: 150px; overflow-y: auto;">
+                        <div id="service-staff-checkboxes" class="border rounded p-2">
                             <div class="text-muted small">Laster ansatte...</div>
                         </div>
                         <small class="text-muted">Velg hvilke ansatte som kan utføre denne tjenesten</small>

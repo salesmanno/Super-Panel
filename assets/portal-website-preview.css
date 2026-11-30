@@ -391,6 +391,32 @@
 .portal-wpreview #pwp-dialog .pwp-embedded-modal .modal-header { display:none; }
 .portal-wpreview #pwp-dialog .pwp-embedded-modal .modal-body { padding:0;overflow:visible; }
 .portal-wpreview #pwp-dialog .pwp-embedded-modal .modal-footer { margin-top:16px;padding:12px 0 0;background:transparent; }
+/* Embedded service forms share the dialog's one scroll owner. Bootstrap's
+   bounded modal-content/body must not clip the footer after reparenting. */
+.portal-wpreview #pwp-dialog[data-pwp-source-modal="createServiceModal"] #pwp-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+.portal-wpreview #pwp-dialog #createServiceModal,
+.portal-wpreview #pwp-dialog #createServiceModal .modal-dialog,
+.portal-wpreview #pwp-dialog #createServiceModal .modal-content,
+.portal-wpreview #pwp-dialog #createServiceModal .modal-body {
+    display: block;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+}
+.portal-wpreview #pwp-dialog #createServiceModal .modal-content { padding:0;border:0;box-shadow:none; }
+.portal-wpreview #pwp-dialog #createServiceModal .modal-header { display:none; }
+.portal-wpreview #pwp-dialog #createServiceModal .modal-footer {
+    display:flex;
+    padding-bottom:max(16px,env(safe-area-inset-bottom));
+}
 .portal-wpreview #pwp-dialog #sales-dialog { position:static;inset:auto;display:block;padding:0;background:transparent;backdrop-filter:none;overflow:visible; }
 .portal-wpreview #pwp-dialog #sales-dialog .sales-dialog-backdrop,
 .portal-wpreview #pwp-dialog #sales-dialog .sales-dialog-head,

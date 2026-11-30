@@ -178,6 +178,8 @@
                             <button type="button" class="events-event-menu-button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Handlinger for ${esc(event.title || 'arrangement')}"><i class="bi bi-three-dots"></i></button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <li><button type="button" class="dropdown-item" data-event-details="${esc(id)}" aria-expanded="false" aria-controls="events-detail-${esc(id)}"><i class="bi bi-info-circle me-2"></i>Arrangementsdetaljer</button></li>
+                                <li><button type="button" class="dropdown-item" data-event-admin="finance" data-event-id="${esc(id)}"><i class="bi bi-calculator me-2"></i>Inntekter og utgifter</button></li>
+                                <li><button type="button" class="dropdown-item" data-event-admin="notes" data-event-id="${esc(id)}"><i class="bi bi-journal-text me-2"></i>Arrangementsnotater</button></li>
                                 <li><button type="button" class="dropdown-item" data-event-action="edit" data-event-id="${esc(id)}"><i class="bi bi-pencil me-2"></i>Grunnopplysninger</button></li>
                                 <li><button type="button" class="dropdown-item" data-event-action="fields" data-event-id="${esc(id)}"><i class="bi bi-ui-checks me-2"></i>Skjemafelt</button></li>
                                 <li><button type="button" class="dropdown-item" data-event-action="visibility" data-event-id="${esc(id)}" data-active="${asBool(event.is_active) ? '1' : '0'}"><i class="bi bi-eye${asBool(event.is_active) ? '-slash' : ''} me-2"></i>${asBool(event.is_active) ? 'Skjul' : 'Vis'}</button></li>
@@ -687,6 +689,13 @@
             const details = event.target.closest('[data-event-details]');
             if (details) {
                 toggleEventDetails(details.dataset.eventDetails);
+                return;
+            }
+            const adminAction = event.target.closest('[data-event-admin]');
+            if (adminAction) {
+                event.preventDefault();
+                if (!confirmEditorForAction()) return;
+                window.EventCardAdmin?.open(adminAction.dataset.eventId,adminAction.dataset.eventAdmin);
                 return;
             }
             const action = event.target.closest('[data-event-action]');

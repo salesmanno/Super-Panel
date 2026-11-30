@@ -1,0 +1,88 @@
+.eca-shell { color:#263b3a; }
+.eca-panel { width:min(100%,860px);max-height:min(88dvh,900px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce6df;border-radius:16px;background:#f8faf7;box-shadow:0 20px 60px rgba(25,57,47,.18); }
+.eca-header { flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:1.15rem 1.35rem;background:#eef4ed;border-bottom:1px solid #dce6df; }
+.eca-header h2 { margin:.18rem 0 .18rem;color:#244f45;font-size:1.22rem;font-weight:780;letter-spacing:-.035em; }
+.eca-kicker { color:#658576;font-size:.62rem;font-weight:850;letter-spacing:.15em; }
+.eca-event-title { margin:0;color:#74847b;font-size:.8rem;overflow-wrap:anywhere; }
+.eca-close { flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid #d8e3d9;border-radius:9px;background:#f8fbf7;color:#557365; }
+.eca-close:hover { background:#e2eee3;color:#244f45; }
+.eca-close:focus-visible,.eca-panel button:focus-visible,.eca-panel textarea:focus-visible,.eca-panel input:focus-visible,.eca-panel select:focus-visible { outline:3px solid #8db7a2;outline-offset:2px; }
+.eca-body { min-height:0;overflow:auto;padding:clamp(1rem,3vw,1.45rem);overscroll-behavior:contain; }
+.eca-loading { display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;align-items:center;min-height:140px; }
+.eca-loading span { height:68px;border:1px solid #e0e9e1;border-radius:11px;background:linear-gradient(110deg,#eff4ee,#e7eee7,#eff4ee);background-size:200% 100%;animation:eca-skeleton 1.2s ease-in-out infinite alternate; }
+.eca-loading small { grid-column:1/-1;color:#75877c;text-align:center; }
+@keyframes eca-skeleton { to { opacity:.55; } }
+.eca-notes-form,.eca-entry-form { display:grid;gap:.55rem; }
+.eca-panel label { display:block;margin:0;color:#4e6b5d;font-size:.77rem;font-weight:750; }
+.eca-panel label span { color:#87948c;font-weight:500; }
+.eca-textarea,.eca-panel .form-control,.eca-panel .form-select { border-color:#d5e1d7;border-radius:9px;background:#fff;color:#2b4d40; }
+.eca-textarea { min-height:210px;resize:vertical;line-height:1.55; }
+.eca-note-meta { display:flex;justify-content:space-between;gap:.8rem;color:#829087;font-size:.68rem; }
+.eca-over-limit { margin:.25rem 0 0;color:#98633f;font-size:.75rem; }
+.eca-notes-unavailable { margin:.25rem 0 0;padding:.65rem .75rem;border:1px solid #e6d4bf;border-radius:8px;background:#faf3e9;color:#835d3b;font-size:.76rem;line-height:1.45; }
+.eca-footer { display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-top:.65rem;padding-top:.85rem;border-top:1px solid #e0e9e1;color:#829087;font-size:.7rem; }
+.eca-footer .btn { flex:none;min-height:40px;border-color:#356b59;background:#356b59;font-size:.8rem;font-weight:700; }
+.eca-panel .eca-footer button[data-eca-save] { color:#fff!important;background:#356b59!important;border-color:#356b59!important; }
+.eca-panel .eca-footer button[data-eca-save]:hover:not(:disabled),
+.eca-panel .eca-footer button[data-eca-save]:focus-visible { color:#fff!important;background:#244f45!important;border-color:#244f45!important; }
+.eca-footer .btn:disabled { opacity:.55; }
+.eca-message { min-height:0;color:#9b483b;font-size:.77rem; }
+.eca-message:not(:empty) { padding:.55rem .7rem;border:1px solid #ecd4c6;border-radius:8px;background:#fbf3ed; }
+.eca-finance { display:grid;gap:1rem; }
+.eca-summary { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem; }
+.eca-summary > div { min-width:0;display:grid;gap:.24rem;padding:.85rem .9rem;border:1px solid #dfe8df;border-radius:11px;background:#fff; }
+.eca-summary small { color:#829087;font-size:.61rem;font-weight:850;letter-spacing:.1em; }
+.eca-summary strong { color:#315f4e;font-size:clamp(.8rem,2.7vw,1.05rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
+.eca-summary .eca-net { border-color:#c5d9c9;background:#edf4ec; }
+.eca-ledger,.eca-entry-form { padding:1rem;border:1px solid #dfe8df;border-radius:12px;background:#fff; }
+.eca-section-heading { display:flex;align-items:center;justify-content:space-between;margin-bottom:.55rem; }
+.eca-section-heading h3,.eca-entry-form h3 { margin:0;color:#315a4b;font-size:.92rem;font-weight:760; }
+.eca-section-heading p { margin:.16rem 0 0;color:#87938c;font-size:.7rem; }
+.eca-transaction-list { display:grid; }
+.eca-transaction { min-width:0;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:.65rem;padding:.7rem 0;border-top:1px solid #edf1ec; }
+.eca-transaction-mark { width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:#edf4ef;color:#477760; }
+.eca-transaction-mark.is-expense { background:#f6efea;color:#a16d4b; }
+.eca-transaction-copy { min-width:0;display:grid;gap:.18rem; }
+.eca-transaction-copy strong { color:#35584a;font-size:.8rem;overflow-wrap:anywhere; }
+.eca-transaction-copy small { color:#89958e;font-size:.67rem; }
+.eca-amount { font-size:.78rem;font-variant-numeric:tabular-nums;white-space:nowrap; }
+.eca-amount.is-income { color:#3b7959; }
+.eca-amount.is-expense { color:#a06443; }
+.eca-empty { display:grid;justify-items:center;gap:.3rem;padding:1.25rem .5rem;color:#829087;text-align:center; }
+.eca-empty i { color:#71917c;font-size:1.3rem; }
+.eca-empty strong { color:#365d4d;font-size:.83rem; }
+.eca-empty span { font-size:.72rem; }
+.eca-entry-form { display:grid;gap:.55rem; }
+.eca-entry-form h3 { margin-bottom:.15rem; }
+.eca-entry-grid { display:grid;grid-template-columns:1fr 1fr;gap:.65rem; }
+.eca-entry-grid label { display:grid;gap:.3rem; }
+.eca-entry-note { min-height:78px; }
+.eca-error { display:grid;justify-items:center;gap:.65rem;padding:2rem 1rem;border:1px solid #ead8c7;border-radius:11px;background:#fbf5ed;color:#795c3c;text-align:center; }
+.eca-error > i { font-size:1.4rem; }
+.eca-bootstrap-modal { z-index:1060; }
+.eca-bootstrap-modal .modal-content { border:0;border-radius:16px;background:transparent; }
+.eca-fallback-overlay { position:fixed;inset:0;z-index:1060;display:grid;place-items:center;padding:1rem;background:rgba(28,49,41,.42); }
+.eca-fallback-overlay .eca-panel { width:min(100%,860px);max-height:calc(100dvh - 2rem); }
+.eca-bootstrap-modal .eca-panel { width:100%;max-height:min(88dvh,900px); }
+.event-card-admin { display:flex;justify-content:center;padding:clamp(.5rem,2vw,1.25rem); }
+.event-card-admin .eca-panel { width:min(100%,860px);max-height:calc(100dvh - 3rem); }
+.portal-wpreview #pwp-dialog-body .event-card-admin { display:block;padding:0; }
+.portal-wpreview #pwp-dialog-body .event-card-admin .eca-panel {
+    width:100%;max-width:none;max-height:none;display:block;overflow:visible;
+    border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+.portal-wpreview #pwp-dialog-body .eca-preview-header {
+    display:block;margin:0 0 .9rem;padding:.45rem 0 .7rem;border:0;border-bottom:1px solid #dce6df;background:transparent;
+}
+.portal-wpreview #pwp-dialog-body .eca-preview-header .eca-event-title { color:#547264;font-size:.82rem;font-weight:750; }
+.portal-wpreview #pwp-dialog-body .eca-body { min-height:0;overflow:visible;padding:0;overscroll-behavior:auto; }
+.eca-transaction-note { color:#63796d;font-size:.72rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere; }
+@media(max-width:575.98px) {
+    .eca-panel,.eca-bootstrap-modal .eca-panel { width:100%;max-height:calc(100dvh - 1rem);border-radius:12px; }
+    .eca-header { padding:.9rem 1rem; }
+    .eca-summary { gap:.35rem; }
+    .eca-summary > div { padding:.65rem .55rem; }
+    .eca-entry-grid { grid-template-columns:1fr; }
+    .eca-footer { align-items:flex-start;flex-direction:column; }
+    .eca-footer .btn { width:100%; }
+}
