@@ -10,10 +10,14 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/tenant_customer_contacts.php';
 require_once __DIR__ . '/../../includes/booking_form_answers.php';
+require_once __DIR__ . '/../../includes/service_booking_flow.php';
 
 try {
     $db = getDBConnection();
     $companyId = $_SESSION['company_id'];
+    entityFormRequireModuleAccess($db,(string)$companyId,'reservation_service');
+    session_write_close();
+    serviceBookingConfirmPaid($db,(string)$companyId);
     
     $date = $_GET['date'] ?? date('Y-m-d');
     $staffId = $_GET['staff_id'] ?? null;
@@ -32,6 +36,7 @@ try {
             b.payment_method,
             b.notes,
             b.service_id,
+            b.customer_id,
             b.form_answers_json,
             rs.service_name,
             rs.price as service_price,
@@ -43,8 +48,8 @@ try {
             {$customerPhoneSql} as customer_phone,
             CONCAT(tc.first_name, ' ', tc.last_name) as customer_name
         FROM service_bookings b
-        LEFT JOIN reservation_services rs ON b.service_id = rs.id
-        LEFT JOIN tenant_staff ts ON b.staff_id = ts.id
+        LEFT JOIN reservation_services rs ON b.service_id = rs.id AND rs.company_id=b.company_id
+        LEFT JOIN tenant_staff ts ON b.staff_id = ts.id AND ts.company_id=b.company_id
         LEFT JOIN tenant_customers tc ON b.customer_id = tc.id AND tc.company_id = b.company_id
         WHERE b.company_id = ?
         AND b.booking_date = ?
@@ -67,6 +72,7 @@ try {
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
     $bookings = attachBookingFormAnswers($db,$companyId,$stmt->fetchAll(PDO::FETCH_ASSOC));
+    $bookings = enrichServiceBookings($db,(string)$companyId,$bookings);
     
     echo json_encode([
         'success' => true,
@@ -79,6 +85,6 @@ try {
     error_log("Error getting schedule: " . $e->getMessage());
     echo json_encode([
         'success' => false,
-        'message' => 'Feil ved henting av timeoversikt: ' . $e->getMessage()
+        'message' => 'Kunne ikke hente timeoversikten.'
     ]);
 }

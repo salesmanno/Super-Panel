@@ -8,6 +8,7 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 }
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../includes/service_booking_flow.php';
 
 try {
     $db = getDBConnection();
@@ -40,6 +41,12 @@ try {
     
     $stmt->execute([$companyId]);
     $services = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $addressModes=[];
+    if (serviceRequiredAddressAvailable($db)) {
+        $q=$db->prepare('SELECT id,required_address FROM reservation_services WHERE company_id=?');
+        $q->execute([$companyId]);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $mode) $addressModes[$mode['id']]=(bool)$mode['required_address'];
+    }
     
     $staffStmt = $db->prepare("
         SELECT 
@@ -68,6 +75,7 @@ try {
     }
     
     foreach ($services as &$service) {
+        $service['required_address']=$addressModes[$service['id']]??true;
         $service['payment_methods']=json_decode($service['payment_methods_json']??'[]',true)?:[];
         $service['assigned_staff'] = $staffByService[$service['id']] ?? [];
         $service['staff_count'] = count($service['assigned_staff']);

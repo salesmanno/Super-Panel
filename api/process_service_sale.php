@@ -5,6 +5,7 @@ require_once '../includes/UnifiedLedgerService.php';
 require_once '../includes/request_date_time.php';
 require_once __DIR__ . '/../includes/tenant_customer_contacts.php';
 require_once __DIR__ . '/../includes/booking_form_answers.php';
+require_once __DIR__ . '/../includes/service_booking_flow.php';
 
 header('Content-Type: application/json');
 
@@ -501,6 +502,7 @@ try {
                 if(!in_array($key,$visibleNames,true) && !array_key_exists($key,$answers))unset($submitted[$key]);
             }
             $formAnswersJson=bookingFormAnswersJson($db,$company_id,$reservation_service_id,$submitted);
+            serviceBookingRequireCustomerAddress($db,(string)$company_id,(string)$reservation_service_id,$submitted,(string)$customer_id);
             
             // Validate that selected staff is assigned to this service
             $assigned_staff_array = json_decode($service['assigned_staff_ids'], true) ?? [];
@@ -557,14 +559,16 @@ try {
             $booking_id = bin2hex(random_bytes(16));
             $transactionId = $booking_id;
             
-            $booking_payment_status = ($payment_method === 'on_arrival') ? 'pending' : 'paid';
+            $freeBooking=(float)$total===0.0;
+            $booking_payment_status = ($freeBooking || $payment_method === 'on_arrival') ? 'pending' : 'paid';
+            $bookingStatus=$freeBooking?'pending':'confirmed';
             
             $stmt = $db->prepare("
                 INSERT INTO service_bookings (
                     id, company_id, service_id, customer_id, staff_id,
                     booking_date, start_time, end_time, status, payment_status,
                     payment_method, notes, form_answers_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, NOW(), NOW())
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             ");
             
             $stmt->execute([
@@ -576,6 +580,7 @@ try {
                 $reservation_date,
                 $startTime,
                 $endTime,
+                $bookingStatus,
                 $booking_payment_status,
                 $payment_method,
                 $notes,

@@ -303,7 +303,8 @@ $setup->exec("CREATE TABLE reservation_services(id CHAR(36),company_id CHAR(36),
     assigned_staff_ids TEXT,assigned_staff_mode VARCHAR(20),buffer_before_minutes INT,buffer_after_minutes INT,
     max_daily_bookings INT,payment_methods_json TEXT,output_product_id CHAR(36),description TEXT,price DECIMAL(10,2),
     duration_minutes INT,service_type VARCHAR(50),available_from TIME,available_to TIME,capacity INT,
-    is_active INT,img_url VARCHAR(255),share_code VARCHAR(6),created_at DATETIME,updated_at DATETIME)");
+    is_active INT,img_url VARCHAR(255),share_code VARCHAR(6),created_at DATETIME,updated_at DATETIME,
+    required_address BOOLEAN NOT NULL DEFAULT TRUE)");
 $setup->exec("CREATE TABLE staff_services(id CHAR(36) PRIMARY KEY,company_id CHAR(36),service_id CHAR(36),
     staff_id CHAR(36),is_active INT,worker_primary INT)");
 $setup->exec("ALTER TABLE tenant_staff ADD COLUMN is_active INT DEFAULT 1");
@@ -350,6 +351,7 @@ foreach (['create_reservation_service.php','services/create_service.php','servic
 }
 $token=formsHttp('get_entity_form_fields.php?entity_type=reservation_service')['csrf_token'];
 $input=['name'=>'Konsultasjon','duration_minutes'=>45,'price'=>500,'staff_ids'=>['person'],
+    'required_address'=>0,
     'buffer_before_minutes'=>10,'buffer_after_minutes'=>5,'max_daily_bookings'=>4,
     'csrf_token'=>$token,'form_fields'=>entityFormCreationDefaults('reservation_service')];
 $created=formsHttp('services/create_service.php',$input);
@@ -357,9 +359,11 @@ formsAssert(!empty($created['success']),'Actual service creation endpoint succee
 $id=$created['service_id'];
 $q=$setup->prepare('SELECT * FROM reservation_services WHERE id=?');$q->execute([$id]);$saved=$q->fetch(PDO::FETCH_ASSOC);
 formsAssert((int)$saved['duration_minutes']===45 && (int)$saved['buffer_before_minutes']===10,'Service duration and buffers saved');
+formsAssert((int)$saved['required_address']===0,'Wizard workplace mode saved');
 $read=formsHttp('services/get_services.php');
 $match=array_values(array_filter($read['services'],static fn($s)=>$s['id']===$id))[0];
 formsAssert($match['staff_count']===1 && $match['assigned_staff'][0]['id']==='person','Created employee assignment is visible in service list');
+formsAssert($match['required_address']===false,'Service reader exposes customer workplace');
 $edit=$input;unset($edit['form_fields']);$edit['id']=$id;$edit['name']='Endret konsultasjon';$edit['buffer_after_minutes']=15;
 formsAssert(formsHttp('services/update_service.php',$edit)['success'],'Service editing endpoint succeeds with worker_primary');
 $q->execute([$id]);$saved=$q->fetch(PDO::FETCH_ASSOC);

@@ -1,0 +1,70 @@
+// Actual PHP module markup/styles/functions, isolated from customer data and auth.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const browser=require('./chromium_fixture');
+const source=fs.readFileSync('modules/reservations_content.php','utf8');
+const style=source.match(/<style>([\s\S]*?)<\/style>/)[1];
+const markup=source.slice(source.indexOf('<div id="reservations-schedule"'),source.indexOf('<script>'));
+const renderer=source.slice(source.indexOf('function bookingAnswerHtml('),source.indexOf('function renderScheduleTable('));
+const functions=source.slice(source.indexOf('let carouselBookings = []'),source.indexOf('function showCancelConfirm('));
+const events=source.slice(source.indexOf("document.getElementById('tab-reservations')?.addEventListener('hide.bs.tab'"),source.lastIndexOf('</script>'));
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'service-booking-carousel-'));
+const fixture=path.join(dir,'index.html');
+fs.writeFileSync(fixture,`<!doctype html><meta name="viewport" content="width=device-width">
+<style>*{box-sizing:border-box}body{margin:0;padding:12px;font:16px system-ui;color:#183449;background:#f5f8f7}
+[hidden]{display:none!important}.btn{font:inherit;padding:8px 12px;border:1px solid #b7c9cc;border-radius:8px;background:white}
+.d-flex{display:flex}.gap-2{gap:8px}.small{font-size:.85em}.visually-hidden{position:absolute;clip:rect(0,0,0,0)}
+${style}#reservations-schedule{display:block!important}#reservations-schedule~*{display:none}</style>
+${markup}<script>
+let responseCalls=[],upcomingCalls=0,shouldFail=false;
+const future=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
+const fixtures=[{id:'a',service_name:'Renhold',booking_date:future,start_time:'10:00:00',end_time:'11:00:00',
+ status:'pending',payment_status:'pending',price:0,can_respond:true,customer_first_name:'Test',customer_last_name:'Kunde',
+ customer_email:'test@example.test',customer_phone:'12345678',staff_name:'Ansatt',form_answers:[{label:'Kvadratmeter',value:'120.5'}],
+ work_address:{kind:'customer',address:'Kundegata 2, 0123 Oslo',map_url:'https://www.google.com/maps/search/?api=1&query=Kundegata'}},
+ {id:'b',service_name:'Neste tjeneste',booking_date:future,start_time:'12:00:00',end_time:'13:00:00',
+ status:'confirmed',payment_status:'paid',is_paid:true,price:250,can_respond:false,customer_first_name:'<img src=x onerror=window.bad=true>',
+ customer_last_name:'Kunde',form_answers:[{label:'Kommentar',value:'<script>window.bad=true<\\/script>'}],work_address:{kind:'company',address:'Firmagata 3',map_url:'javascript:alert(1)'}}];
+window.fetch=async(url,options={})=>{
+ if(url.includes('respond_booking')){const body=JSON.parse(options.body);responseCalls.push(body);if(shouldFail)return{ok:false,json:async()=>({success:false,message:'Malen mangler'})};fixtures[0].can_respond=false;fixtures[0].status='confirmed';return{ok:true,json:async()=>({success:true,message:'Godkjent. E-post er lagt i sendekø.'})}}
+ upcomingCalls++;return{ok:true,json:async()=>({success:true,csrf_token:'safe-token',bookings:fixtures})}
+};
+async function loadSchedule(){} async function loadNextBooking(){} function closeEditPanel(){} function showToast(){}
+${renderer}${functions}${events}
+</script>`);
+browser(fixture,`(async()=>{
+ await loadCarouselBookings();
+ const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+ check(document.querySelector('#carousel-customer').textContent==='Test Kunde','Customer details');
+ check(document.querySelector('#carousel-form-answers').textContent.includes('Kvadratmeter: 120.5'),'Custom answer');
+ check(document.querySelector('#carousel-work-address').textContent.includes('Kundegata 2'),'Work address');
+ check(document.querySelector('#carousel-work-address a')?.href.startsWith('https://www.google.com/maps/'),'Map link');
+ check(!document.querySelector('#carousel-respond-actions').hidden,'Free pending controls');
+ check(document.querySelector('[data-carousel-cancel]').hidden,'Free decision uses response email flow');
+ check(document.querySelector('#carousel-payment').textContent==='Gratis','Free does not say payment due');
+ shouldFail=true;await respondToBooking('approve');
+ check(document.querySelector('#carousel-feedback').textContent.includes('Malen mangler'),'Visible error');
+ check(!document.querySelector('#carousel-respond-actions button').disabled,'Retry available');
+ shouldFail=false;await respondToBooking('approve');
+ check(responseCalls.at(-1).csrf_token==='safe-token' && responseCalls.at(-1).booking_id==='a','Correct booking and token');
+ check(document.querySelector('#carousel-feedback').textContent.includes('E-post'),'Success feedback');
+ navigateCarousel(1);
+ check(document.querySelector('#carousel-service').textContent==='Neste tjeneste','Next booking');
+ check(document.querySelector('#carousel-respond-actions').hidden,'Paid controls hidden');
+ check(!document.querySelector('#carousel-customer img,#carousel-form-answers script')&&!window.bad,'Escaped data');
+ check(!document.querySelector('#carousel-work-address a'),'Unsafe map excluded');
+ document.dispatchEvent(new Event('portal:admin-module-closed'));
+ check(carouselIndex===0,'Close resets');
+ navigateCarousel(1);document.dispatchEvent(new CustomEvent('portal:admin-module',{detail:{module:'sales'}}));
+ check(carouselIndex===0,'Module switch resets');
+ navigateCarousel(1);fixtures[1].booking_date='2000-01-01';carouselStartedBookingId=null;
+ updateCountdownDisplay();await new Promise(r=>setTimeout(r,30));
+ check(carouselIndex===0&&carouselBookings.length===1,'Started booking resets to next');
+ const realFetch=window.fetch;let release;
+ window.fetch=()=>new Promise(resolve=>{release=resolve});
+ const inFlight=loadCarouselBookings();resetCarouselToNext();
+ release({ok:true,json:async()=>({success:true,csrf_token:'stale',bookings:fixtures})});
+ await inFlight;window.fetch=realFetch;
+ check(carouselResponseCsrf!=='stale'&&reservationsCountdownInterval===null,'Response after exit cannot restart view');
+ check(document.documentElement.scrollWidth<=innerWidth,'Mobile overflow');
+ return {passed:true,width:innerWidth,customAnswers:true,decisionRetry:true,paidHidden:true,reset:true,escaped:true};
+})()`,[1280,390,320]).catch(error=>{console.error(error);process.exitCode=1;});

@@ -107,6 +107,7 @@
         sequence++;
         if (active && cached.has(active) && !panel.hidden) scrollPositions.set(active,cached.get(active).scrollTop);
         panel.hidden = true;
+        document.dispatchEvent(new CustomEvent('portal:admin-module-closed'));
         root.querySelectorAll('[data-pwp-open-setting]').forEach(button => button.setAttribute('aria-pressed','false'));
         root.querySelector('[data-pwp-open-setting="'+active+'"]')?.focus({preventScroll:true});
         window.PortalAdminHeader?.close();

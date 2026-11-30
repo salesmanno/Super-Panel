@@ -57,10 +57,11 @@ const checks=`(async()=>{
   assert(created.at(-1).kiosk===(visibility==='kiosk'),'Wrong kiosk redirect '+visibility);
    assert(writes.at(-1).values.form_fields.length===7,'Sales creation omitted default contacts');
  }
-  await open('reservations');set('service_name','Testtjeneste');set('buffer_before_minutes','10');set('buffer_after_minutes','5');set('max_daily_bookings','4');click('[name=assigned_staff]');await next();
+  await open('reservations');set('service_name','Testtjeneste');set('required_address','0');set('buffer_before_minutes','10');set('buffer_after_minutes','5');set('max_daily_bookings','4');click('[name=assigned_staff]');await next();
   assert(!q('[data-entity-field]')&&!q('[data-add-custom-field]'),'Service creation still edits form fields');
   await complete('services');
  assert(writes.at(-1).values.assigned_staff[0]==='staff1','Staff missing');
+ assert(String(writes.at(-1).values.required_address)==='0','Customer workplace selection missing from service wizard');
   assert(writes.at(-1).values.form_fields.length===7 && writes.at(-1).values.buffer_before_minutes===10 && writes.at(-1).values.max_daily_bookings===4,'Service settings/default contacts missing');
  await open('membership');set('name','Ikke lagret');allowDiscard=false;click('.pcw-close');assert(q('[name=name]'),'Close discarded unsaved values');
  assert(!PortalCreationWizard.canLeave(),'Navigation bypassed unsaved guard');allowDiscard=true;assert(PortalCreationWizard.canLeave(),'Cannot discard');

@@ -131,100 +131,243 @@
 }
 
 .booking-carousel-container {
+    --booking-ink: #193a4a;
+    --booking-muted: #667b84;
+    --booking-line: #dce6e5;
+    --booking-paper: #f8faf7;
+    display: block;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: clamp(1rem, 3vw, 2.25rem) clamp(.25rem, 2vw, 1rem);
+}
+.booking-carousel-heading {
     display: flex;
-    justify-content: center;
-    padding: 2rem 1rem;
-    min-height: 400px;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 auto 1rem;
+    max-width: 960px;
+}
+.booking-carousel-heading h4 {
+    color: var(--booking-ink);
+    font-weight: 750;
+    letter-spacing: -.035em;
+    margin: 0 0 .3rem;
+}
+.booking-carousel-heading p {
+    color: var(--booking-muted);
+    margin: 0;
+}
+.booking-carousel-controls {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+.booking-carousel-controls .btn {
+    border-color: var(--booking-line);
+    color: var(--booking-ink);
+    background: #fff;
+    min-height: 42px;
+    min-width: 44px;
+}
+.booking-carousel-controls .btn:hover:not(:disabled) {
+    border-color: #7aa69c;
+    background: #edf5f1;
+}
+.booking-carousel-controls .btn:disabled {
+    opacity: .42;
+}
+.carousel-index-indicator {
+    min-width: 64px;
+    text-align: center;
+    color: var(--booking-muted);
+    font-size: .82rem;
+    font-variant-numeric: tabular-nums;
 }
 .booking-carousel-card {
     position: relative;
+    isolation: isolate;
     width: 100%;
-    max-width: 400px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-radius: 20px;
-    padding: 1.5rem;
-    color: white;
-    box-shadow: 0 10px 40px rgba(102, 126, 234, 0.4);
-    touch-action: none;
-    user-select: none;
-    overscroll-behavior: contain;
+    max-width: 960px;
+    min-height: 430px;
+    margin: 0 auto;
+    padding: clamp(1.25rem, 3vw, 2.25rem);
     overflow: hidden;
-    transition: transform 0.2s ease;
+    border: 1px solid var(--booking-line);
+    border-radius: 20px;
+    background: var(--booking-paper);
+    color: var(--booking-ink);
+    box-shadow: 0 18px 50px rgba(25, 58, 74, .09);
+    overscroll-behavior: contain;
+    transition: transform .22s ease, opacity .22s ease, box-shadow .22s ease;
 }
-.booking-carousel-card.swiping-left {
-    transform: translateX(-10px);
-}
-.booking-carousel-card.swiping-right {
-    transform: translateX(10px);
-}
-.booking-carousel-card.swiping-down {
-    transform: translateY(10px);
-    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-}
-.booking-carousel-card.swiping-up {
-    transform: translateY(-10px);
-}
-.carousel-index-indicator {
+.booking-carousel-card::before {
+    content: "";
     position: absolute;
-    top: 1rem;
-    right: 1rem;
-    font-size: 0.75rem;
-    opacity: 0.8;
-    background: rgba(255,255,255,0.2);
-    padding: 0.25rem 0.5rem;
-    border-radius: 10px;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: 7px;
+    background: linear-gradient(90deg, #477b72 0 32%, #d6a35e 32% 34%, #e8efeb 34%);
 }
-.carousel-countdown {
-    text-align: center;
-    margin-bottom: 1.5rem;
-    padding: 1rem;
-    background: rgba(255,255,255,0.15);
-    border-radius: 12px;
-    cursor: pointer;
+.booking-carousel-card.swiping-left { transform: translateX(-8px); }
+.booking-carousel-card.swiping-right { transform: translateX(8px); }
+.carousel-main-content { max-width: 850px; margin: 0 auto; }
+.carousel-topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--booking-line);
 }
-.countdown-label {
-    font-size: 0.85rem;
-    opacity: 0.9;
-    margin-bottom: 0.25rem;
-}
-.countdown-time {
-    font-size: 2.5rem;
+.carousel-status {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    border-radius: 100px;
+    padding: .38rem .75rem;
+    color: #315d50;
+    background: #e6f1eb;
+    font-size: .78rem;
     font-weight: 700;
-    letter-spacing: 2px;
 }
+.carousel-status.pending { color: #80581d; background: #f7edda; }
+.carousel-status.cancelled { color: #8a4141; background: #f5e5e2; }
+.carousel-countdown {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    color: var(--booking-muted);
+    font-size: .9rem;
+    font-variant-numeric: tabular-nums;
+}
+.countdown-label { font-weight: 600; }
+.countdown-time { color: var(--booking-ink); font-weight: 750; }
 .carousel-booking-info {
-    padding: 0.5rem 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr);
+    gap: clamp(1.4rem, 4vw, 3rem);
+    padding: clamp(1.4rem, 4vw, 2.2rem) 0 1.4rem;
 }
 .booking-service {
-    font-size: 1.25rem;
-    font-weight: 600;
-    margin-bottom: 0.75rem;
+    color: var(--booking-ink);
+    font-size: clamp(1.65rem, 3vw, 2.3rem);
+    font-weight: 760;
+    letter-spacing: -.045em;
+    line-height: 1.08;
+    margin: 0 0 1.15rem;
 }
-.booking-customer, .booking-staff, .booking-datetime {
-    font-size: 0.9rem;
-    opacity: 0.9;
-    margin-bottom: 0.35rem;
+.booking-datetime {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.25rem;
+    color: var(--booking-muted);
+    margin-bottom: 1.5rem;
 }
+.booking-datetime span, .booking-staff {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+}
+.booking-staff { color: var(--booking-muted); margin-bottom: .55rem; }
 .booking-price {
-    font-size: 1.1rem;
+    color: var(--booking-ink);
+    font-size: 1.2rem;
+    font-weight: 750;
+    margin: .5rem 0;
+}
+.booking-payment .badge { font-size: .75rem; font-weight: 650; }
+.booking-section-label {
+    color: #70847f;
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    margin: 0 0 .7rem;
+    text-transform: uppercase;
+}
+.booking-customer-panel {
+    border: 1px solid var(--booking-line);
+    border-radius: 15px;
+    background: rgba(255,255,255,.78);
+    padding: 1.15rem;
+}
+.booking-customer-name {
+    color: var(--booking-ink);
+    font-size: 1.08rem;
+    font-weight: 750;
+    margin-bottom: .65rem;
+}
+.booking-contact-link {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    width: fit-content;
+    max-width: 100%;
+    color: #376f64;
+    font-size: .9rem;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    margin-top: .4rem;
+}
+.booking-contact-link:hover { color: #234c44; text-decoration: underline; }
+.booking-address {
+    margin-top: .95rem;
+    padding-top: .85rem;
+    border-top: 1px solid var(--booking-line);
+}
+.booking-address a {
+    color: #376f64;
+    font-size: .9rem;
+    font-weight: 650;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.booking-address a:hover { text-decoration: underline; }
+.booking-answers {
+    margin-top: 1.1rem;
+    padding-top: .95rem;
+    border-top: 1px solid var(--booking-line);
+}
+.booking-answer {
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    gap: .75rem;
+    padding: .4rem 0;
+    font-size: .88rem;
+}
+.booking-answer strong { color: var(--booking-ink); font-weight: 650; }
+.booking-answer span { color: var(--booking-muted); overflow-wrap: anywhere; }
+.booking-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--booking-line);
+}
+.booking-action-row .btn { min-height: 42px; }
+.booking-respond-actions { display: flex; gap: .5rem; margin-left: auto; }
+.booking-respond-actions[hidden] { display: none !important; }
+.booking-carousel-live-message {
+    max-width: 960px;
+    margin: 0 auto .85rem;
+    color: #315d50;
     font-weight: 600;
-    margin: 0.5rem 0;
 }
-.booking-payment .badge {
-    font-size: 0.75rem;
-}
+.carousel-swipe-hints { display: none; }
 .carousel-edit-panel {
     position: absolute;
+    z-index: 3;
     bottom: 0;
     left: 0;
     right: 0;
-    background: white;
-    color: #333;
+    background: #fbfcfa;
+    color: var(--booking-ink);
+    border-top: 1px solid var(--booking-line);
     border-radius: 20px 20px 0 0;
-    padding: 1rem 1.5rem 1.5rem;
+    padding: 1rem clamp(1.25rem, 3vw, 2.25rem) 1.5rem;
     transform: translateY(100%);
     transition: transform 0.3s ease;
-    max-height: 70%;
+    max-height: 88%;
     overflow-y: auto;
 }
 .carousel-edit-panel.show {
@@ -236,32 +379,36 @@
     align-items: center;
     margin-bottom: 1rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid #eee;
-}
-.carousel-swipe-hints {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 0.5rem;
-    pointer-events: none;
-    opacity: 0.3;
-    transform: translateY(-50%);
-}
-.swipe-hint {
-    font-size: 1.5rem;
+    border-bottom: 1px solid var(--booking-line);
 }
 .carousel-empty {
-    text-align: center;
+    max-width: 960px;
+    min-height: 340px;
+    margin: 0 auto;
     padding: 3rem 1rem;
+    border: 1px dashed #cbd9d4;
+    border-radius: 20px;
+    background: #f8faf7;
+    color: var(--booking-muted);
+    text-align: center;
 }
 .carousel-empty i {
-    font-size: 4rem;
-    opacity: 0.5;
-    margin-bottom: 1rem;
+    color: #71988d;
+    font-size: 2.6rem;
+    margin-bottom: .8rem;
     display: block;
+}
+@media (max-width: 700px) {
+    .booking-carousel-heading { align-items: start; flex-direction: column; }
+    .booking-carousel-controls { width: 100%; justify-content: space-between; }
+    .booking-carousel-card { min-height: 0; border-radius: 16px; }
+    .carousel-booking-info { grid-template-columns: 1fr; gap: 1.25rem; }
+    .carousel-topline { align-items: flex-start; flex-direction: column; }
+    .booking-respond-actions { width: 100%; margin-left: 0; }
+    .booking-respond-actions .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .booking-carousel-card, .carousel-edit-panel { transition: none; }
 }
 </style>
 <div class="module-content">
@@ -398,25 +545,66 @@
 
 <div id="reservations-schedule" class="subtab-content" style="display: none;">
     <div class="booking-carousel-container">
-        <div class="booking-carousel-card" id="booking-carousel">
-            <div class="carousel-index-indicator">
-                <span id="carousel-current">1</span> / <span id="carousel-total">0</span>
+        <div class="booking-carousel-heading">
+            <div>
+                <h4>Kommende avtaler</h4>
+                <p>Hold oversikt over kundene og dagens arbeid.</p>
             </div>
-            
+            <div class="booking-carousel-controls" aria-label="Bla i kommende avtaler">
+                <button type="button" class="btn btn-sm" id="carousel-previous" onclick="navigateCarousel(-1)" aria-label="Forrige avtale" title="Forrige avtale">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                </button>
+                <div class="carousel-index-indicator" aria-live="polite">
+                    <span id="carousel-current">1</span><span aria-hidden="true"> / </span><span id="carousel-total">0</span>
+                    <span class="visually-hidden">avtaler</span>
+                </div>
+                <button type="button" class="btn btn-sm" id="carousel-next" onclick="navigateCarousel(1)" aria-label="Neste avtale" title="Neste avtale">
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        <div id="carousel-feedback" class="booking-carousel-live-message" role="status" aria-live="polite"></div>
+        <div class="booking-carousel-card" id="booking-carousel">
             <div class="carousel-main-content" id="carousel-main">
-                <div class="carousel-countdown" id="carousel-countdown">
-                    <div class="countdown-label">Neste time om</div>
-                    <div class="countdown-time" id="countdown-display">--:--</div>
+                <div class="carousel-topline">
+                    <div class="carousel-status" id="carousel-status"><i class="bi bi-check-circle" aria-hidden="true"></i><span>Bekreftet</span></div>
+                    <div class="carousel-countdown" id="carousel-countdown">
+                        <span class="countdown-label">Starter om</span>
+                        <span class="countdown-time" id="countdown-display">--:--</span>
+                    </div>
                 </div>
                 
                 <div class="carousel-booking-info" id="carousel-info">
-                    <div class="booking-service" id="carousel-service">Laster...</div>
-                    <div class="booking-customer" id="carousel-customer"></div>
-                    <div id="carousel-form-answers" class="small mt-2 text-start"></div>
-                    <div class="booking-staff" id="carousel-staff"></div>
-                    <div class="booking-price" id="carousel-price"></div>
-                    <div class="booking-datetime" id="carousel-datetime"></div>
-                    <div class="booking-payment" id="carousel-payment"></div>
+                    <div>
+                        <div class="booking-service" id="carousel-service">Laster avtaler…</div>
+                        <div class="booking-datetime" id="carousel-datetime"></div>
+                        <div class="booking-staff" id="carousel-staff"></div>
+                        <div class="booking-price" id="carousel-price"></div>
+                        <div class="booking-payment" id="carousel-payment"></div>
+                    </div>
+                    <section class="booking-customer-panel" aria-labelledby="booking-customer-heading">
+                        <h5 class="booking-section-label" id="booking-customer-heading">Kundedetaljer</h5>
+                        <div class="booking-customer-name" id="carousel-customer"></div>
+                        <div id="carousel-contact"></div>
+                        <div id="carousel-work-address"></div>
+                        <div id="carousel-form-answers" class="booking-answers"></div>
+                    </section>
+                </div>
+                <div class="booking-action-row">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openEditPanel()">
+                        <i class="bi bi-calendar2-week me-1" aria-hidden="true"></i>Flytt avtale
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-carousel-cancel onclick="showCancelConfirm()">
+                        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Avbestill
+                    </button>
+                    <div id="carousel-respond-actions" class="booking-respond-actions" hidden>
+                        <button type="button" class="btn btn-success btn-sm" onclick="respondToBooking('approve')">
+                            <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Godkjenn
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="respondToBooking('reject')">
+                            <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Avslå
+                        </button>
+                    </div>
                 </div>
             </div>
             
@@ -489,14 +677,10 @@
                 </div>
             </div>
             
-            <div class="carousel-swipe-hints">
-                <div class="swipe-hint left"><i class="bi bi-chevron-left"></i></div>
-                <div class="swipe-hint right"><i class="bi bi-chevron-right"></i></div>
-            </div>
-            
             <div class="carousel-empty" id="carousel-empty" style="display: none;">
                 <i class="bi bi-calendar-x"></i>
-                <p>Ingen kommende bookinger</p>
+                <h5>Ingen kommende avtaler</h5>
+                <p class="mb-0">Når nye avtaler kommer inn, finner du dem her.</p>
             </div>
         </div>
     </div>
@@ -689,7 +873,8 @@ async function loadNextBooking() {
                 '<span class="badge bg-success">betalt</span>' : 
                 '<span class="badge bg-warning text-dark">skal betale</span>';
             
-            content.innerHTML = `<strong>Neste time:</strong> ${b.service_name || 'ukjent'} om <strong>${timeStr}</strong> &mdash; ${b.customer_last_name || ''}, ${b.customer_first_name || ''} ${paymentBadge} ${priceFormatted}`;
+            const customerName = [b.customer_first_name, b.customer_last_name].filter(Boolean).join(' ');
+            content.innerHTML = `<strong>Neste time:</strong> ${escapeBookingText(b.service_name || 'ukjent')} om <strong>${escapeBookingText(timeStr)}</strong> &mdash; ${escapeBookingText(customerName)} ${paymentBadge} ${escapeBookingText(priceFormatted)}`;
             banner.style.display = 'block';
         } else {
             banner.style.display = 'none';
@@ -1337,6 +1522,7 @@ document.getElementById('tab-reservations')?.addEventListener('shown.bs.tab', as
 document.querySelectorAll('#subtabs-reservation .nav-link').forEach(tab => {
     tab.addEventListener('click', function() {
         const target = this.getAttribute('href')?.replace('#', '');
+        if (target && target !== 'reservations-schedule') resetCarouselToNext();
         if (target === 'reservations-active-services') {
             loadServiceSelectList();
         } else if (target === 'reservations-create-service') {
@@ -1345,6 +1531,8 @@ document.querySelectorAll('#subtabs-reservation .nav-link').forEach(tab => {
             initScheduleFilters();
             loadSchedule();
             loadNextBooking();
+            loadCarouselBookings();
+            initCarouselSwipe();
         }
     });
 });
@@ -1413,7 +1601,7 @@ async function loadSchedule() {
 function bookingAnswerHtml(answers) {
     const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     return (Array.isArray(answers)?answers:[]).map(answer=>
-        `<div><strong>${escape(answer.label)}:</strong> ${escape(answer.display_value??answer.value)}</div>`
+        `<div class="booking-answer"><strong>${escape(answer.label)}:</strong> <span>${escape(answer.display_value??answer.value)}</span></div>`
     ).join('');
 }
 
@@ -1441,14 +1629,14 @@ function renderScheduleTable(bookings) {
         
         return `
             <tr>
-                <td><strong>${b.start_time?.substring(0, 5) || '--:--'}</strong></td>
-                <td>${b.customer_name || 'Ukjent kunde'}</td>
-                <td>${b.service_name || '-'}<div class="small mt-1">${bookingAnswerHtml(b.form_answers)}</div></td>
-                <td>${b.staff_name || '-'}</td>
+                <td><strong>${escapeBookingText(b.start_time?.substring(0, 5) || '--:--')}</strong></td>
+                <td>${escapeBookingText(b.customer_name || 'Ukjent kunde')}</td>
+                <td>${escapeBookingText(b.service_name || '-')}<div class="small mt-1">${bookingAnswerHtml(b.form_answers)}</div></td>
+                <td>${escapeBookingText(b.staff_name || '-')}</td>
                 <td>${statusBadge}</td>
                 <td>
-                    ${b.customer_phone ? `<a href="tel:${b.customer_phone}" class="btn btn-sm btn-outline-secondary me-1"><i class="bi bi-telephone"></i></a>` : ''}
-                    ${b.customer_email ? `<a href="mailto:${b.customer_email}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-envelope"></i></a>` : ''}
+                    ${b.customer_phone ? `<a href="tel:${escapeBookingText(b.customer_phone)}" class="btn btn-sm btn-outline-secondary me-1" aria-label="Ring ${escapeBookingText(b.customer_name || 'kunde')}"><i class="bi bi-telephone"></i></a>` : ''}
+                    ${b.customer_email ? `<a href="mailto:${escapeBookingText(b.customer_email)}" class="btn btn-sm btn-outline-secondary" aria-label="Send e-post til ${escapeBookingText(b.customer_name || 'kunde')}"><i class="bi bi-envelope"></i></a>` : ''}
                 </td>
             </tr>
         `;
@@ -1457,221 +1645,297 @@ function renderScheduleTable(bookings) {
 
 let carouselBookings = [];
 let carouselIndex = 0;
-let carouselTouchStart = { x: 0, y: 0 };
-let carouselTouchEnd = { x: 0, y: 0 };
+let carouselResponseCsrf = '';
 let reservationsCountdownInterval = null;
-const SWIPE_THRESHOLD = 50;
-const ORTHOGONAL_THRESHOLD = 15;
+let carouselStartedBookingId = null;
+let carouselLoadRevision = 0;
 
 async function loadCarouselBookings() {
+    const revision = ++carouselLoadRevision;
+    const main = document.getElementById('carousel-main');
+    const empty = document.getElementById('carousel-empty');
+    if (!main || !empty) return;
+    main.style.display = 'block';
+    empty.style.display = 'none';
+    document.getElementById('carousel-service').textContent = 'Laster avtaler…';
+    document.getElementById('carousel-feedback').textContent = '';
     try {
         const response = await fetch('/api/services/get_upcoming_bookings.php');
         const result = await response.json();
-        
-        if (result.success && result.bookings.length > 0) {
-            carouselBookings = result.bookings;
+        if (revision !== carouselLoadRevision) return;
+        if (!response.ok || !result.success) throw new Error(result.message || 'Avtalene kunne ikke lastes.');
+        carouselResponseCsrf = result.csrf_token || '';
+        const now = Date.now();
+        carouselBookings = (Array.isArray(result.bookings) ? result.bookings : [])
+            .filter(booking => {
+                const startsAt = bookingStartTimestamp(booking);
+                return !Number.isFinite(startsAt) || startsAt > now;
+            })
+            .sort((a, b) => (bookingStartTimestamp(a) || 0) - (bookingStartTimestamp(b) || 0));
+        if (carouselBookings.length > 0) {
             carouselIndex = 0;
             document.getElementById('carousel-total').textContent = carouselBookings.length;
-            document.getElementById('carousel-main').style.display = 'block';
-            document.getElementById('carousel-empty').style.display = 'none';
+            main.style.display = 'block';
+            empty.style.display = 'none';
             renderCurrentBooking();
             startCountdown();
         } else {
             carouselBookings = [];
-            document.getElementById('carousel-main').style.display = 'none';
-            document.getElementById('carousel-empty').style.display = 'block';
+            carouselIndex = 0;
+            if (reservationsCountdownInterval) clearInterval(reservationsCountdownInterval);
+            reservationsCountdownInterval = null;
+            document.getElementById('carousel-total').textContent = '0';
+            empty.innerHTML = `
+                <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                <h5>Ingen kommende avtaler</h5>
+                <p class="mb-0">Når nye avtaler kommer inn, finner du dem her.</p>
+            `;
+            main.style.display = 'none';
+            empty.style.display = 'block';
+            updateCarouselControls();
         }
     } catch (error) {
+        if (revision !== carouselLoadRevision) return;
         console.error('Error loading carousel bookings:', error);
+        if (reservationsCountdownInterval) clearInterval(reservationsCountdownInterval);
+        reservationsCountdownInterval = null;
+        document.getElementById('carousel-service').textContent = 'Kunne ikke laste avtaler';
+        document.getElementById('carousel-empty').innerHTML = `
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+            <h5>Noe gikk galt</h5>
+            <p class="mb-3">${escapeBookingText(error.message || 'Prøv å laste avtalene på nytt.')}</p>
+            <button type="button" class="btn btn-outline-primary" onclick="loadCarouselBookings()">Prøv igjen</button>
+        `;
+        main.style.display = 'none';
+        empty.style.display = 'block';
+    }
+}
+
+function escapeBookingText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+}
+
+function bookingStartTimestamp(booking) {
+    if (!booking?.booking_date || !booking?.start_time) return NaN;
+    return new Date(`${booking.booking_date}T${booking.start_time}`).getTime();
+}
+
+function updateCarouselControls() {
+    const hasBookings = carouselBookings.length > 0;
+    const previous = document.getElementById('carousel-previous');
+    const next = document.getElementById('carousel-next');
+    if (previous) previous.disabled = !hasBookings || carouselIndex <= 0;
+    if (next) next.disabled = !hasBookings || carouselIndex >= carouselBookings.length - 1;
+    const current = document.getElementById('carousel-current');
+    if (current) current.textContent = hasBookings ? String(carouselIndex + 1) : '0';
+}
+
+function addContactLink(container, iconName, label, value, protocol) {
+    if (!value) return;
+    const link = document.createElement('a');
+    link.className = 'booking-contact-link';
+    link.href = `${protocol}:${value}`;
+    const icon = document.createElement('i');
+    icon.className = `bi ${iconName}`;
+    icon.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    text.textContent = label || value;
+    link.append(icon, text);
+    container.appendChild(link);
+}
+
+function safeMapUrl(value) {
+    if (!value) return '';
+    try {
+        const url = new URL(value, window.location.origin);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+    } catch (error) {
+        return '';
     }
 }
 
 function renderCurrentBooking() {
     if (carouselBookings.length === 0) return;
-    
     const b = carouselBookings[carouselIndex];
-    document.getElementById('carousel-current').textContent = carouselIndex + 1;
+    if (!b) return;
+    updateCarouselControls();
     document.getElementById('carousel-service').textContent = b.service_name || 'Ukjent tjeneste';
-    document.getElementById('carousel-form-answers').innerHTML = bookingAnswerHtml(b.form_answers);
-    document.getElementById('carousel-customer').innerHTML = `<i class="bi bi-person me-1"></i>${b.customer_last_name || ''}, ${b.customer_first_name || ''}`;
-    document.getElementById('carousel-staff').innerHTML = `<i class="bi bi-scissors me-1"></i>${b.staff_name || 'Ikke tildelt'}`;
+    const customerName = [b.customer_first_name, b.customer_last_name].filter(Boolean).join(' ').trim();
+    document.getElementById('carousel-customer').textContent = customerName || 'Kunde ikke oppgitt';
+    const contacts = document.getElementById('carousel-contact');
+    contacts.replaceChildren();
+    addContactLink(contacts, 'bi-telephone', b.customer_phone, b.customer_phone, 'tel');
+    addContactLink(contacts, 'bi-envelope', b.customer_email, b.customer_email, 'mailto');
+    const workAddress = document.getElementById('carousel-work-address');
+    workAddress.replaceChildren();
+    const address = b.work_address?.address?.trim();
+    if (address) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'booking-address';
+        const label = document.createElement('div');
+        label.className = 'booking-section-label';
+        label.textContent = 'Arbeidsadresse';
+        const addressText = document.createElement('div');
+        addressText.className = 'small mb-1';
+        addressText.textContent = address;
+        wrapper.append(label, addressText);
+        const mapUrl = safeMapUrl(b.work_address?.map_url);
+        if (mapUrl) {
+            const mapLink = document.createElement('a');
+            mapLink.href = mapUrl;
+            mapLink.target = '_blank';
+            mapLink.rel = 'noopener noreferrer';
+            mapLink.textContent = 'Åpne kart';
+            mapLink.setAttribute('aria-label', `Åpne arbeidsadresse i kart: ${address}`);
+            wrapper.appendChild(mapLink);
+        }
+        workAddress.appendChild(wrapper);
+    }
+    const answers = document.getElementById('carousel-form-answers');
+    const answerMarkup = bookingAnswerHtml(b.form_answers);
+    answers.innerHTML = answerMarkup;
+    answers.style.display = answerMarkup ? 'block' : 'none';
+    document.getElementById('carousel-staff').textContent = '';
+    const staffIcon = document.createElement('i');
+    staffIcon.className = 'bi bi-person-workspace';
+    staffIcon.setAttribute('aria-hidden', 'true');
+    const staffName = document.createElement('span');
+    staffName.textContent = b.staff_name || 'Ikke tildelt';
+    document.getElementById('carousel-staff').append(staffIcon, staffName);
     document.getElementById('carousel-price').textContent = b.price ? `${parseFloat(b.price).toFixed(0)} kr` : '0 kr';
-    
-    const dateFormatted = new Date(b.booking_date).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' });
+    const dateFormatted = new Date(`${b.booking_date}T${b.start_time || '00:00'}`).toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const timeFormatted = b.start_time?.substring(0, 5) || '--:--';
-    document.getElementById('carousel-datetime').innerHTML = `<i class="bi bi-calendar me-1"></i>${dateFormatted} kl ${timeFormatted}`;
-    
-    const paymentBadge = b.is_paid ? 
+    const dateNode = document.getElementById('carousel-datetime');
+    dateNode.replaceChildren();
+    [[ 'bi-calendar3', dateFormatted ], [ 'bi-clock', `Kl. ${timeFormatted}` ]].forEach(([iconName, text]) => {
+        const item = document.createElement('span');
+        const icon = document.createElement('i');
+        icon.className = `bi ${iconName}`;
+        icon.setAttribute('aria-hidden', 'true');
+        item.append(icon, document.createTextNode(text));
+        dateNode.appendChild(item);
+    });
+    const paymentBadge = b.price !== null && b.price !== undefined && Number(b.price) === 0
+        ? '<span class="badge bg-light text-dark">Gratis</span>' : b.is_paid ?
         '<span class="badge bg-success">Betalt</span>' : 
         '<span class="badge bg-warning text-dark">Skal betale</span>';
     document.getElementById('carousel-payment').innerHTML = paymentBadge;
-    
+    const status = document.getElementById('carousel-status');
+    const statusLabels = {
+        confirmed: ['Bekreftet', 'bi-check-circle', 'confirmed'],
+        pending: ['Venter på svar', 'bi-hourglass-split', 'pending'],
+        cancelled: ['Avbestilt', 'bi-x-circle', 'cancelled']
+    };
+    const [statusLabel, statusIcon, statusClass] = statusLabels[b.status] || ['Status ukjent', 'bi-info-circle', ''];
+    status.className = `carousel-status ${statusClass}`;
+    status.replaceChildren();
+    const statusIconNode = document.createElement('i');
+    statusIconNode.className = `bi ${statusIcon}`;
+    statusIconNode.setAttribute('aria-hidden', 'true');
+    const statusText = document.createElement('span');
+    statusText.textContent = statusLabel;
+    status.append(statusIconNode, statusText);
+    const respondActions = document.getElementById('carousel-respond-actions');
+    respondActions.hidden = b.can_respond !== true;
+    document.querySelector('[data-carousel-cancel]')?.toggleAttribute('hidden', b.can_respond === true);
     updateCountdownDisplay();
 }
 
 function updateCountdownDisplay() {
     if (carouselBookings.length === 0) return;
-    
     const b = carouselBookings[carouselIndex];
-    
-    if (!b.booking_date || !b.start_time) {
+    if (!b) return;
+    const startsAt = bookingStartTimestamp(b);
+    if (!Number.isFinite(startsAt)) {
         document.getElementById('countdown-display').textContent = '--:--';
         return;
     }
-    
-    const dateTimeStr = b.booking_date + 'T' + b.start_time;
-    const bookingDateTime = new Date(dateTimeStr);
-    
-    if (isNaN(bookingDateTime.getTime())) {
-        document.getElementById('countdown-display').textContent = '--:--';
-        return;
-    }
-    
-    const now = new Date();
-    const diff = bookingDateTime - now;
-    
+    const diff = startsAt - Date.now();
     if (diff <= 0) {
-        document.getElementById('countdown-display').textContent = 'Nå';
+        if (carouselStartedBookingId !== String(b.id)) {
+            carouselStartedBookingId = String(b.id);
+            loadCarouselBookings();
+        }
         return;
     }
-    
     const totalMinutes = Math.floor(diff / 60000);
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
-    
-    if (hours > 0) {
-        document.getElementById('countdown-display').textContent = `${hours}t ${minutes}m`;
-    } else {
-        document.getElementById('countdown-display').textContent = `${minutes} min`;
-    }
+    const remaining = hours > 0 ? `${hours} t ${minutes} min` : `${minutes} min`;
+    document.getElementById('countdown-display').textContent = remaining;
 }
 
 function startCountdown() {
     if (reservationsCountdownInterval) clearInterval(reservationsCountdownInterval);
-    reservationsCountdownInterval = setInterval(updateCountdownDisplay, 30000);
+    reservationsCountdownInterval = setInterval(updateCountdownDisplay, 15000);
 }
 
 function initCarouselSwipe() {
     const card = document.getElementById('booking-carousel');
-    if (!card) return;
-    
-    card.addEventListener('touchstart', handleTouchStart, { passive: false });
-    card.addEventListener('touchmove', handleTouchMove, { passive: false });
-    card.addEventListener('touchend', handleTouchEnd);
-    
-    card.addEventListener('mousedown', handleMouseDown);
-    card.addEventListener('mousemove', handleMouseMove);
-    card.addEventListener('mouseup', handleMouseUp);
-    card.addEventListener('mouseleave', handleMouseUp);
-    
-    card.addEventListener('wheel', function(e) {
-        e.stopPropagation();
+    if (!card || card.dataset.carouselSwipeReady) return;
+    card.dataset.carouselSwipeReady = 'true';
+    let startX = 0;
+    let startY = 0;
+    card.addEventListener('touchstart', event => {
+        if (event.target.closest('button, a, input, select, textarea')) return;
+        startX = event.changedTouches[0].clientX;
+        startY = event.changedTouches[0].clientY;
     }, { passive: true });
-}
-
-function handleTouchStart(e) {
-    e.preventDefault();
-    carouselTouchStart.x = e.touches[0].clientX;
-    carouselTouchStart.y = e.touches[0].clientY;
-}
-
-function handleTouchMove(e) {
-    e.preventDefault();
-    carouselTouchEnd.x = e.touches[0].clientX;
-    carouselTouchEnd.y = e.touches[0].clientY;
-    
-    const dx = carouselTouchEnd.x - carouselTouchStart.x;
-    const dy = carouselTouchEnd.y - carouselTouchStart.y;
-    
-    updateSwipeVisual(dx, dy);
-}
-
-function handleTouchEnd(e) {
-    e.preventDefault();
-    processSwipe();
-    resetSwipeVisual();
-}
-
-let isMouseDown = false;
-function handleMouseDown(e) {
-    isMouseDown = true;
-    carouselTouchStart.x = e.clientX;
-    carouselTouchStart.y = e.clientY;
-}
-
-function handleMouseMove(e) {
-    if (!isMouseDown) return;
-    carouselTouchEnd.x = e.clientX;
-    carouselTouchEnd.y = e.clientY;
-    
-    const dx = carouselTouchEnd.x - carouselTouchStart.x;
-    const dy = carouselTouchEnd.y - carouselTouchStart.y;
-    
-    updateSwipeVisual(dx, dy);
-}
-
-function handleMouseUp(e) {
-    if (!isMouseDown) return;
-    isMouseDown = false;
-    processSwipe();
-    resetSwipeVisual();
-}
-
-function updateSwipeVisual(dx, dy) {
-    const card = document.getElementById('booking-carousel');
-    card.classList.remove('swiping-left', 'swiping-right', 'swiping-up', 'swiping-down');
-    
-    const absDx = Math.abs(dx);
-    const absDy = Math.abs(dy);
-    
-    if (absDx > SWIPE_THRESHOLD && absDy < ORTHOGONAL_THRESHOLD) {
-        card.classList.add(dx < 0 ? 'swiping-left' : 'swiping-right');
-    } else if (absDy > SWIPE_THRESHOLD && absDx < ORTHOGONAL_THRESHOLD) {
-        card.classList.add(dy < 0 ? 'swiping-up' : 'swiping-down');
-    }
-}
-
-function resetSwipeVisual() {
-    const card = document.getElementById('booking-carousel');
-    card.classList.remove('swiping-left', 'swiping-right', 'swiping-up', 'swiping-down');
-}
-
-function processSwipe() {
-    const dx = carouselTouchEnd.x - carouselTouchStart.x;
-    const dy = carouselTouchEnd.y - carouselTouchStart.y;
-    const absDx = Math.abs(dx);
-    const absDy = Math.abs(dy);
-    
-    if (absDx > SWIPE_THRESHOLD && absDy < ORTHOGONAL_THRESHOLD) {
-        if (dx < 0) {
-            navigateCarousel(1);
-        } else {
-            navigateCarousel(-1);
-        }
-    } else if (absDy > SWIPE_THRESHOLD && absDx < ORTHOGONAL_THRESHOLD) {
-        if (dy > 0) {
-            showCancelConfirm();
-        } else {
-            openEditPanel();
-        }
-    }
-    
-    carouselTouchStart = { x: 0, y: 0 };
-    carouselTouchEnd = { x: 0, y: 0 };
+    card.addEventListener('touchend', event => {
+        if (event.target.closest('button, a, input, select, textarea')) return;
+        const dx = event.changedTouches[0].clientX - startX;
+        const dy = event.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.25) navigateCarousel(dx < 0 ? 1 : -1);
+    }, { passive: true });
 }
 
 function navigateCarousel(direction) {
     if (carouselBookings.length === 0) return;
-    
-    carouselIndex += direction;
-    
-    if (carouselIndex >= carouselBookings.length) {
-        carouselIndex = 0;
-    } else if (carouselIndex < 0) {
-        carouselIndex = carouselBookings.length - 1;
-    }
-    
+    closeEditPanel();
+    carouselIndex = Math.max(0, Math.min(carouselBookings.length - 1, carouselIndex + direction));
     renderCurrentBooking();
+}
+
+function resetCarouselToNext() {
+    carouselLoadRevision++;
+    closeEditPanel();
+    carouselIndex = 0;
+    if (reservationsCountdownInterval) clearInterval(reservationsCountdownInterval);
+    reservationsCountdownInterval = null;
+    if (carouselBookings.length) renderCurrentBooking();
+    updateCarouselControls();
+}
+
+async function respondToBooking(action) {
+    const booking = carouselBookings[carouselIndex];
+    if (!booking || booking.can_respond !== true) return;
+    const buttonGroup = document.getElementById('carousel-respond-actions');
+    const buttons = buttonGroup.querySelectorAll('button');
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+        const response = await fetch('/api/services/respond_booking.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                booking_id: booking.id,
+                action,
+                csrf_token: carouselResponseCsrf
+            })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Svaret kunne ikke lagres.');
+        const message = result.message || (action === 'approve' ? 'Avtalen er godkjent.' : 'Avtalen er avslått.');
+        await Promise.all([loadCarouselBookings(), loadSchedule(), loadNextBooking()]);
+        document.getElementById('carousel-feedback').textContent = message;
+        if (typeof showToast === 'function') showToast(message, 'success');
+    } catch (error) {
+        document.getElementById('carousel-feedback').textContent = error.message || 'Svaret kunne ikke lagres.';
+        if (typeof showToast === 'function') showToast(error.message || 'Svaret kunne ikke lagres.', 'danger');
+    } finally {
+        buttons.forEach(button => { button.disabled = false; });
+    }
 }
 
 function showCancelConfirm() {
@@ -1798,15 +2062,9 @@ async function saveReschedule() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-    const scheduleTab = document.querySelector('[href="#reservations-schedule"]');
-    if (scheduleTab) {
-        scheduleTab.addEventListener('click', function() {
-            setTimeout(() => {
-                loadCarouselBookings();
-                initCarouselSwipe();
-            }, 100);
-        });
-    }
+document.getElementById('tab-reservations')?.addEventListener('hide.bs.tab', resetCarouselToNext);
+document.addEventListener('portal:admin-module-closed', resetCarouselToNext);
+document.addEventListener('portal:admin-module', event => {
+    if (!['reservations','reservation','services'].includes(event.detail?.module)) resetCarouselToNext();
 });
 </script>

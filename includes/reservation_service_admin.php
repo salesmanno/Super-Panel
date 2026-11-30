@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/entity_form_fields.php';
+require_once __DIR__.'/service_booking_flow.php';
 
 /** Shared validation and staff links for both service creation entry points. */
 function reservationServiceInput(PDO $db, string $company, array $data): array {
@@ -20,6 +21,15 @@ function reservationServiceInput(PDO $db, string $company, array $data): array {
     $price=$data['price']??0;
     if (!is_numeric($price) || !is_finite((float)$price) || $price<0 || $price>99999999.99) throw new InvalidArgumentException('Ugyldig pris.');
     $data['price']=number_format((float)$price,2,'.','');
+    if (array_key_exists('required_address',$data)) {
+        if (!in_array($data['required_address'],[true,false,0,1,'0','1'],true)) {
+            throw new InvalidArgumentException('Velg ja eller nei for bedriftens adresse.');
+        }
+        $data['required_address']=(int)(bool)$data['required_address'];
+        if (!serviceRequiredAddressAvailable($db)) {
+            throw new DomainException('Adressevalget krever databaseoppdateringen services_booking_flow.sql.');
+        }
+    }
     foreach (['available_from'=>'09:00','available_to'=>'17:00'] as $key=>$default) {
         $value=$data[$key]??$default;
         if (!is_string($value) || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/D',$value)) throw new InvalidArgumentException('Oppgi gyldige klokkeslett.');
@@ -65,6 +75,10 @@ function reservationServiceInput(PDO $db, string $company, array $data): array {
 /** Caller owns the transaction, including the service and its catalogue entry. */
 function reservationServiceExtras(PDO $db,string $company,string $id,array $data,bool $new=false): void {
     if (!$db->inTransaction()) throw new LogicException('Tjenestelagring krever transaksjon.');
+    if (array_key_exists('required_address',$data)) {
+        $db->prepare('UPDATE reservation_services SET required_address=? WHERE id=? AND company_id=?')
+            ->execute([$data['required_address'],$id,$company]);
+    }
     $q=$db->prepare('UPDATE reservation_services SET assigned_staff_ids=?,assigned_staff_mode=?,
         buffer_before_minutes=?,buffer_after_minutes=?,max_daily_bookings=? WHERE id=? AND company_id=?');
     $q->execute([json_encode($data['assigned_staff'],JSON_THROW_ON_ERROR),count($data['assigned_staff'])>1?'multiple':'single',
