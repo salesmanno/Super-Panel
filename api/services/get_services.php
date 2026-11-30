@@ -43,9 +43,9 @@ try {
     $services = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $addressModes=[];
     if (serviceRequiredAddressAvailable($db)) {
-        $q=$db->prepare('SELECT id,required_address FROM reservation_services WHERE company_id=?');
+        $q=$db->prepare('SELECT id,requires_address FROM reservation_services WHERE company_id=?');
         $q->execute([$companyId]);
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $mode) $addressModes[$mode['id']]=(bool)$mode['required_address'];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $mode) $addressModes[$mode['id']]=(bool)$mode['requires_address'];
     }
     
     $staffStmt = $db->prepare("
@@ -75,7 +75,7 @@ try {
     }
     
     foreach ($services as &$service) {
-        $service['required_address']=$addressModes[$service['id']]??true;
+        $service['requires_address']=$addressModes[$service['id']]??true;
         $service['payment_methods']=json_decode($service['payment_methods_json']??'[]',true)?:[];
         $service['assigned_staff'] = $staffByService[$service['id']] ?? [];
         $service['staff_count'] = count($service['assigned_staff']);

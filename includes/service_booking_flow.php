@@ -37,7 +37,7 @@ function serviceBookingWorkAddress(bool $atCompany,array $company,array $custome
 /** Booking intake must enforce the workplace rule, not merely hide/show fields. */
 function serviceBookingRequireCustomerAddress(PDO $db,string $company,string $service,array $submitted,?string $customerId=null): void {
     if (!serviceRequiredAddressAvailable($db)) return;
-    $q=$db->prepare('SELECT required_address FROM reservation_services WHERE id=? AND company_id=?');
+    $q=$db->prepare('SELECT requires_address FROM reservation_services WHERE id=? AND company_id=?');
     $q->execute([$service,$company]); $atCompany=$q->fetchColumn();
     if ($atCompany===false) throw new OutOfBoundsException('Tjenesten finnes ikke.');
     if ((bool)$atCompany) return;
@@ -69,7 +69,7 @@ function serviceRequiredAddressAvailable(PDO $db): bool {
     static $cache;
     $cache??=new WeakMap();
     if (!isset($cache[$db])) {
-        $q=$db->query("SHOW COLUMNS FROM reservation_services LIKE 'required_address'");
+        $q=$db->query("SHOW COLUMNS FROM reservation_services LIKE 'requires_address'");
         $cache[$db]=(bool)$q->fetch(PDO::FETCH_ASSOC);
     }
     return $cache[$db];
@@ -92,9 +92,9 @@ function enrichServiceBookings(PDO $db,string $company,array $bookings): array {
     $serviceIds=array_values(array_unique(array_filter(array_column($bookings,'service_id'))));
     if ($serviceIds && serviceRequiredAddressAvailable($db)) {
         $marks=implode(',',array_fill(0,count($serviceIds),'?'));
-        $q=$db->prepare("SELECT id,required_address FROM reservation_services WHERE company_id=? AND id IN ($marks)");
+        $q=$db->prepare("SELECT id,requires_address FROM reservation_services WHERE company_id=? AND id IN ($marks)");
         $q->execute(array_merge([$company],$serviceIds));
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) $services[$row['id']]=(bool)$row['required_address'];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) $services[$row['id']]=(bool)$row['requires_address'];
     }
     foreach ($bookings as &$booking) {
         $customer=$customers[$booking['customer_id']??'']??[];

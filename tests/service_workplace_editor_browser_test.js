@@ -9,7 +9,7 @@ const fixture=path.join(dir,'index.html');
 fs.writeFileSync(fixture,`<!doctype html><meta name="viewport" content="width=device-width">
 <div id="createServiceModal"><h1 id="serviceModalTitle"></h1>${form}</div>
 <script>
-let allServices=[{id:'service',name:'Renhold',required_address:false,is_active:1}],allPaymentMethods=['cash'],allStaff=[{id:'worker'}],saved=[];
+let allServices=[{id:'service',name:'Renhold',requires_address:false,is_active:1}],allPaymentMethods=['cash'],allStaff=[{id:'worker'}],saved=[];
 const bootstrap={Modal:class{show(){}static getInstance(){return{hide(){}}}}};
 function renderPaymentMethodsCheckboxes(){}function renderStaffCheckboxes(){}function loadServices(){}
 function alert(message){throw Error(message)}
@@ -22,11 +22,11 @@ browser(fixture,`(async()=>{
  const select=document.querySelector('#service-required-address');
  check(select.value==='0','Existing customer workplace selected');
  select.value='1';await saveService();
- check(saved.at(-1).required_address===true,'Company workplace submitted as bool true');
- allServices[0].required_address=true;await editService('service');
+ check(saved.at(-1).requires_address===true,'Company workplace submitted as bool true');
+ allServices[0].requires_address=true;await editService('service');
  check(select.value==='1','Reload company workplace');
  select.value='0';await saveService();
- check(saved.at(-1).required_address===false,'Customer workplace submitted as bool false');
+ check(saved.at(-1).requires_address===false,'Customer workplace submitted as bool false');
  check(saved.at(-1).id==='service'&&saved.at(-1).csrf_token==='token','Existing object and CSRF preserved');
  return {passed:true,workplaceEditor:true,width:innerWidth};
 })()`,[1280,390]).catch(error=>{console.error(error);process.exitCode=1});

@@ -1225,7 +1225,7 @@ async function editService(id) {
     document.getElementById('service-available-from').value = (service.available_from || '09:00:00').substring(0,5);
     document.getElementById('service-available-to').value = (service.available_to || '17:00:00').substring(0,5);
     document.getElementById('service-active').checked = service.is_active == 1;
-    document.getElementById('service-required-address').value = service.required_address === false || service.required_address === 0 || service.required_address === '0' ? '0' : '1';
+    document.getElementById('service-required-address').value = service.requires_address === false || service.requires_address === 0 || service.requires_address === '0' ? '0' : '1';
     
     await Promise.all([
         allPaymentMethods.length === 0 ? loadPaymentMethods() : Promise.resolve(),
@@ -1267,7 +1267,7 @@ async function saveService() {
         available_from: document.getElementById('service-available-from').value || '09:00',
         available_to: document.getElementById('service-available-to').value || '17:00',
         is_active: document.getElementById('service-active').checked,
-        required_address: document.getElementById('service-required-address').value === '1',
+        requires_address: document.getElementById('service-required-address').value === '1',
         payment_methods: paymentMethods,
         staff_ids: staffIds,
         primary_staff_id: primaryStaffId

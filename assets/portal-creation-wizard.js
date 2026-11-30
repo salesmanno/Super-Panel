@@ -69,7 +69,7 @@
             {title:'Tjeneste',fields:[field('service_name','Navn','text',{required:true}),field('price','Pris (NOK)','number',{min:0,step:1}),
                 field('description','Beskrivelse','textarea',{wide:true}),field('duration','Varighet (min)','number',{required:true,min:1,step:1}),
                 field('service_type','Kategori'),
-                field('required_address','Skal tjenesten utføres på bedriftens adresse?','select',{required:true,options:[['1','Ja'],['0','Nei']]}),
+                field('requires_address','Skal tjenesten utføres på bedriftens adresse?','select',{required:true,options:[['1','Ja'],['0','Nei']]}),
                 field('capacity','Kapasitet','number',{min:1,step:1}),
                 field('buffer_before_minutes','Pause før (min)','number',{min:0,step:1}),field('buffer_after_minutes','Pause etter (min)','number',{min:0,step:1}),
                 field('max_daily_bookings','Maks. bestillinger per dag','number',{min:1,step:1}),
@@ -583,7 +583,7 @@
             if (key==='membership') state.values={billing_cycle:'monthly',for_sale:true,payment_methods:[],form_fields:(state.options.form_fields||[]).map(item=>({...item}))};
             if (key==='rental') state.values={category:'',daily_prices:{},price_groups:[],deposit_amount:'',is_available:true,images:[],type_data:{},form_fields:(state.options.form_fields||[]).map(item=>({...item}))};
             if (key==='sales') state.values={visibility:'kiosk',unit:'stk.',is_active:true,stock_quantity:'0',cost_price:'',selling_price:'',form_fields:(state.options.form_fields||state.options.sales?.form_fields||[]).map(item=>({...item})),...(state.options.tax_registered?{tax_class:'standard',tax_rate:25,item_taxable:true}:{})};
-            if (key==='services') state.values={price:'0',duration:'60',required_address:'1',service_type:'',capacity:'1',buffer_before_minutes:'0',buffer_after_minutes:'0',max_daily_bookings:'',payment_methods:[],available_from:'09:00',available_to:'17:00',is_active:true,assigned_staff:(state.options.assigned_staff||[]).map(value=>String(value)),form_fields:(state.options.form_fields||state.options.services?.form_fields||[]).map(item=>({...item}))};
+            if (key==='services') state.values={price:'0',duration:'60',requires_address:'1',service_type:'',capacity:'1',buffer_before_minutes:'0',buffer_after_minutes:'0',max_daily_bookings:'',payment_methods:[],available_from:'09:00',available_to:'17:00',is_active:true,assigned_staff:(state.options.assigned_staff||[]).map(value=>String(value)),form_fields:(state.options.form_fields||state.options.services?.form_fields||[]).map(item=>({...item}))};
             state.ready=true;
             state.baseline=JSON.stringify(state.values);
             render();

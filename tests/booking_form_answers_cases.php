@@ -67,7 +67,7 @@ function bookingFormAnswerCases(PDO $db,PDO $setup,string $root,string $serverDi
         priority INT,scheduled_at DATETIME,created_at DATETIME,updated_at DATETIME)");
     $setup->exec("INSERT INTO tenant_customers(id,company_id,first_name,last_name,email,phone,address_street,address_zip,address_city)
         VALUES('c','a','Test','Kunde','kunde@example.test','12345678','Kundegata 2','0123','Oslo')");
-    $setup->exec("UPDATE reservation_services SET required_address=0,price=0 WHERE id='service' AND company_id='a'");
+    $setup->exec("UPDATE reservation_services SET requires_address=0,price=0 WHERE id='service' AND company_id='a'");
     require_once $root.'/includes/service_booking_flow.php';
     serviceBookingRequireCustomerAddress($db,'a','service',[],'c');
     $missingAddress=false;

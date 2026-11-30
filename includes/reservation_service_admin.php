@@ -21,11 +21,11 @@ function reservationServiceInput(PDO $db, string $company, array $data): array {
     $price=$data['price']??0;
     if (!is_numeric($price) || !is_finite((float)$price) || $price<0 || $price>99999999.99) throw new InvalidArgumentException('Ugyldig pris.');
     $data['price']=number_format((float)$price,2,'.','');
-    if (array_key_exists('required_address',$data)) {
-        if (!in_array($data['required_address'],[true,false,0,1,'0','1'],true)) {
+    if (array_key_exists('requires_address',$data)) {
+        if (!in_array($data['requires_address'],[true,false,0,1,'0','1'],true)) {
             throw new InvalidArgumentException('Velg ja eller nei for bedriftens adresse.');
         }
-        $data['required_address']=(int)(bool)$data['required_address'];
+        $data['requires_address']=(int)(bool)$data['requires_address'];
         if (!serviceRequiredAddressAvailable($db)) {
             throw new DomainException('Adressevalget krever databaseoppdateringen services_booking_flow.sql.');
         }
@@ -75,9 +75,9 @@ function reservationServiceInput(PDO $db, string $company, array $data): array {
 /** Caller owns the transaction, including the service and its catalogue entry. */
 function reservationServiceExtras(PDO $db,string $company,string $id,array $data,bool $new=false): void {
     if (!$db->inTransaction()) throw new LogicException('Tjenestelagring krever transaksjon.');
-    if (array_key_exists('required_address',$data)) {
-        $db->prepare('UPDATE reservation_services SET required_address=? WHERE id=? AND company_id=?')
-            ->execute([$data['required_address'],$id,$company]);
+    if (array_key_exists('requires_address',$data)) {
+        $db->prepare('UPDATE reservation_services SET requires_address=? WHERE id=? AND company_id=?')
+            ->execute([$data['requires_address'],$id,$company]);
     }
     $q=$db->prepare('UPDATE reservation_services SET assigned_staff_ids=?,assigned_staff_mode=?,
         buffer_before_minutes=?,buffer_after_minutes=?,max_daily_bookings=? WHERE id=? AND company_id=?');

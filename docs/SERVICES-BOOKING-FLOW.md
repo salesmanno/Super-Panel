@@ -3,7 +3,7 @@
 ## Database
 
 Kjør `sql/services_booking_flow.sql` én gang på riktig database. Kolonnen
-`reservation_services.required_address` er **TRUE for bedriftsadresse**, FALSE
+`reservation_services.requires_address` er **TRUE for bedriftsadresse**, FALSE
 for arbeid hos kunden. Navnet betyr ikke «vis et påkrevd adressefelt».
 Ingen eksisterende skjemasvar eller kundeopplysninger skal slettes.
 
@@ -12,10 +12,10 @@ nye adressevalget avvises med en konkret melding dersom kolonnen mangler.
 
 ## Innsending fra kundesiden (eget prosjekt)
 
-1. Les den valgte tjenestens `required_address`, pris og dynamiske felt fra serveren.
+1. Les den valgte tjenestens `requires_address`, pris og dynamiske felt fra serveren.
 2. Samle inn svar etter `dynamic_form_fields` for `reservation_service`. Behold
    kontaktfeltene og alle egendefinerte felt, som kvadratmeter.
-3. Når `required_address=0`, bruk innsendt gateadresse/postnummer/poststed,
+3. Når `requires_address=0`, bruk innsendt gateadresse/postnummer/poststed,
    med kundens eksisterende profil som reserve. Krev fullstendig adresse før
    bestillingen opprettes. Når TRUE, bruk bedriftens adresse; ikke krev
    kundeadresse som arbeidssted.
@@ -68,4 +68,4 @@ ikke som en tjeneste med fast besøkssted. Timeoversikten viser et innebygd Goog
 når adressen finnes, og en separat lenke for å åpne kartet. Adressen sendes til
 Google når det innebygde kartet lastes. Manglende adresse vises tydelig uten et
 oppdiktet kart. Adressevalget kan også endres i «Rediger tjeneste»; TRUE lagrer
-bedriftsadresse-modus og FALSE kundeadresse-modus i required_address.
+bedriftsadresse-modus og FALSE kundeadresse-modus i requires_address.
