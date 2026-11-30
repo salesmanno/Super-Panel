@@ -64,5 +64,8 @@ Bruk samme responsmal for begge utfall, ikke en hardkodet godkjenningstekst.
 Innsendte svar prioriteres foran kundens nåværende profil, som brukes ved
 manglende verdier. Ukjente egendefinerte felter vises med sine lagrede etiketter.
 Arbeid hos kunden vises som kundedetaljer med eventuell arbeidsadresse,
-ikke som en tjeneste med fast besøkssted. Kartlenken er et vanlig eksternt
-kartsøk; ingen adresse deles med en karttjeneste før brukeren åpner lenken.
+ikke som en tjeneste med fast besøkssted. Timeoversikten viser et innebygd Google-kart
+når adressen finnes, og en separat lenke for å åpne kartet. Adressen sendes til
+Google når det innebygde kartet lastes. Manglende adresse vises tydelig uten et
+oppdiktet kart. Adressevalget kan også endres i «Rediger tjeneste»; TRUE lagrer
+bedriftsadresse-modus og FALSE kundeadresse-modus i required_address.

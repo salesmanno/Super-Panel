@@ -3,6 +3,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const browser=require('./chromium_fixture');
 const source=fs.readFileSync('modules/reservations_content.php','utf8');
 const style=source.match(/<style>([\s\S]*?)<\/style>/)[1];
+const theme=fs.readFileSync('assets/dashboard-module-theme.css','utf8');
 const markup=source.slice(source.indexOf('<div id="reservations-schedule"'),source.indexOf('<script>'));
 const renderer=source.slice(source.indexOf('function bookingAnswerHtml('),source.indexOf('function renderScheduleTable('));
 const functions=source.slice(source.indexOf('let carouselBookings = []'),source.indexOf('function showCancelConfirm('));
@@ -13,8 +14,8 @@ fs.writeFileSync(fixture,`<!doctype html><meta name="viewport" content="width=de
 <style>*{box-sizing:border-box}body{margin:0;padding:12px;font:16px system-ui;color:#183449;background:#f5f8f7}
 [hidden]{display:none!important}.btn{font:inherit;padding:8px 12px;border:1px solid #b7c9cc;border-radius:8px;background:white}
 .d-flex{display:flex}.gap-2{gap:8px}.small{font-size:.85em}.visually-hidden{position:absolute;clip:rect(0,0,0,0)}
-${style}#reservations-schedule{display:block!important}#reservations-schedule~*{display:none}</style>
-${markup}<script>
+${style}${theme}#reservations-schedule{display:block!important}#reservations-schedule~*{display:none}</style>
+<div class="dashboard-module-theme">${markup}</div><script>
 let responseCalls=[],upcomingCalls=0,shouldFail=false;
 const future=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
 const fixtures=[{id:'a',service_name:'Renhold',booking_date:future,start_time:'10:00:00',end_time:'11:00:00',
@@ -38,6 +39,17 @@ browser(fixture,`(async()=>{
  check(document.querySelector('#carousel-form-answers').textContent.includes('Kvadratmeter: 120.5'),'Custom answer');
  check(document.querySelector('#carousel-work-address').textContent.includes('Kundegata 2'),'Work address');
  check(document.querySelector('#carousel-work-address a')?.href.startsWith('https://www.google.com/maps/'),'Map link');
+ const map=document.querySelector('#carousel-work-address iframe');
+ check(map?.src.startsWith('https://www.google.com/maps?q=Kundegata%202'),'Real map embed with encoded address');
+ check(map.title.includes('Kundegata 2'),'Accessible map title');
+ const cardStyle=getComputedStyle(document.querySelector('#booking-carousel'));
+ check(cardStyle.backgroundImage==='none','Portal gradient must not cover appointment details');
+ const luminance=color=>{const rgb=color.match(/[\\d.]+/g).slice(0,3).map(x=>{x=Number(x)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722};
+ for(const button of document.querySelectorAll('#booking-carousel .booking-action-row button,#carousel-previous,#carousel-next')){
+   if(button.disabled||!button.getClientRects().length)continue;
+   const s=getComputedStyle(button),a=luminance(s.color),b=luminance(s.backgroundColor);
+   check((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,'Readable button contrast: '+button.textContent.trim());
+ }
  check(!document.querySelector('#carousel-respond-actions').hidden,'Free pending controls');
  check(document.querySelector('[data-carousel-cancel]').hidden,'Free decision uses response email flow');
  check(document.querySelector('#carousel-payment').textContent==='Gratis','Free does not say payment due');
