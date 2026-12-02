@@ -129,6 +129,13 @@
         if(editor?.owns(event.target))return;
         const logo=event.target.closest('[data-exp-admin-header],[data-exp-logo],header .company-logo,header a img');
         if(admin&&logo){event.preventDefault();event.stopImmediatePropagation();post('displayAdminHeader');return;}
+        const servicesNav=event.target.closest('a[data-exp-service-catalogue],button[data-exp-service-catalogue],a[href],button');
+        if(admin && page()==='services' && servicesNav
+            && (servicesNav.matches('a[data-exp-service-catalogue],button[data-exp-service-catalogue],a[data-exp-page="services"],button[data-exp-page="services"]')
+                || ((servicesNav.closest('header,nav,[data-exp-header]')) && servicesNav.textContent.trim().toLocaleLowerCase('nb-NO')==='tjenester'))) {
+            if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
+            event.preventDefault();event.stopImmediatePropagation();post('service-catalogue');return;
+        }
         const gear=event.target.closest('[data-exp-staff-gear]');
         if(admin&&canManageStaff&&gear) {
             const person=gear.closest('[data-exp-type="staff"][data-exp-id]');

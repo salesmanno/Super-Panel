@@ -213,6 +213,9 @@
         if (m.type === 'blocked') {
             notify('Innsending er sperret i forhåndsvisningen.');
         }
+        if (m.type === 'service-catalogue' && ready && !disabled) {
+            await window.PortalServiceCatalogue?.open();
+        }
         if(m.type==='editing-state'){
             inlineDirty=m.dirty===true;
             if(m.active===false)inlineRequests.clear();

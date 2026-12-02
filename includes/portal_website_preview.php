@@ -17,6 +17,7 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
 <link rel="stylesheet" href="/assets/portal-creation-wizard.css?v=<?= filemtime(__DIR__.'/../assets/portal-creation-wizard.css') ?>">
 <link rel="stylesheet" href="/assets/portal-news-editor.css?v=<?= filemtime(__DIR__.'/../assets/portal-news-editor.css') ?>">
 <link rel="stylesheet" href="/assets/portal-promotion.css?v=<?= filemtime(__DIR__.'/../assets/portal-promotion.css') ?>">
+<link rel="stylesheet" href="/assets/portal-service-catalogue.css?v=<?= filemtime(__DIR__.'/../assets/portal-service-catalogue.css') ?>">
 <section id="portal-website-preview" aria-label="Kundesidelignende administrasjon">
     <?php if ($previewData['experimental']): ?>
     <link rel="stylesheet" href="/assets/expwebpreview.css?v=<?= filemtime(__DIR__.'/../assets/expwebpreview.css') ?>">

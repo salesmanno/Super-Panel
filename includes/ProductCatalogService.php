@@ -250,6 +250,27 @@ class ProductCatalogService {
      * Update visibility/marketplace settings
      */
     public function updateProductVisibility($outputProductId, $settings) {
+        $show = !empty($settings['is_visible']) || !empty($settings['is_public']);
+        $ownsTransaction = $show && !$this->db->inTransaction();
+        if ($ownsTransaction) $this->db->beginTransaction();
+        try {
+        if ($show) {
+            require_once __DIR__.'/service_visibility_rules.php';
+            $q = $this->db->prepare('SELECT company_id,product_type,product_id FROM output_products WHERE id=?');
+            $q->execute([$outputProductId]);
+            $target = $q->fetch(PDO::FETCH_ASSOC);
+            $module = match ($target['product_type'] ?? '') {
+                'events'=>'events', 'product','sales_item'=>'sales', default=>null
+            };
+            if ($module !== null) {
+                $table = $module === 'events' ? 'events_eventdata' : 'sales_products';
+                $q = $this->db->prepare("SELECT * FROM {$table} WHERE id=? AND company_id=? FOR UPDATE");
+                $q->execute([$target['product_id'],$target['company_id']]);
+                $source = $q->fetch(PDO::FETCH_ASSOC);
+                if (!$source) throw new OutOfBoundsException('Tjenesten finnes ikke.');
+                if (($reason = serviceVisibilityBlockReason($module,$source)) !== null) throw new DomainException($reason);
+            }
+        }
         $updates = [];
         $params = [];
         
@@ -274,6 +295,7 @@ class ProductCatalogService {
         }
         
         if (empty($updates)) {
+            if ($ownsTransaction) $this->db->commit();
             return false;
         }
         
@@ -283,7 +305,13 @@ class ProductCatalogService {
         $query = "UPDATE output_products SET " . implode(', ', $updates) . " WHERE id = ?";
         
         $stmt = $this->db->prepare($query);
-        return $stmt->execute($params);
+        $result = $stmt->execute($params);
+        if ($ownsTransaction) $this->db->commit();
+        return $result;
+        } catch (Throwable $e) {
+            if ($ownsTransaction && $this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
     
     /**

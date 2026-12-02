@@ -12,6 +12,9 @@ $controlName = trim((string)($adminName ?? 'Bruker')) ?: 'Bruker';
             <button type="button" data-pwp-page="home">Nyheter</button>
             <button type="button" data-pwp-page="services">Tjenester</button>
             <?php endif; ?>
+            <?php if (!empty($previewData['experimental']) && array_intersect(['events','rental','membership','sales','reservations','reservation'],$previewKeys)): ?>
+            <button type="button" data-pwp-service-catalogue>Tjenester</button>
+            <?php endif; ?>
             <a href="/auth/logout.php" target="_top">Logg ut</a>
         </nav>
     </div>

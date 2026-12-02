@@ -56,6 +56,7 @@ const portal=https.createServer(tls,(req,res)=>{
     window.staffOpened=[];window.settingsOpened=[];window.PortalStaff={open:id=>staffOpened.push(id)};
     window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true,showTemporary:()=>true,settings:async(key)=>settingsOpened.push(key)};
     window.currentMode='edit';window.nativeNewsOpened=0;
+    window.catalogueOpened=0;window.PortalServiceCatalogue={open:()=>catalogueOpened++};
     window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>currentMode,open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeNews)nativeNewsOpened++;});
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data.testState)window.testState=event.data.testState;});
@@ -103,6 +104,11 @@ const customer=https.createServer(tls,(req,res)=>{
     window.addEventListener('message',event=>{
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
       if(event.data.testCommand==='select')document.getElementById('ordinary').click();
+      if(event.data.testCommand==='service-catalogue'){
+        const nav=document.createElement('nav');const link=document.createElement('button');
+        link.textContent='Tjenester';link.dataset.expServiceCatalogue='';nav.append(link);document.body.append(nav);
+        link.click();nav.remove();
+      }
       if(event.data.testCommand==='promotion'){
         const node=document.createElement('button');node.dataset.expPromotionalService='';
         node.textContent='Topptjeneste';document.body.appendChild(node);node.click();node.remove();
@@ -157,6 +163,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         await wait(()=>staffOpened.length>0);
         check(staffOpened[0]==='staff-1','staff overlay selected wrong employee');
         command('promotion');await wait(()=>promotions===1);
+        command('service-catalogue');await wait(()=>catalogueOpened===1);
         check(selections.length===0,'top service opens dedicated picker, not entity editor');
         command('select');
         await wait(()=>selections.length===1);
@@ -177,6 +184,9 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select');
         await new Promise(r=>setTimeout(r,150));
         check(selections.length===beforeRead+1,'disabled selection goes to customer handler');
+        command('service-catalogue');
+        await new Promise(r=>setTimeout(r,100));
+        check(catalogueOpened===1,'disabled customer mode must not open admin service list');
         check(document.getElementById('exp-preview-state').textContent==='Kundevisning','customer mode label is capitalized');
         check(getComputedStyle(document.getElementById('exp-preview-badge')).borderTopColor==='rgb(182, 77, 80)','customer mode uses a red outline');
         check(enable.height<36,'Enable is compact');

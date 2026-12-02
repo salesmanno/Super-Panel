@@ -5,6 +5,7 @@ require_once __DIR__.'/announcement_preview.php';
 require_once __DIR__.'/membership_benefits_preview.php';
 require_once __DIR__.'/promotion_display.php';
 require_once __DIR__.'/effective_modules.php';
+require_once __DIR__.'/service_visibility_rules.php';
 
 function portalWebsitePreviewData(PDO $db, string $company, array $userModules, array $companyModules, bool $includePastEvents = false): array
 {
@@ -56,6 +57,7 @@ function portalWebsitePreviewData(PDO $db, string $company, array $userModules, 
             $source = $sources[$module ?? ''][(string)$catalog['product_id']] ?? null;
             if (!$source) continue;
             if ($module === 'sales' && !in_array($source['visibility'] ?? 'kiosk',['online','both'],true)) continue;
+            if ($module === 'sales' && serviceVisibilityBlockReason('sales',$source) !== null) continue;
             $key = $module.':'.$catalog['product_id'];
             if (isset($seen[$key])) continue;
             $seen[$key] = true;

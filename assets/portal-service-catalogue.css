@@ -1,0 +1,261 @@
+/* A compact visibility ledger, styled to sit naturally in the preview workspace. */
+.portal-wpreview #pwp-dialog .psc-catalogue {
+    --psc-accent: var(--pwp-header, #176b69);
+    --psc-ink: #193744;
+    --psc-muted: #617782;
+    --psc-line: #d4e1e2;
+    --psc-wash: #f0f6f4;
+    width: 100%;
+    color: var(--psc-ink);
+    font-family: var(--pwp-font, system-ui, sans-serif);
+    font-size: 13px;
+}
+.portal-wpreview #pwp-dialog .psc-catalogue *,
+.portal-wpreview #pwp-dialog .psc-catalogue *::before,
+.portal-wpreview #pwp-dialog .psc-catalogue *::after { box-sizing: border-box; }
+.portal-wpreview #pwp-dialog .psc-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 2px 0 20px;
+    border-bottom: 1px solid var(--psc-line);
+}
+.portal-wpreview #pwp-dialog .psc-eyebrow {
+    margin: 0 0 6px;
+    color: var(--psc-accent);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .12em;
+}
+.portal-wpreview #pwp-dialog .psc-heading h2 {
+    margin: 0;
+    color: #173744;
+    font-size: clamp(23px, 3vw, 31px);
+    font-weight: 760;
+    letter-spacing: -.04em;
+    line-height: 1.1;
+}
+.portal-wpreview #pwp-dialog .psc-lede {
+    margin: 8px 0 0;
+    color: var(--psc-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.portal-wpreview #pwp-dialog .psc-refresh,
+.portal-wpreview #pwp-dialog .psc-retry {
+    min-height: 36px;
+    padding: 0 13px;
+    border: 1px solid #c8d8db;
+    border-radius: 7px;
+    color: #31515c;
+    background: #fff;
+    font: 700 11px/1 var(--pwp-font, system-ui, sans-serif);
+    cursor: pointer;
+}
+.portal-wpreview #pwp-dialog .psc-refresh:hover:not(:disabled),
+.portal-wpreview #pwp-dialog .psc-retry:hover { border-color: var(--psc-accent); background: var(--psc-wash); }
+.portal-wpreview #pwp-dialog .psc-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 16px 0 14px;
+}
+.portal-wpreview #pwp-dialog .psc-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.portal-wpreview #pwp-dialog .psc-filters button {
+    min-height: 34px;
+    padding: 0 11px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: #5c737b;
+    background: transparent;
+    font: 650 11px/1 var(--pwp-font, system-ui, sans-serif);
+    cursor: pointer;
+}
+.portal-wpreview #pwp-dialog .psc-filters button:hover { background: #eaf2f0; color: #234b50; }
+.portal-wpreview #pwp-dialog .psc-filters button[aria-pressed="true"] {
+    border-color: #c7dad6;
+    color: #215956;
+    background: #e4f0ed;
+    box-shadow: inset 0 -2px var(--psc-accent);
+}
+.portal-wpreview #pwp-dialog .psc-count {
+    margin: 0;
+    color: var(--psc-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.portal-wpreview #pwp-dialog .psc-group { margin: 12px 0 24px; }
+.portal-wpreview #pwp-dialog .psc-group h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 8px;
+    color: #294b55;
+    font-size: 13px;
+    font-weight: 750;
+    letter-spacing: -.01em;
+}
+.portal-wpreview #pwp-dialog .psc-group h3::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: #dce7e6;
+}
+.portal-wpreview #pwp-dialog .psc-list { display: grid; gap: 7px; }
+.portal-wpreview #pwp-dialog .psc-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 13px 14px;
+    border: 1px solid #d5e1e2;
+    border-radius: 9px;
+    background: #fbfdfc;
+    transition: border-color .15s ease, background-color .15s ease, opacity .15s ease;
+}
+.portal-wpreview #pwp-dialog .psc-row.is-visible {
+    border-color: #b6d2ca;
+    background: #edf6f2;
+    box-shadow: inset 3px 0 #43847b;
+}
+.portal-wpreview #pwp-dialog .psc-row.is-saving { opacity: .65; }
+.portal-wpreview #pwp-dialog .psc-copy { min-width: 0; }
+.portal-wpreview #pwp-dialog .psc-title-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px 9px;
+}
+.portal-wpreview #pwp-dialog .psc-title-line h4 {
+    overflow: hidden;
+    margin: 0;
+    color: #203f49;
+    font-size: 13px;
+    font-weight: 740;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+}
+.portal-wpreview #pwp-dialog .psc-state {
+    display: inline-flex;
+    align-items: center;
+    min-height: 20px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    color: #536970;
+    background: #e8eeee;
+    font-size: 9px;
+    font-weight: 750;
+    line-height: 1.2;
+}
+.portal-wpreview #pwp-dialog .psc-state.is-on { color: #245a52; background: #d7ebe3; }
+.portal-wpreview #pwp-dialog .psc-meta {
+    margin: 4px 0 0;
+    color: var(--psc-muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+.portal-wpreview #pwp-dialog .psc-control { justify-self: end; }
+.portal-wpreview #pwp-dialog .psc-toggle {
+    position: relative;
+    display: inline-flex;
+    width: 42px;
+    height: 26px;
+    margin: 0;
+    cursor: pointer;
+}
+.portal-wpreview #pwp-dialog .psc-toggle input {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+.portal-wpreview #pwp-dialog .psc-track {
+    position: absolute;
+    inset: 2px 0;
+    border: 1px solid #9fb1b6;
+    border-radius: 99px;
+    background: #dce5e5;
+    transition: background-color .16s ease, border-color .16s ease;
+}
+.portal-wpreview #pwp-dialog .psc-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px #17374436;
+    transition: transform .16s ease;
+}
+.portal-wpreview #pwp-dialog .psc-toggle input:checked + .psc-track { border-color: var(--psc-accent); background: var(--psc-accent); }
+.portal-wpreview #pwp-dialog .psc-toggle input:checked + .psc-track::after { transform: translateX(16px); }
+.portal-wpreview #pwp-dialog .psc-toggle input:focus-visible + .psc-track { outline: 2px solid #397b75; outline-offset: 3px; }
+.portal-wpreview #pwp-dialog .psc-toggle input:disabled { cursor: not-allowed; }
+.portal-wpreview #pwp-dialog .psc-toggle input:disabled + .psc-track { opacity: .5; }
+.portal-wpreview #pwp-dialog .psc-blocked {
+    grid-column: 1 / -1;
+    margin: -3px 0 0;
+    padding: 7px 9px;
+    border-left: 2px solid #bd8052;
+    border-radius: 0 4px 4px 0;
+    color: #70482e;
+    background: #fbf1e8;
+    font-size: 10px;
+    line-height: 1.4;
+}
+.portal-wpreview #pwp-dialog .psc-blocked[hidden] { display: none; }
+.portal-wpreview #pwp-dialog .psc-message,
+.portal-wpreview #pwp-dialog .psc-error {
+    margin: 4px 0 10px;
+    color: var(--psc-muted);
+    font-size: 11px;
+    line-height: 1.45;
+}
+.portal-wpreview #pwp-dialog .psc-error {
+    padding: 8px 10px;
+    border-left: 3px solid #b9574d;
+    border-radius: 0 5px 5px 0;
+    color: #813d37;
+    background: #fbefed;
+}
+.portal-wpreview #pwp-dialog .psc-error:empty,
+.portal-wpreview #pwp-dialog .psc-message:empty { display: none; }
+.portal-wpreview #pwp-dialog .psc-empty {
+    margin: 0;
+    padding: 20px;
+    border: 1px dashed #c7d7d7;
+    border-radius: 8px;
+    color: var(--psc-muted);
+    background: #f4f8f7;
+    text-align: center;
+}
+.portal-wpreview #pwp-dialog .psc-catalogue.is-loading .psc-groups { opacity: .62; }
+.portal-wpreview #pwp-dialog .psc-catalogue :is(button,input):focus-visible { outline: 2px solid #397b75; outline-offset: 3px; }
+.portal-wpreview #pwp-dialog .psc-catalogue :is(button,input):disabled { cursor: not-allowed; }
+@media (max-width: 560px) {
+    .portal-wpreview #pwp-dialog .psc-heading { gap: 8px; }
+    .portal-wpreview #pwp-dialog .psc-refresh { min-height: 34px; padding: 0 10px; }
+    .portal-wpreview #pwp-dialog .psc-toolbar { align-items: flex-start; flex-direction: column; gap: 6px; }
+    .portal-wpreview #pwp-dialog .psc-filters { width: 100%; gap: 2px; }
+    .portal-wpreview #pwp-dialog .psc-filters button { flex: 1 1 auto; min-height: 38px; padding: 0 7px; font-size: 10px; }
+    .portal-wpreview #pwp-dialog .psc-row { grid-template-columns: minmax(0, 1fr) 42px; gap: 7px; padding: 11px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .portal-wpreview #pwp-dialog .psc-catalogue *,
+    .portal-wpreview #pwp-dialog .psc-catalogue *::before,
+    .portal-wpreview #pwp-dialog .psc-catalogue *::after { transition-duration: .01ms !important; }
+}

@@ -571,8 +571,16 @@
     });
     say(data.errors.join(' '));
     root.addEventListener('click', event => {
+        if (event.target.closest('[data-pwp-service-catalogue]')) {
+            window.PortalServiceCatalogue?.open();
+            return;
+        }
         const pageButton = event.target.closest('[data-pwp-page]');
         if (pageButton) {
+            if (pageButton.dataset.pwpPage === 'services' && page === 'services' && window.PortalServiceCatalogue) {
+                window.PortalServiceCatalogue.open();
+                return;
+            }
             if (!workspace.canLeaveSettings()) return;
             root.querySelector('.pwp-account')?.removeAttribute('open');
             if (!workspace.close()) return;

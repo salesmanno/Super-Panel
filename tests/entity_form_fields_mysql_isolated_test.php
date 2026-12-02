@@ -289,6 +289,10 @@ try {
     $read=formsHttp('get_event.php?id='.$id)['event'];
     formsAssert((int)$read['memberverification']===0&&(int)$read['is_member_exclusive']===0,'Both flags can be explicitly cleared');
     appointmentFieldCases();
+    if (getenv('PORTAL_SERVICE_CATALOGUE_TEST')==='1') {
+        require_once $root.'/tests/portal_service_catalogue_cases.php';
+        portalServiceCatalogueCases($setup,$root,$serverDir,$bootstrap);
+    }
     if (getenv('EVENT_CARD_ADMIN_TEST')==='1') {
         require_once $root.'/tests/event_card_admin_cases.php';
         eventCardAdminCases($setup,$root,$serverDir,$bootstrap);
