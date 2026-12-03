@@ -45,6 +45,7 @@ try {
         'first_name' => 'first_name',
         'last_name' => 'last_name',
         'address' => 'address_street',
+        'address_zip' => 'address_zip',
         'poststed' => 'address_city',
         'dateofbirth' => 'date_of_birth',
         'notes' => 'notes'
@@ -57,12 +58,26 @@ try {
     $customerParams = [];
     $memberUpdates = [];
     $memberParams = [];
+
+    if (array_key_exists('dateofbirth', $data) && $data['dateofbirth'] !== '' && $data['dateofbirth'] !== null) {
+        $value = $data['dateofbirth'];
+        $date = is_string($value) ? DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+        if (!$date || $date->format('Y-m-d') !== $value || $value > date('Y-m-d')) {
+            throw new InvalidArgumentException('Oppgi en gyldig fødselsdato, ikke et fødselsnummer.');
+        }
+    }
+    if (!$customerId && array_intersect(array_keys($data), array_keys($customerFieldMapping))) {
+        throw new InvalidArgumentException('Medlemmet mangler kundekobling. Personopplysninger kan ikke lagres.');
+    }
     
     // Build customer updates
     foreach ($customerFieldMapping as $inputField => $dbField) {
-        if (isset($data[$inputField])) {
+        if (array_key_exists($inputField, $data)) {
+            if ($data[$inputField] !== null && !is_string($data[$inputField])) {
+                throw new InvalidArgumentException('Ugyldig feltverdi.');
+            }
             $customerUpdates[] = "$dbField = ?";
-            $customerParams[] = $data[$inputField] ?: null;
+            $customerParams[] = $data[$inputField] === '' ? null : $data[$inputField];
         }
     }
     

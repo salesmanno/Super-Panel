@@ -6,7 +6,7 @@ fs.writeFileSync(fixture,`<!doctype html><meta charset="utf-8"><meta name="viewp
 <style>body{font:14px system-ui;margin:15px;color:#203b55}button,input,select{font:inherit}.pmv-row{box-sizing:border-box}#detail{margin-top:30px}
 ${fs.readFileSync('assets/portal-admin-workspace.css','utf8')}</style>
 <section id="members"></section><section id="detail"></section>
-<script>window.errors=[];onerror=m=>errors.push(m);window.PortalWorkspace={showTemporary(node,title){document.getElementById('detail').replaceChildren(node);window.personTitle=title}};
+<script>window.errors=[];onerror=m=>errors.push(m);window.PortalWorkspace={showTemporary(node,title,options={}){if(window.closeGuard&&!window.closeGuard())return false;document.getElementById('detail').replaceChildren(node);window.personTitle=title;window.closeGuard=options.beforeClose;return true}};
 window.fetchCalls=0;window.fetch=async()=>{fetchCalls++;return {ok:true,json:async()=>({success:true,members:[
  {member_id:'m1',member_code:'MBR-A',customer_id:'customer1',first_name:'Test',last_name:'Medlem',email:'test@example.test',phone:'12345678',plan_name:'Plan A',status:'active',payment_status:'paid',join_date:'2026-01-01',expiration_date:'2027-01-01',address_street:'Testveien 1',address_zip:'1234',address_city:'Teststed',date_of_birth:'1990-01-01',notes:'<img src=x onerror=alert(1)>',total_paid:500,payments:[{item_name:'Plan A',selling_price:500,payment_method:'vipps',payment_status:'completed',transaction_date:'2026-01-01'}]},
  {member_id:'m2',member_code:'MBR-B',customer_id:'customer1',first_name:'Test',last_name:'Medlem',email:'test@example.test',phone:'12345678',plan_name:'Plan B',status:'pending',payment_status:'unpaid',expiration_date:'2028-01-01',total_paid:0,payments:[]},
@@ -59,5 +59,33 @@ browser(fixture,`(async()=>{
  search.value='';search.dispatchEvent(new Event('input'));
  sort.value='next_expiry';sort.dispatchEvent(new Event('change'));
  document.querySelector('[data-pmv-sort-toggle]').click();
+ const originalFetch=window.fetch;
+ let failSave=true,savedData=null,posts=0;
+ window.fetch=async(url,options)=>{
+   if(url==='/api/update_member.php') {
+     posts++;savedData=JSON.parse(options.body);
+     return {ok:!failSave,json:async()=>({success:!failSave,message:'Testfeil ved lagring'})};
+   }
+   return originalFetch(url,options);
+ };
+ document.querySelector('[data-member=m1]').click();
+ detail.querySelector('[data-pmv-edit]').click();
+ let form=detail.querySelector('form');
+ assert(form.elements.dateofbirth.value==='1990-01-01','Birth date not initialized');
+ form.elements.dateofbirth.value='1992-02-29';form.elements.address_zip.value='0123';
+ form.requestSubmit();
+ await new Promise(resolve=>setTimeout(resolve,30));
+ assert(detail.querySelector('form')===form && form.elements.dateofbirth.value==='1992-02-29','Failed save lost data');
+ assert(detail.textContent.includes('Testfeil ved lagring'),'Save error not displayed');
+ failSave=false;form.requestSubmit();
+ await new Promise(resolve=>setTimeout(resolve,30));
+ assert(posts===2 && savedData.member_id==='m1' && savedData.dateofbirth==='1992-02-29' && savedData.address_zip==='0123','Wrong update payload');
+ assert(!detail.querySelector('form') && detail.textContent.includes('29.02.1992'),'Successful save not reflected or close blocked');
+ assert(!window.closeGuard,'Dirty guard not cleared after successful save');
+ document.querySelector('[data-member=m1]').click();
+ detail.querySelector('[data-pmv-edit]').click();
+ form=detail.querySelector('form');
+ form.querySelector('[data-pmv-cancel]').click();
+ assert(!detail.querySelector('form'),'Unchanged edit cannot be closed');
   return{passed:true,width:innerWidth,people:true,perMembershipPayments:true,filters:true,sorting:true,localSearch:true,contactVisible:true,endedExcluded:true,escapedNotes:true};
 })()`,[1280,390]).catch(error=>{console.error(error);process.exitCode=1;});

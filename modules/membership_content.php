@@ -216,7 +216,7 @@
                     </table>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mt-3">
-                    <small class="text-muted">Viser 0 av 0 medlemmer</small>
+                    <small class="text-muted" id="members-list-count" role="status"></small>
                 </div>
             </div>
         </div>
@@ -1072,13 +1072,15 @@ async function loadMembers() {
             allMembers = result.members;
             memberSubdomain = result.subdomain || '';
             memberPageCsrf = result.csrf_token || '';
-            renderMembersTable(allMembers);
+            applyMemberFilters();
         } else {
             allMembers = [];
             renderMembersTable([]);
         }
     } catch (error) {
         console.error('Error loading members:', error);
+        const count = document.getElementById('members-list-count');
+        if (count) count.textContent = 'Medlemslisten kunne ikke oppdateres';
         const tableBody = document.getElementById('members-table-body');
         tableBody.innerHTML = `
             <tr>
@@ -1303,6 +1305,8 @@ function applyMemberFilters() {
 
 function renderMembersTable(members) {
     const tableBody = document.getElementById('members-table-body');
+    const count = document.getElementById('members-list-count');
+    if (count) count.textContent = `Viser ${members?.length || 0} av ${allMembers.length} medlemmer`;
     
     if (members && members.length > 0) {
         tableBody.innerHTML = members.map(member => {
@@ -1364,7 +1368,7 @@ function renderMembersTable(members) {
                         </button>
                         <button class="btn btn-sm btn-outline-secondary ms-1"
                                 onclick="toggleMemberAddress('${member.member_id}', this)"
-                                title="Adresse">
+                                title="Personopplysninger" aria-label="Rediger personopplysninger">
                             <i class="bi bi-geo-alt"></i>
                         </button>
                     </td>
@@ -1457,6 +1461,7 @@ function toggleMemberAddress(memberId, btn) {
 
     const addr    = row.dataset.address  || '';
     const poststed = row.dataset.poststed || '';
+    const member = allMembers.find(item => String(item.member_id) === String(memberId)) || {};
 
     const addrRow = document.createElement('tr');
     addrRow.className = 'member-addr-row';
@@ -1466,11 +1471,23 @@ function toggleMemberAddress(memberId, btn) {
             <div class="d-flex gap-4 align-items-start flex-wrap">
                 <div style="min-width:180px;">
                     <small class="text-muted d-block mb-1"><i class="bi bi-signpost me-1"></i>Gateadresse</small>
-                    <div class="editable-member-cell" data-field="address" style="min-width:160px;">${addr || '-'}</div>
+                    <div class="editable-member-cell" data-field="address" style="min-width:160px;">${escapeH(addr || '-')}</div>
+                </div>
+                <div>
+                    <small class="text-muted d-block mb-1">Postnummer</small>
+                    <div class="editable-member-cell" data-field="address_zip">${escapeH(member.address_zip || '-')}</div>
                 </div>
                 <div style="min-width:130px;">
                     <small class="text-muted d-block mb-1"><i class="bi bi-building me-1"></i>Poststed</small>
-                    <div class="editable-member-cell" data-field="poststed" style="min-width:110px;">${poststed || '-'}</div>
+                    <div class="editable-member-cell" data-field="poststed" style="min-width:110px;">${escapeH(poststed || '-')}</div>
+                </div>
+                <div>
+                    <small class="text-muted d-block mb-1">Fødselsdato</small>
+                    <div class="editable-member-cell" data-field="dateofbirth" data-value="${escapeH(member.dateofbirth || '')}">${member.dateofbirth ? escapeH(fmtDate(member.dateofbirth)) : '-'}</div>
+                </div>
+                <div>
+                    <small class="text-muted d-block mb-1">Notater</small>
+                    <div class="editable-member-cell" data-field="notes">${escapeH(member.notes || '-')}</div>
                 </div>
                 <div class="ms-auto align-self-center">
                     <button class="btn btn-sm btn-link text-muted p-0" onclick="this.closest('.member-addr-row').remove(); document.querySelector('[data-member-id=\'${memberId}\'] .btn[title=\'Adresse\']')?.classList.remove('active');" title="Lukk">
@@ -1531,9 +1548,10 @@ setTimeout(() => {
 }, 500);
 
 // Inline editing for member fields using event delegation
-document.addEventListener('DOMContentLoaded', function() {
+function initMemberInlineEditing() {
     const membersTableBody = document.getElementById('members-table-body');
-    if (!membersTableBody) return;
+    if (!membersTableBody || membersTableBody.dataset.inlineEditing === 'ready') return;
+    membersTableBody.dataset.inlineEditing = 'ready';
     
     membersTableBody.addEventListener('click', async function(e) {
         const cell = e.target.closest('.editable-member-cell');
@@ -1542,11 +1560,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const row = cell.closest('tr');
         const memberId = row.dataset.memberId;
         const field = cell.dataset.field;
-        const currentValue = cell.textContent.trim() === '-' ? '' : cell.textContent.trim();
+        const currentValue = cell.dataset.value ?? (cell.textContent.trim() === '-' ? '' : cell.textContent.trim());
         
         // Create input
         const input = document.createElement('input');
-        input.type = field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text';
+        input.type = field === 'dateofbirth' ? 'date' : field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text';
         input.className = 'form-control form-control-sm';
         input.value = currentValue;
         input.style.width = '100%';
@@ -1559,7 +1577,10 @@ document.addEventListener('DOMContentLoaded', function() {
         input.select();
         
         // Save function
+        let settled = false;
         const saveEdit = async () => {
+            if (settled || !input.reportValidity()) return;
+            settled = true;
             const newValue = input.value.trim();
             if (newValue !== currentValue) {
                 const updateData = {
@@ -1597,6 +1618,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 e.preventDefault();
                 saveEdit();
             } else if (e.key === 'Escape') {
+                settled = true;
                 cell.innerHTML = originalHTML;
             }
         });
@@ -1647,7 +1669,10 @@ document.addEventListener('DOMContentLoaded', function() {
         select.focus();
         
         // Save function
+        let settled = false;
         const savePlanChange = async () => {
+            if (settled) return;
+            settled = true;
             const newPlanId = select.value;
             if (newPlanId !== currentPlanId) {
                 const updateData = {
@@ -1683,11 +1708,17 @@ document.addEventListener('DOMContentLoaded', function() {
         select.addEventListener('change', savePlanChange);
         select.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                settled = true;
                 cell.innerHTML = originalHTML;
             }
         });
     });
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMemberInlineEditing, {once:true});
+} else {
+    initMemberInlineEditing();
+}
 
 // Activate first, then copy. Never toggle an already active page off.
 async function copyMemberLink(memberId, button) {

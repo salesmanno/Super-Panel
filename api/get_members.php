@@ -86,6 +86,7 @@ try {
             {$customerEmailSql} AS email,
             {$customerPhoneSql} AS phone,
             c.address_street as address,
+            c.address_zip,
             c.address_city as poststed,
             c.date_of_birth as dateofbirth,
             c.notes,

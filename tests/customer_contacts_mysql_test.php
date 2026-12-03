@@ -177,8 +177,26 @@ try {
     [$status,$result] = $request('update_member.php', ['member_id'=>'member-a','email'=>'member-edit@example.test','phone'=>'99 88 77 66']);
     contactCheck($status === 200 && $result['success'] && $read('customer-a')['email'] === 'member-edit@example.test', 'existing member editing writes contact register');
     contactCheck($read('customer-a')['phone'] === '99 88 77 66', 'member phone editing writes contact register');
+    [$status,$result] = $request('update_member.php', ['member_id'=>'member-a','dateofbirth'=>'1992-02-29','address_zip'=>'0123','notes'=>'Oppdatert']);
+    $profile=$db->query("SELECT date_of_birth,address_zip,notes FROM tenant_customers WHERE id='customer-a'")->fetch(PDO::FETCH_ASSOC);
+    contactCheck($result['success'] && $profile['date_of_birth']==='1992-02-29' && $profile['address_zip']==='0123' && $profile['notes']==='Oppdatert', 'member birth date, leading-zero postcode and notes persist to customer profile');
+    foreach (['1991-02-29','01019012345','2099-01-01'] as $invalidBirth) {
+        [$status,$result] = $request('update_member.php', ['member_id'=>'member-a','dateofbirth'=>$invalidBirth,'notes'=>'Must roll back']);
+        contactCheck(!$result['success'] && $db->query("SELECT notes FROM tenant_customers WHERE id='customer-a'")->fetchColumn()==='Oppdatert', 'invalid birth data rejected atomically');
+    }
+    [$status,$result] = $request('update_member.php', ['member_id'=>'member-a','dateofbirth'=>'']);
+    contactCheck($result['success'] && $db->query("SELECT date_of_birth FROM tenant_customers WHERE id='customer-a'")->fetchColumn()===null, 'birth date can be cleared');
+    [$status,$result] = $request('update_member.php', ['member_id'=>'member-missing','dateofbirth'=>'1990-01-01']);
+    contactCheck(!$result['success'], 'birth date without linked customer does not silently succeed');
+    [$status,$result] = $request('update_member.php', ['member_id'=>'foreign-member','dateofbirth'=>'1990-01-01']);
+    contactCheck(!$result['success'], 'member from another company cannot be updated');
     [$status,$result] = $request('update_member.php', ['member_id'=>'member-missing','email'=>'not-created@example.test']);
     contactCheck(!$result['success'], 'missing customer link does not create orphan contacts');
+    if (getenv('MEMBER_EDIT_ONLY') === '1') {
+        contactCheck(hash('sha256', serialize($db->query('SELECT * FROM historical_contact_snapshots ORDER BY id')->fetchAll(PDO::FETCH_ASSOC))) === $snapshotHash, 'member edits preserve historical snapshots');
+        echo "Member editing and customer contacts passed ({$checks} checks): profile persistence, date validation, clearing, missing links and company isolation.\n";
+        return;
+    }
     [$status,$result] = $request('get_recipients.php?source=members');
     contactCheck(count($result['recipients']) === 1 && $result['recipients'][0]['email'] === 'member-edit@example.test', 'member email selection uses current primary and eligibility');
     $intake = ['first_name'=>'New','last_name'=>'Member','membership_plan_id'=>'plan-a','payment_status'=>'unpaid','email'=>'new-member@example.test','phone'=>'40 50 60 70'];

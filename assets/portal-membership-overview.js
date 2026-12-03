@@ -33,7 +33,7 @@
         const parsed=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value)?`${value}T00:00:00`:value.replace(' ','T'));
         return Number.isNaN(parsed)?null:parsed;
     };
-    function detail(member) {
+    function detail(member, onSaved) {
         const host=document.createElement('article');
         host.className='pmv-person';
         const fields=[
@@ -47,7 +47,8 @@
             ['Oppsigelse',Number(member.cancellation_active)?'Registrert':'Nei'],
             ['Notater',member.notes]
         ];
-        host.innerHTML=`<p class="pmv-plan">${esc(member.plan_name)}</p><dl class="pmv-person-data">${fields.map(([label,value])=>
+        host.innerHTML=`<div class="d-flex justify-content-between align-items-center gap-2 mb-3"><p class="pmv-plan mb-0">${esc(member.plan_name)}</p>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-pmv-edit ${member.customer_id?'':'disabled'}>Rediger personopplysninger</button></div><dl class="pmv-person-data">${fields.map(([label,value])=>
             `<div><dt>${esc(label)}</dt><dd>${esc(value||'Ikke registrert')}</dd></div>`).join('')}</dl>
             <header class="pmv-payments-head"><h3>Betalinger</h3><strong>${esc(money(member.total_paid))} gjennomført</strong></header>
             <p class="pmv-muted">Registrerte betalinger for dette medlemskapet.</p>
@@ -59,6 +60,62 @@
             '<p>Ingen betalinger er knyttet til dette medlemskapet i betalingsjournalen.</p>'}</div>`;
         window.PortalWorkspace.showTemporary(host,
             `${member.first_name||''} ${member.last_name||''}`.trim()||'Medlemsopplysninger');
+        host.querySelector('[data-pmv-edit]').addEventListener('click',()=>{
+            const form=document.createElement('form');
+            form.className='pmv-person';
+            const inputs=[
+                ['first_name','Fornavn','text',member.first_name],
+                ['last_name','Etternavn','text',member.last_name],
+                ['email','E-post','email',member.email],
+                ['phone','Telefon','tel',member.phone],
+                ['address','Gateadresse','text',member.address_street],
+                ['address_zip','Postnummer','text',member.address_zip],
+                ['poststed','Poststed','text',member.address_city],
+                ['dateofbirth','Fødselsdato','date',member.date_of_birth]
+            ];
+            form.innerHTML=`<h3>Rediger personopplysninger</h3><p class="pmv-muted">Endringene gjelder kundeprofilen og kundens medlemskap. Fødselsdato er ikke fødselsnummer.</p>
+                <div class="row g-3">${inputs.map(([key,label,type,value])=>`<div class="col-12 col-sm-6"><label class="form-label" for="pmv-edit-${key}">${label}</label><input class="form-control" id="pmv-edit-${key}" name="${key}" type="${type}" value="${esc(value)}"></div>`).join('')}
+                <div class="col-12"><label class="form-label" for="pmv-edit-notes">Notater</label><textarea class="form-control" id="pmv-edit-notes" name="notes" rows="3">${esc(member.notes)}</textarea></div></div>
+                <p class="mt-3" role="status" data-pmv-save-message></p><div class="d-flex gap-2 flex-wrap"><button type="submit" class="btn btn-primary">Lagre</button><button type="button" class="btn btn-outline-secondary" data-pmv-cancel>Avbryt</button></div>`;
+            const birth=form.elements.dateofbirth;
+            const today=new Date();
+            birth.max=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+            let saving=false,leaving=false;
+            const dirty=()=>inputs.some(([key,,,value])=>form.elements[key].value!==String(value??'')) ||
+                form.elements.notes.value!==String(member.notes??'');
+            const beforeClose=()=>{
+                if(saving) return false;
+                if(leaving || !dirty()) return true;
+                leaving=window.confirm('Du har ulagrede endringer. Vil du forkaste dem?');
+                return leaving;
+            };
+            form.querySelector('[data-pmv-cancel]').addEventListener('click',()=>{if(beforeClose()) detail(member,onSaved);});
+            form.addEventListener('submit',async event=>{
+                event.preventDefault();
+                if(saving || !form.reportValidity()) return;
+                saving=true;
+                const data=Object.fromEntries(new FormData(form));data.member_id=member.member_id;
+                const message=form.querySelector('[data-pmv-save-message]');
+                form.querySelectorAll('input,textarea,button').forEach(input=>input.disabled=true);
+                message.textContent='Lagrer …';
+                try {
+                    const response=await fetch('/api/update_member.php',{method:'POST',credentials:'same-origin',
+                        headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+                    const result=await response.json();
+                    if(!response.ok || !result.success) throw Error(result.message||'Kunne ikke lagre personopplysningene.');
+                    for(const [key] of inputs) {
+                        const target={address:'address_street',poststed:'address_city',dateofbirth:'date_of_birth'}[key]||key;
+                        member[target]=data[key];
+                    }
+                    member.notes=data.notes;saving=false;leaving=true;
+                    detail(member,onSaved);
+                    if(onSaved) await onSaved();
+                    if(typeof window.loadMembers==='function') window.loadMembers();
+                } catch(error) {message.textContent=error.message;}
+                finally {saving=false;form.querySelectorAll('input,textarea,button').forEach(input=>input.disabled=false);}
+            });
+            window.PortalWorkspace.showTemporary(form,'Rediger personopplysninger',{beforeClose});
+        });
     }
     async function mount(parent) {
         if (!parent || parent.querySelector('.pmv-overview')) return;
@@ -134,7 +191,7 @@
         list.addEventListener('click',event=>{
             const row=event.target.closest('[data-member]');
             const member=rows.find(item=>String(item.member_id)===row?.dataset.member);
-            if (member) detail(member);
+            if (member) detail(member,load);
         });
         document.addEventListener('portal:content-committed',load);
         await load();
