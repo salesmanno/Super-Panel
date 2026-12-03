@@ -737,6 +737,7 @@ function resetProduct(){let s=$('announcement-product-id');s.selectedIndex=0;$('
  }
  async function saveAnnouncement(publish){
   if(saveBusy)return;
+  if(window.validateNorwegianDateTimeInputs&&!window.validateNorwegianDateTimeInputs($('announcementForm')))return;
   if($('announcement-product-toggle').checked&&($('announcement-product-id').disabled||!val('announcement-product-id'))){alert('Velg produktet som skal knyttes til saken. Hvis listen mangler, slå produktvalget av og på for å prøve igjen.');return}
   $('announcement-product-id').required=$('announcement-product-toggle').checked;
   let priority=editorPriority();

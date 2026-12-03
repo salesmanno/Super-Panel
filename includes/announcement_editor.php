@@ -1,11 +1,18 @@
 <?php
 declare(strict_types=1);
 
-/** News permissions apply equally to linked employees and independent accounts. */
+/** News is a built-in dashboard feature, not a separately assigned module. */
 function announcement_require_editor_access(PDO $db, string $companyId): void {
-    require_once __DIR__ . '/portal_module_access.php';
-    if (!in_array('news', portalModuleKeys($db, $companyId), true)) {
-        throw new DomainException('Du mangler tilgang til nyheter.');
+    $adminId = (string)($_SESSION['tenant_admin_id'] ?? '');
+    if ($adminId === '' || $companyId === '' || $companyId !== (string)($_SESSION['company_id'] ?? '')) {
+        throw new DomainException('Logg inn i riktig bedrift.');
+    }
+    $q = $db->prepare('SELECT a.id FROM tenant_admins a
+        JOIN tenant_companies c ON c.id=a.company_id AND c.is_active=1
+        WHERE a.id=? AND a.company_id=? AND a.is_active=1');
+    $q->execute([$adminId, $companyId]);
+    if (!$q->fetchColumn()) {
+        throw new DomainException('Logg inn i riktig bedrift.');
     }
 }
 

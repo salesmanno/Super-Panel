@@ -89,6 +89,26 @@
     function enhanceDate(original) {
         const proxy = createProxy(original, 'DD.MM.YYYY', 10);
 
+        // Numeric mobile keyboards do not provide a period key.
+        const formatTypedDate = () => {
+            const text = proxy.value;
+            if (!/^[\d.]*$/.test(text)) return;
+            const digits = text.replace(/\D/g, '');
+            if (digits.length > 8) return;
+            const caret = proxy.selectionStart ?? text.length;
+            const digitsBeforeCaret = text.slice(0, caret).replace(/\D/g, '').length;
+            const formatted = digits.slice(0, 2)
+                + (digits.length > 2 ? '.' + digits.slice(2, 4) : '')
+                + (digits.length > 4 ? '.' + digits.slice(4) : '');
+            if (formatted === text) return;
+            proxy.value = formatted;
+            let position = 0, seen = 0;
+            while (position < formatted.length && seen < digitsBeforeCaret) {
+                if (/\d/.test(formatted[position])) seen++;
+                position++;
+            }
+            proxy.setSelectionRange(position, position);
+        };
         const syncProxy = () => {
             proxy.value = sqlToNorskDate(original.value);
         };
@@ -99,14 +119,14 @@
             const value = proxy.value.trim();
             let valid = false;
             if (value === '') {
-                original.value = '';
+                setOriginalSilently('');
                 proxy.setCustomValidity(proxy.required ? 'Dato er påkrevd' : '');
                 valid = !proxy.required;
             } else {
                 const sqlDate = norskToSqlDate(value);
                 proxy.setCustomValidity(sqlDate ? '' : 'Bruk en gyldig dato i formatet DD.MM.YYYY');
                 if (sqlDate) {
-                    original.value = sqlDate;
+                    setOriginalSilently(sqlDate);
                     valid = true;
                 } else {
                     setOriginalSilently('');
@@ -116,7 +136,7 @@
             if (showError) proxy.reportValidity();
         };
 
-        proxy.addEventListener('input', () => syncOriginal(false));
+        proxy.addEventListener('input', () => { formatTypedDate(); syncOriginal(false); });
         proxy.addEventListener('blur', () => syncOriginal(true));
         proxy._validateNorwegianDateTime = syncOriginal;
         proxy.addEventListener('change', () => {

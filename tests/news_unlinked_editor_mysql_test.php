@@ -84,7 +84,12 @@ try {
  $db->exec('DELETE FROM tenant_admin_modules');
  foreach(['create_announcement','update_announcement','toggle_announcement_publish'] as $endpoint) {
   [$status,$result]=$request($endpoint,$payload);
-  $check($status===403&&empty($result['success']),'Revoked news access still permits '.$endpoint);
+  $check($status===200&&!empty($result['success']),'Built-in news incorrectly requires a module grant for '.$endpoint);
+ }
+ $db->exec("UPDATE tenant_admins SET is_active=0 WHERE id='admin'");
+ foreach(['create_announcement','update_announcement','toggle_announcement_publish'] as $endpoint) {
+  [$status,$result]=$request($endpoint,$payload);
+  $check($status===403&&empty($result['success']),'Inactive account still permits '.$endpoint);
  }
  echo "News without employee link: $checks checks passed (create, edit, draft, publish, original author, permissions and tenant isolation).\n";
 } finally {

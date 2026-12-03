@@ -40,6 +40,7 @@ window.fetch=async(url,options)=>{
  return {ok:true,json:async()=>({success:true,announcements:[row,{...row,id:'hidden-story',title:'Skjult sak',is_published:false,publish_at:null}],editor_author:null,company_name:'Testbedriften',company:{}})};
 };
 </script><div id="portal-legacy"><button data-bs-target="#content-announcements">Nyheter</button><div id="content-announcements">${moduleHtml}</div></div>
+${fs.readFileSync('includes/norwegian_datetime_inputs.php','utf8')}
 <script>${fs.readFileSync('assets/portal-preview-workspace.js','utf8')}</script>
 <script>${fs.readFileSync('assets/portal-website-preview.js','utf8')}</script>`);
 const checks=`(async()=>{
@@ -57,6 +58,21 @@ const checks=`(async()=>{
  check(document.getElementById('publishButton').textContent==='Lagre endringer','Edit button must say Lagre endringer');
  check(document.getElementById('saveDraftButton').hidden,'Editing must not accidentally hide a published story');
  check(document.querySelector('.nc-author-slot').textContent.includes('Opprinnelig forfatter'),'Original author must be retained for an unlinked editor');
+ const expiry=document.getElementById('announcement-expire-at');
+ const dateInput=expiry.previousElementSibling;
+ check(dateInput.dataset.norwegianDateTimeProxy==='1','Shared date enhancement not loaded');
+ check(dateInput.inputMode==='numeric','Mobile numeric keyboard missing');
+ dateInput.value='';dateInput.dispatchEvent(new Event('input',{bubbles:true}));
+ for(const digit of '31122039'){
+   dateInput.setRangeText(digit,dateInput.selectionStart,dateInput.selectionEnd,'end');
+   dateInput.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:digit}));
+ }
+ check(dateInput.value==='31.12.2039'&&expiry.value==='2039-12-31','Compact mobile typing did not insert separators or convert SQL date');
+ dateInput.value='31.02.2039';dateInput.dispatchEvent(new Event('input',{bubbles:true}));
+ document.getElementById('publishButton').click();await tick();
+ check(savedNews.length===0,'Invalid date reached news API');
+ check(!dateInput.checkValidity(),'Impossible calendar date accepted');
+ dateInput.value='31.12.2039';dateInput.dispatchEvent(new Event('input',{bubbles:true}));
  const box=modal.getBoundingClientRect();
  check(box.top>=0&&box.bottom<=innerHeight&&box.left>=0&&box.right<=innerWidth,'Dialog is outside viewport: '+JSON.stringify({top:box.top,bottom:box.bottom,left:box.left,right:box.right,width:innerWidth,height:innerHeight}));
  check(modal.scrollWidth<=modal.clientWidth+2,'Modal has horizontal overflow');
@@ -69,6 +85,7 @@ const checks=`(async()=>{
  check(savedNews.length===1&&savedNews[0].url==='/api/update_announcement.php','Existing update API not used exactly once');
  check(savedNews[0].data.title==='Oppdatert i wpreview','Edited value not saved');
  check(savedNews[0].data.is_published===true,'Published status changed during edit');
+ check(savedNews[0].data.expire_at==='2039-12-31 08:00:00','Norwegian expiry saved with wrong canonical value');
  check(!modal.open,'Successful news save should close the editor');
  check(document.getElementById('announcementForm')===original,'Original form was destroyed');
  check(alerts.length===0,'Unexpected editor errors: '+alerts.join(';'));
@@ -76,6 +93,7 @@ const checks=`(async()=>{
  check(modal.open&&modal.contains(original),'News creation did not reuse modal/editor');
  check(!document.getElementById('announcement-id').value,'New story retained existing story ID');
  check(!document.getElementById('announcement-title').value,'New story retained edited content');
+ check(dateInput.value===''&&expiry.value==='','Expiry did not reset on new story');
  check(document.getElementById('publishButton').textContent==='Publiser','Creation button must say Publiser');
  check(!document.getElementById('saveDraftButton').hidden,'New story should retain draft support');
  const newTitle=document.getElementById('announcement-title');
