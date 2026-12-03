@@ -3,6 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const source = fs.readFileSync(__dirname + '/../modules/membership_content.php', 'utf8');
 const render = source.match(/function renderMembersTable\(members\) \{[\s\S]*?\n\}/)[0];
+const helpers=['memberLocalDateKey','memberIsExpiredByDate'].map(name=>source.match(new RegExp('function '+name+'\\([^]*?\\n\\}'))[0]).join('\n');
 const copy = source.match(/async function copyMemberLink\(memberId, button\) \{[\s\S]*?\n\}/)[0];
 const member = {member_id:'member-a',share_code:'plan',member_code:'MBR-1',my_membership_page_active:0};
 const table = {innerHTML:''};
@@ -25,7 +26,7 @@ const context = {
     }
 };
 vm.createContext(context);
-vm.runInContext(render + '\n' + copy, context);
+vm.runInContext(helpers + '\n' + render + '\n' + copy, context);
 const classes = new Set(['btn-outline-secondary']);
 const button = {disabled:false,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c)}};
 (async()=>{

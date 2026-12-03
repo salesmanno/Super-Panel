@@ -59,33 +59,15 @@ browser(fixture,`(async()=>{
  search.value='';search.dispatchEvent(new Event('input'));
  sort.value='next_expiry';sort.dispatchEvent(new Event('change'));
  document.querySelector('[data-pmv-sort-toggle]').click();
- const originalFetch=window.fetch;
- let failSave=true,savedData=null,posts=0;
- window.fetch=async(url,options)=>{
-   if(url==='/api/update_member.php') {
-     posts++;savedData=JSON.parse(options.body);
-     return {ok:!failSave,json:async()=>({success:!failSave,message:'Testfeil ved lagring'})};
-   }
-   return originalFetch(url,options);
- };
+ let editingMember=null;
+ window.MemberCustomerProfile={open:id=>{editingMember=id}};
  document.querySelector('[data-member=m1]').click();
  detail.querySelector('[data-pmv-edit]').click();
- let form=detail.querySelector('form');
- assert(form.elements.dateofbirth.value==='1990-01-01','Birth date not initialized');
- form.elements.dateofbirth.value='1992-02-29';form.elements.address_zip.value='0123';
- form.requestSubmit();
+ assert(editingMember==='m1','Remaining overview must use the same full customer editor');
+ assert(!detail.querySelector('form'),'Partial duplicate customer editor remained');
+ const beforeRefresh=fetchCalls;
+ document.dispatchEvent(new CustomEvent('member-customer:updated'));
  await new Promise(resolve=>setTimeout(resolve,30));
- assert(detail.querySelector('form')===form && form.elements.dateofbirth.value==='1992-02-29','Failed save lost data');
- assert(detail.textContent.includes('Testfeil ved lagring'),'Save error not displayed');
- failSave=false;form.requestSubmit();
- await new Promise(resolve=>setTimeout(resolve,30));
- assert(posts===2 && savedData.member_id==='m1' && savedData.dateofbirth==='1992-02-29' && savedData.address_zip==='0123','Wrong update payload');
- assert(!detail.querySelector('form') && detail.textContent.includes('29.02.1992'),'Successful save not reflected or close blocked');
- assert(!window.closeGuard,'Dirty guard not cleared after successful save');
- document.querySelector('[data-member=m1]').click();
- detail.querySelector('[data-pmv-edit]').click();
- form=detail.querySelector('form');
- form.querySelector('[data-pmv-cancel]').click();
- assert(!detail.querySelector('form'),'Unchanged edit cannot be closed');
+ assert(fetchCalls===beforeRefresh+1,'Overview did not refresh after shared profile save');
   return{passed:true,width:innerWidth,people:true,perMembershipPayments:true,filters:true,sorting:true,localSearch:true,contactVisible:true,endedExcluded:true,escapedNotes:true};
 })()`,[1280,390]).catch(error=>{console.error(error);process.exitCode=1;});

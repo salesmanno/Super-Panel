@@ -42,7 +42,12 @@
         return true;
     }
     function show(element, title, options = {}) {
-        if (!element || !close()) return false;
+        const previousTransient = transient;
+        if (options.preserveContext === true) transient = true;
+        if (!element || !close()) {
+            if (options.preserveContext === true) transient = previousTransient;
+            return false;
+        }
         opener = document.activeElement;
         beforeClose = options.beforeClose || null;
         afterClose = options.onClose || null;

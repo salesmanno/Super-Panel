@@ -17,6 +17,8 @@ window.customerContactAttribute=escapeH;window.fmtDate=value=>value;
 window.calls=[];window.fetch=async(url,options)=>{const data=JSON.parse(options.body);calls.push(data);Object.assign(allMembers[0],data);await new Promise(r=>setTimeout(r,20));return{ok:true,json:async()=>({success:true})}};
 window.loadMembers=async()=>renderMembersTable(allMembers);
 ${extract('renderMembersTable')}
+${extract('memberLocalDateKey')}
+${extract('memberIsExpiredByDate')}
 ${extract('toggleMemberAddress')}
 ${extract('initMemberInlineEditing')}
 </script>`);
@@ -25,7 +27,7 @@ browser(fixture,`(async()=>{
  // Deliberately initialize after DOMContentLoaded, as dynamically loaded modules do.
  initMemberInlineEditing();initMemberInlineEditing();await loadMembers();
  assert(document.getElementById('members-list-count').textContent==='Viser 1 av 1 medlemmer','Wrong counter');
- const expand=()=>{const row=document.querySelector('[data-member-id="one"]');toggleMemberAddress('one',row.querySelector('[title="Personopplysninger"]'));};
+ const expand=()=>{const row=document.querySelector('[data-member-id="one"]');toggleMemberAddress('one',row.querySelector('[title="Adresse og notater"]'));};
  expand();
  let cell=document.querySelector('[data-field="dateofbirth"]');cell.click();
  let input=cell.querySelector('input');

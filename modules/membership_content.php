@@ -54,6 +54,7 @@
     background: transparent !important;
 }
 </style>
+<link rel="stylesheet" href="/assets/member-customer-profile.css?v=<?= filemtime(__DIR__ . '/../assets/member-customer-profile.css') ?>">
 <div class="module-content">
     <div id="membership-plans" class="subtab-content">
         <div class="card">
@@ -74,7 +75,7 @@
         </div>
     </div>
 
-    <div id="membership-members" class="subtab-content" style="display: none;">
+    <div id="membership-members" class="subtab-content member-list-surface" style="display: none;">
         <div class="card">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -104,20 +105,27 @@
                     </div>
                 </div>
                 <div class="row mb-3">
-                    <div class="col-md-6">
-                        <input type="text" class="form-control" id="member-search-input" placeholder="Søk etter fornavn, etternavn, e-post eller telefon...">
+                    <div class="col-md-4">
+                        <input type="search" class="form-control" id="member-search-input" placeholder="Søk navn, e-post, telefon eller medlemsnr…" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
                     </div>
                     <div class="col-md-3">
                         <select class="form-select" id="member-plan-filter">
                             <option value="">Alle medlemstyper</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select class="form-select" id="member-status-filter">
                             <option value="">Alle statuser</option>
                             <option value="active">Aktiv</option>
                             <option value="expired">Utløpt</option>
                             <option value="pending">Venter</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="member-sort-filter" aria-label="Sorter medlemslisten">
+                            <option value="next_expiry">Utløper snart</option>
+                            <option value="last_expiry">Siste utløp</option>
+                            <option value="name">Navn A–Å</option>
                         </select>
                     </div>
                 </div>
@@ -200,10 +208,10 @@
                         <thead>
                             <tr>
                                 <th>Medlemsnr</th>
-                                <th>Navn</th>
-                                <th>Kontaktinformasjon</th>
-                                <th>Periode</th>
-                                <th>Handling</th>
+                                <th>Medlem</th>
+                                <th>Kontakt</th>
+                                <th>Periode og betaling</th>
+                                <th aria-label="Handlinger"></th>
                             </tr>
                         </thead>
                         <tbody id="members-table-body">
@@ -1278,28 +1286,55 @@ let allMembers = [];
 let memberSubdomain = '';
 let memberPageCsrf = '';
 
+function memberLocalDateKey(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function memberIsExpiredByDate(member) {
+    const expiry = String(member.expiry_date || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(expiry) && expiry < memberLocalDateKey();
+}
+
 function applyMemberFilters() {
-    const searchTerm = document.getElementById('member-search-input').value.toLowerCase();
+    const searchTerm = document.getElementById('member-search-input').value.trim().toLocaleLowerCase('nb-NO');
     const planFilter = document.getElementById('member-plan-filter').value;
     const statusFilter = document.getElementById('member-status-filter').value;
+    const sortMode = document.getElementById('member-sort-filter')?.value || 'next_expiry';
     
     let filtered = allMembers.filter(member => {
         // Search filter
-        const matchesSearch = !searchTerm || 
-            (member.first_name?.toLowerCase().includes(searchTerm)) ||
-            (member.last_name?.toLowerCase().includes(searchTerm)) ||
-            (member.email?.toLowerCase().includes(searchTerm)) ||
-            (member.phone?.includes(searchTerm));
+        const fullName = `${member.first_name || ''} ${member.last_name || ''}`.trim();
+        const matchesSearch = !searchTerm ||
+            [fullName, member.first_name, member.last_name, member.email, member.phone, member.member_code,
+                member.membership_type, member.membership_plan_name, member.plan_name, member.address, member.poststed]
+                .some(value => String(value || '').toLocaleLowerCase('nb-NO').includes(searchTerm));
         
         // Plan filter
         const matchesPlan = !planFilter || member.membership_plan_id == planFilter;
         
-        // Status filter
-        const matchesStatus = !statusFilter || member.status === statusFilter;
+        // Expiry is date-driven: the full expiry date remains valid in local time.
+        const expired = memberIsExpiredByDate(member);
+        const memberStatus = String(member.status || '').toLowerCase();
+        const effectiveStatus = !expired && memberStatus === 'expired' ? 'active' : memberStatus;
+        const matchesStatus = !statusFilter ||
+            (statusFilter === 'expired' ? expired : !expired && effectiveStatus === statusFilter);
         
         return matchesSearch && matchesPlan && matchesStatus;
     });
-    
+    const expiryKey = member => {
+        const value = String(member.expiry_date || '').slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+    };
+    filtered.sort((a, b) => {
+        if (sortMode === 'name') {
+            return `${a.last_name || ''} ${a.first_name || ''}`.localeCompare(
+                `${b.last_name || ''} ${b.first_name || ''}`, 'nb', {sensitivity:'base'});
+        }
+        const aExpiry = expiryKey(a), bExpiry = expiryKey(b);
+        if (!aExpiry) return bExpiry ? 1 : 0;
+        if (!bExpiry) return -1;
+        return sortMode === 'last_expiry' ? bExpiry.localeCompare(aExpiry) : aExpiry.localeCompare(bExpiry);
+    });
     renderMembersTable(filtered);
 }
 
@@ -1311,27 +1346,27 @@ function renderMembersTable(members) {
     if (members && members.length > 0) {
         tableBody.innerHTML = members.map(member => {
             // Check if membership is expired based on expiry_date
-            const today = new Date();
-            const expiryDate = member.expiry_date ? new Date(member.expiry_date) : null;
-            const isExpired = expiryDate && expiryDate < today;
-            
-            const statusBadge = member.status === 'active' && !isExpired ? 'bg-success' :
-                               member.status === 'inactive' || isExpired  ? 'bg-danger'  : 'bg-warning';
-            const statusText  = member.status === 'active' && !isExpired ? 'Aktiv' :
-                               member.status === 'inactive' || isExpired  ? 'Ikke betalt' : 'Venter';
+            const isExpired = memberIsExpiredByDate(member);
+            const status = String(member.status || '').toLowerCase();
+            const effectiveStatus = isExpired ? 'expired' : status;
+            const statusBadge = effectiveStatus === 'expired' ? 'bg-danger' : effectiveStatus === 'active' ? 'bg-success' :
+                                effectiveStatus === 'inactive' ? 'bg-secondary' : 'bg-warning text-dark';
+            const statusText = effectiveStatus === 'expired' ? 'Utløpt' : effectiveStatus === 'active' ? 'Aktiv' :
+                               effectiveStatus === 'inactive' ? 'Inaktiv' : effectiveStatus === 'pending' ? 'Venter' : (member.status || 'Ukjent');
             
             // Generate shorter member reference (last 6 chars of member_id)
             const shortRef = member.member_id ? String(member.member_id).substring(0, 8).toUpperCase() : '-';
             
             return `
-                <tr data-member-id="${member.member_id}" data-customer-id="${escapeH(member.customer_id || '')}" data-plan-id="${member.membership_plan_id || ''}" data-address="${escapeH(member.address || '')}" data-poststed="${escapeH(member.poststed || '')}">
+                <tr data-member-id="${escapeH(member.member_id || '')}" data-customer-id="${escapeH(member.customer_id || '')}" data-plan-id="${escapeH(member.membership_plan_id || '')}" data-address="${escapeH(member.address || '')}" data-poststed="${escapeH(member.poststed || '')}">
                     <td>
-                        <code class="d-block">${member.member_code || shortRef}</code>
-                        <span class="badge ${statusBadge} mt-1" style="font-size:0.65rem;">${statusText}</span>
+                        <code class="d-block">${escapeH(member.member_code || shortRef)}</code>
+                        <span class="badge ${statusBadge} mt-1" style="font-size:0.65rem;">${escapeH(statusText)}</span>
+                        ${member.membership_type ? `<small class="d-block text-muted mt-1">${escapeH(member.membership_type)}</small>` : ''}
                     </td>
                     <td>
-                        <div class="editable-member-cell" data-field="first_name">${escapeH(member.first_name)}</div>
-                        <div class="editable-member-cell text-muted" data-field="last_name">${escapeH(member.last_name)}</div>
+                        <div class="editable-member-cell fw-semibold" data-field="first_name">${escapeH(member.first_name)}</div>
+                        <div class="editable-member-cell text-muted small" data-field="last_name">${escapeH(member.last_name)}</div>
                     </td>
                     <td>
                         <div class="editable-member-cell small" data-field="phone">
@@ -1351,6 +1386,7 @@ function renderMembersTable(members) {
                     <td class="small text-nowrap">
                         <div class="text-muted">Fra: ${fmtDate(member.join_date)}</div>
                         <div class="text-muted">Til: ${fmtDate(member.expiry_date)}</div>
+                        <span class="badge ${member.payment_status === 'paid' ? 'bg-success-subtle text-success-emphasis' : 'bg-warning-subtle text-warning-emphasis'} mt-1" style="font-size:.65rem;">${escapeH(member.payment_status === 'paid' ? 'Betalt' : member.payment_status || 'Betaling ikke registrert')}</span>
                         ${parseInt(member.Automailer_Sent) === 1 ? `<span class="badge bg-warning text-dark mt-1" style="font-size:0.6rem;" title="Utløpsvarsel sendt"><i class="bi bi-envelope-check me-1"></i>Varsel sendt</span>` : ''}
                         ${parseInt(member.Automailer_Sent) === 2 ? `<span class="badge bg-danger mt-1" style="font-size:0.6rem;" title="Purring sendt"><i class="bi bi-envelope-exclamation me-1"></i>Purring sendt</span>` : ''}
                     </td>
@@ -1362,14 +1398,19 @@ function renderMembersTable(members) {
                             <i class="bi bi-clipboard"></i>
                         </button>` : ''}
                         <button class="btn btn-sm btn-outline-info ms-1"
-                                onclick="toggleMemberTransactions('${member.member_id}', this)"
-                                title="Kontigentstatus">
-                            <i class="bi bi-cash-coin"></i>
+                                onclick="toggleMemberTransactions(this.closest('tr').dataset.memberId, this)"
+                                title="Vis betalingshistorikk" aria-label="Vis betalingshistorikk">
+                            <i class="bi bi-cash-coin"></i><span class="d-none d-lg-inline ms-1">Betalinger</span>
                         </button>
                         <button class="btn btn-sm btn-outline-secondary ms-1"
-                                onclick="toggleMemberAddress('${member.member_id}', this)"
-                                title="Personopplysninger" aria-label="Rediger personopplysninger">
+                                onclick="toggleMemberAddress(this.closest('tr').dataset.memberId, this)"
+                                title="Adresse og notater" aria-label="Rediger adresse og notater">
                             <i class="bi bi-geo-alt"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary ms-1 member-profile-open"
+                                onclick="window.MemberCustomerProfile?.open(this.closest('tr').dataset.memberId, this)"
+                                title="Personopplysninger · rediger kundeprofil" aria-label="Rediger personopplysninger">
+                            <i class="bi bi-pencil-square me-1"></i><span>Rediger profil</span>
                         </button>
                     </td>
                 </tr>
@@ -1420,6 +1461,7 @@ async function toggleMemberTransactions(memberId, btn) {
         }
 
         const rows = data.transactions.map(tx => {
+            const annulled = tx.ledger_status && tx.ledger_status !== 'active';
             const statusBadge = tx.payment_status === 'completed' ? 'bg-success' :
                                 tx.payment_status === 'pending'   ? 'bg-warning text-dark' : 'bg-secondary';
             const amount = tx.selling_price !== null ? 'kr ' + parseFloat(tx.selling_price).toLocaleString('nb-NO', {minimumFractionDigits: 2}) : '-';
@@ -1429,11 +1471,19 @@ async function toggleMemberTransactions(memberId, btn) {
                 <td>${escapeH(tx.item_name || '-')}</td>
                 <td>${amount}</td>
                 <td class="text-capitalize">${escapeH(tx.payment_method || '-')}</td>
-                <td><span class="badge ${statusBadge}">${escapeH(tx.payment_status || '-')}</span></td>
+                <td><span class="badge ${annulled ? 'bg-secondary' : statusBadge}">${escapeH(annulled ? 'Annullert' : tx.payment_status || '-')}</span></td>
             </tr>`;
         }).join('');
 
+        const completedTotal = data.transactions
+            .filter(tx => String(tx.payment_status || '').toLowerCase() === 'completed' && (tx.ledger_status || 'active') === 'active')
+            .reduce((total, tx) => total + (Number.parseFloat(tx.selling_price) || 0), 0);
+        const paidSummary = `<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center border-bottom pb-2 mb-2 small">
+            <span>${data.transactions.length} registrerte betalinger</span>
+            <strong>Samlet gjennomført: kr ${completedTotal.toLocaleString('nb-NO', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong>
+        </div>`;
         txRow.innerHTML = `<td colspan="5">
+            ${paidSummary}
             <table class="table tx-table table-borderless">
                 <thead><tr>
                     <th>Dato</th><th>Beskrivelse</th><th>Beløp</th><th>Betalingsmåte</th><th>Status</th>
@@ -1532,6 +1582,7 @@ if (window.location.hash === '#membership-members') {
 document.getElementById('member-search-input')?.addEventListener('input', applyMemberFilters);
 document.getElementById('member-plan-filter')?.addEventListener('change', applyMemberFilters);
 document.getElementById('member-status-filter')?.addEventListener('change', applyMemberFilters);
+document.getElementById('member-sort-filter')?.addEventListener('change', applyMemberFilters);
 
 // Last inn planer for dropdown når modal åpnes
 document.getElementById('createMemberModal')?.addEventListener('show.bs.modal', loadPlansForSelect);

@@ -1880,5 +1880,6 @@ try {
     <script src="/assets/expwebpreview.js?v=<?= filemtime(__DIR__.'/../assets/expwebpreview.js') ?>" defer></script>
     <?php endif; ?>
     <?php endif; ?>
+    <script src="/assets/member-customer-profile.js?v=<?= filemtime(__DIR__.'/../assets/member-customer-profile.js') ?>" defer></script>
 </body>
 </html>

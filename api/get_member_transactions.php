@@ -39,7 +39,8 @@ try {
             item_name,
             selling_price,
             payment_method,
-            payment_status
+            payment_status,
+            status AS ledger_status
         FROM unified_ledger
         WHERE source_id  = ?
           AND module_source = 'membership'

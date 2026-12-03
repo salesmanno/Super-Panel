@@ -85,7 +85,6 @@
                 button.addEventListener('click',()=>window.PortalCreationWizard?.open(key,host));
                 toolbar.append(button);
                 pane.prepend(toolbar,host);
-                if (key==='membership') window.PortalMembershipOverview?.mount(pane.querySelector('#membership-members'));
             }
         }
         if (current !== sequence) return false;
