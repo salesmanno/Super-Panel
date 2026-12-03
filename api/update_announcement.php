@@ -30,6 +30,7 @@ try {
     
     $db = getDBConnection();
     $companyId = $_SESSION['company_id'];
+    announcement_require_editor_access($db, (string)$companyId);
     
     $tableName = 'tenant_announcements';
 
@@ -46,9 +47,6 @@ try {
         http_response_code(404);
         echo json_encode(['success' => false, 'message' => 'Nyhet ikke funnet']);
         exit;
-    }
-    if ($clean['is_published'] && !announcement_editor_author($db, (string)$_SESSION['tenant_admin_id'], (string)$companyId)) {
-        throw new InvalidArgumentException('Brukeren må være knyttet til en ansatt i bedriften for å publisere.');
     }
     $databaseNow = (string)$db->query('SELECT NOW()')->fetchColumn();
     $clean['publish_at'] = announcement_editor_publish_at($clean, $existingAnnouncement, $databaseNow);
@@ -137,9 +135,9 @@ try {
         $db->rollBack();
     }
     error_log('Update announcement error: ' . $e->getMessage());
-    http_response_code($e instanceof InvalidArgumentException ? 422 : 500);
+    http_response_code($e instanceof DomainException ? 403 : ($e instanceof InvalidArgumentException ? 422 : 500));
     echo json_encode([
         'success' => false,
-        'message' => $e instanceof InvalidArgumentException ? $e->getMessage() : 'Kunne ikke oppdatere nyhet'
+        'message' => $e instanceof InvalidArgumentException || $e instanceof DomainException ? $e->getMessage() : 'Kunne ikke oppdatere nyhet'
     ], JSON_UNESCAPED_UNICODE);
 }

@@ -16,6 +16,7 @@ try {
     
     $db = getDBConnection();
     $companyId = $_SESSION['company_id'];
+    announcement_require_editor_access($db, (string)$companyId);
     
     $tableName = 'tenant_announcements';
     
@@ -30,9 +31,6 @@ try {
         exit;
     }
     $publish = !(bool)$existing['is_published'];
-    if ($publish && !announcement_editor_author($db, (string)$_SESSION['tenant_admin_id'], (string)$companyId)) {
-        throw new InvalidArgumentException('Brukeren må være knyttet til en ansatt i bedriften for å publisere.');
-    }
     // Explicit values avoid MySQL's left-to-right SET assignment semantics.
     $stmt = $db->prepare("UPDATE {$tableName} SET is_published = ?,
         publish_at = CASE WHEN ? = 1 THEN NOW() ELSE publish_at END,
@@ -55,9 +53,9 @@ try {
 } catch (Exception $e) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log('Toggle announcement publish error: ' . $e->getMessage());
-    http_response_code($e instanceof InvalidArgumentException ? 422 : 500);
+    http_response_code($e instanceof DomainException ? 403 : ($e instanceof InvalidArgumentException ? 422 : 500));
     echo json_encode([
         'success' => false,
-        'message' => $e instanceof InvalidArgumentException ? $e->getMessage() : 'Kunne ikke endre publiseringsstatus'
+        'message' => $e instanceof InvalidArgumentException || $e instanceof DomainException ? $e->getMessage() : 'Kunne ikke endre publiseringsstatus'
     ]);
 }

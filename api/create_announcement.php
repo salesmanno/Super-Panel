@@ -28,9 +28,7 @@ try {
     $db = getDBConnection();
     $companyId = $_SESSION['company_id'];
     $authorId = $_SESSION['tenant_admin_id'];
-    if (!announcement_editor_author($db, (string)$authorId, (string)$companyId)) {
-        throw new InvalidArgumentException('Brukeren må være knyttet til en ansatt i bedriften før en ny sak kan opprettes.');
-    }
+    announcement_require_editor_access($db, (string)$companyId);
     
     $tableName = 'tenant_announcements';
     
@@ -138,9 +136,9 @@ try {
         $db->rollBack();
     }
     error_log('Create announcement error: ' . $e->getMessage());
-    http_response_code($e instanceof InvalidArgumentException ? 422 : 500);
+    http_response_code($e instanceof DomainException ? 403 : ($e instanceof InvalidArgumentException ? 422 : 500));
     echo json_encode([
         'success' => false,
-        'message' => $e instanceof InvalidArgumentException ? $e->getMessage() : 'Kunne ikke opprette nyhet'
+        'message' => $e instanceof InvalidArgumentException || $e instanceof DomainException ? $e->getMessage() : 'Kunne ikke opprette nyhet'
     ], JSON_UNESCAPED_UNICODE);
 }

@@ -364,7 +364,12 @@ const types={event:'Arrangement',info:'Informasjon',news:'Nyhet',promotion:'Aktu
     return NewsVideo.parse(url);
   }
   function isWebUrl(value){try{const u=new URL(String(value||''));return ['http:','https:'].includes(u.protocol)&&!!u.hostname}catch(e){return false}}
-   function currentAuthorLabel(){if(val('announcement-id'))return selectedAuthorName||'Opprinnelig forfatter ukjent';return editorAuthor?.name||(editorAuthor?.staff_id?'Navn ikke tilgjengelig':'Mangler ansattkobling')}
+   function currentAuthorLabel(){if(val('announcement-id'))return selectedAuthorName||'';return editorAuthor?.name||''}
+   function renderAuthorSlot(){
+    const slot=document.querySelector('.nc-author-slot');if(!slot)return;
+    const name=currentAuthorLabel();
+    slot.innerHTML=`<div class="news-compose-author">${name?`${val('announcement-id')?'Opprinnelig forfatter':'Forfatter'} · ${esc(name)}`:'Ingen tilknyttet ansatt. Du kan likevel publisere og lagre saken.'}</div>`;
+   }
   function inlineTools(index){return `<div class="nc-inline-tools" role="toolbar" aria-label="Tekstformatering"><button type="button" data-paper-format="bold" data-paper-format-index="${index}" aria-label="Fet tekst"><strong>B</strong></button><button type="button" data-paper-format="italic" data-paper-format-index="${index}" aria-label="Kursiv tekst"><em>I</em></button><button type="button" data-paper-format="underline" data-paper-format-index="${index}" aria-label="Understreket tekst"><u>U</u></button><button type="button" data-paper-format="insertUnorderedList" data-paper-format-index="${index}" aria-label="Punktliste">•</button></div>`}
    function resizePaperTitle(){const title=$('nc-paper-title');if(title&&title.offsetWidth){title.style.height='auto';title.style.height=title.scrollHeight+'px'}}
   function renderPaper(){
@@ -388,7 +393,7 @@ const types={event:'Arrangement',info:'Informasjon',news:'Nyhet',promotion:'Aktu
    const schedule=$('announcement-scheduled')?.checked,dateText=$('announcement-publish-date')?.value;
     let cover=$('announcement-image-url')?.value.trim();
     if(editorElements.some(el=>['image','text_image'].includes(elementKind(el))&&el.content?.url===cover))cover='';
-    paper.innerHTML=`<header class="nc-paper-header"><span>${esc(heading)}</span><span>${esc(types[$('announcement-type')?.value]||'Nyhet')}</span></header><textarea rows="1" id="nc-paper-title" class="nc-paper-title" aria-label="Nyhetstittel" maxlength="255" placeholder="Skriv inn tittel …">${esc($('announcement-title')?.value||'')}</textarea><p class="nc-paper-byline">Av ${esc(author)}${schedule&&dateText?` · Planlagt ${esc(dateText)} kl. ${esc($('announcement-publish-time')?.value||'')}`:''}</p>${/^https?:\/\//i.test(cover||'')?`<figure class="nc-paper-image mb-4"><img src="${escAttr(cover)}" alt="Forsidebilde" data-paper-image></figure>`:''}${blocks}<div class="nc-paper-insert"><button type="button" id="paper-add-trigger">+ Opprett nytt element</button></div>`;
+    paper.innerHTML=`<header class="nc-paper-header"><span>${esc(heading)}</span><span>${esc(types[$('announcement-type')?.value]||'Nyhet')}</span></header><textarea rows="1" id="nc-paper-title" class="nc-paper-title" aria-label="Nyhetstittel" maxlength="255" placeholder="Skriv inn tittel …">${esc($('announcement-title')?.value||'')}</textarea><p class="nc-paper-byline">${author?`Av ${esc(author)}`:''}${schedule&&dateText?`${author?' · ':''}Planlagt ${esc(dateText)} kl. ${esc($('announcement-publish-time')?.value||'')}`:''}</p>${/^https?:\/\//i.test(cover||'')?`<figure class="nc-paper-image mb-4"><img src="${escAttr(cover)}" alt="Forsidebilde" data-paper-image></figure>`:''}${blocks}<div class="nc-paper-insert"><button type="button" id="paper-add-trigger">+ Opprett nytt element</button></div>`;
     resizePaperTitle();
    paper.querySelectorAll('[data-paper-image]').forEach(img=>img.addEventListener('error',()=>{const figure=img.closest('figure');figure.innerHTML='<div class="nc-paper-empty nc-paper-error">Bildet kunne ikke lastes. Kontroller bildeadressen.</div>'}));
   }
@@ -647,7 +652,7 @@ function setScheduleFields(value,enabled){
 }
 function effectivePublishAt(){return scheduleSqlValue()}
  function updateImagePreview(){let url=val('announcement-image-url').trim(),img=$('announcement-image-preview'),placeholder=$('announcement-image-placeholder'),valid=false;try{let parsed=new URL(url);valid=parsed.protocol==='http:'||parsed.protocol==='https:'}catch(e){}if(!valid){imagePreviewUrl='';imagePreviewFailed=false;img.hidden=true;placeholder.hidden=false;img.removeAttribute('src');return}if(url!==imagePreviewUrl){imagePreviewUrl=url;imagePreviewFailed=false;img.src=url}img.hidden=imagePreviewFailed;placeholder.hidden=!imagePreviewFailed}
-      function syncDraft(){let id=val('announcement-id')||'draft-preview',existing=announcements.find(a=>String(a.id)===String(id)),priority=editorPriority();priorityDraft={id,originalPriority:existing?priorityValue(existing.priority):null,priorityInputValid:priority!==null,priority};if(!val('announcement-id')&&!val('announcement-title').trim()&&!getEditorElements().length)priorityDraft=null;updateImagePreview();renderPriorityImpact();render()}
+      function syncDraft(){let id=val('announcement-id')||'draft-preview',existing=announcements.find(a=>String(a.id)===String(id)),priority=editorPriority();priorityDraft={id,originalPriority:existing?priorityValue(existing.priority):null,priorityInputValid:priority!==null,priority};if(!val('announcement-id')&&!val('announcement-title').trim()&&!getEditorElements().length)priorityDraft=null;$('publishButton').textContent=val('announcement-id')?'Lagre endringer':'Publiser';$('saveDraftButton').hidden=!!val('announcement-id');updateImagePreview();renderPriorityImpact();render()}
 async function loadProducts(){
  const s=$('announcement-product-id'),selected=s.value;
  s.required=true;
@@ -680,7 +685,7 @@ function resetProduct(){let s=$('announcement-product-id');s.selectedIndex=0;$('
     $('announcement-publish-at').value='';setScheduleFields('',false);$('announcement-schedule-toggle-wrap').hidden=true;$('announcement-expire-at').value='';editingExpireTime='08:00:00';$('announcement-is-pinned').checked=false;
     setContentHtml('');setEditorElements([]);selectedElementIndex=0;
    resetProduct();$('announcementModalTitle').textContent='Opprett ny sak';priorityDraft=null;insertionOpen=false;carouselIndexes={};
-    const authorSlot=document.querySelector('.nc-author-slot');if(authorSlot)authorSlot.innerHTML=editorAuthor?.staff_id?`<div class="news-compose-author">Forfatter · ${esc(currentAuthorLabel())}</div>`:'<div class="news-compose-author">Ny sak krever at brukeren er knyttet til en ansatt i bedriften.</div>';
+    renderAuthorSlot();
    $('announcement-content-feedback').hidden=true;contentEditor().classList.remove('is-invalid');$('announcement-image-url').value='';updateImagePreview();syncDraft();
   }
    function openNew(){
@@ -707,7 +712,7 @@ function resetProduct(){let s=$('announcement-product-id');s.selectedIndex=0;$('
    setContentHtml(a.content_html);carouselIndexes={};setEditorElements(a.elements?.length?a.elements:[{element_type:'text',content:{html:a.content_html||a.content||''}}]);
    $('announcement-is-pinned').checked=!!a.is_pinned;resetProduct();
    if(a.product){$('announcement-product-toggle').checked=true;$('product-section').hidden=false;$('announcement-product-id').value=a.product.output_product_id;$('announcement-discount').value=a.product.discount_percent||0;$('announcement-max-qty').value=a.product.max_quantity||'';$('announcement-product-expiry').value=a.product.expiry_date||''}
-   const authorSlot=document.querySelector('.nc-author-slot');if(authorSlot)authorSlot.innerHTML=`<div class="news-compose-author">Opprinnelig forfatter · ${esc(selectedAuthorName||'Navn ikke tilgjengelig')}</div>`;
+   renderAuthorSlot();
    $('announcementModalTitle').textContent='Rediger sak';$('announcement-save-status').hidden=true;
     priorityDraft=null;syncDraft();editBaseline=editorFingerprint();setNewsPanel('edit');
     document.dispatchEvent(new CustomEvent('portal:news-editor-open'));
@@ -740,7 +745,6 @@ function resetProduct(){let s=$('announcement-product-id');s.selectedIndex=0;$('
    if(!elements.length){alert('Legg til et innholdselement før du lagrer.');return}
    if(!validateElementBlocks())return;
      if(val('announcement-id')&&$('announcement-scheduled').checked){const scheduled=scheduleSqlValue();if(!scheduled){alert('Fyll inn en gyldig dato i dd.mm.åå-format og et klokkeslett.');$('announcement-publish-date').focus();return}if(new Date(scheduled.replace(' ','T'))<=new Date()){alert('Planlagt publisering må være et framtidig tidspunkt.');$('announcement-publish-date').focus();return}}
-    if((publish||!val('announcement-id'))&&!editorAuthor?.staff_id){alert('Brukeren må være knyttet til en ansatt i bedriften før en ny sak kan opprettes eller publiseres.');return}
    if(!$('announcementForm').reportValidity())return;
   publishIntent=!!publish;syncDraft();
    let id=val('announcement-id'),existing=announcements.find(a=>String(a.id)===String(id)),scheduled=!!id&&$('announcement-scheduled').checked,expireDate=val('announcement-expire-at'),expireAt=expireDate?`${expireDate} ${id?editingExpireTime:'08:00:00'}`:null,data={id:id||undefined,title:val('announcement-title').trim(),content:legacyContentForSave(existing,elements),elements,image_url:val('announcement-image-url').trim()||elementsFirstImage()||null,announcement_type:val('announcement-type'),priority,is_published:publishIntent,is_pinned:$('announcement-is-pinned').checked,scheduled_publish:scheduled,publish_at:scheduled?scheduleSqlValue():null,expire_at:expireAt,product:productFromForm()};
@@ -778,8 +782,7 @@ function resetProduct(){let s=$('announcement-product-id');s.selectedIndex=0;$('
    loadError='';editorAuthor=x.editor_author||null;companyName=typeof x.company_name==='string'?x.company_name:'';
    companyInfo={...(x.company&&typeof x.company==='object'?x.company:{}),preview_warnings:x.warnings||[]};
    announcements=x.announcements.map(a=>({...a,is_published:a.is_published===true||a.is_published===1||a.is_published==='1',is_pinned:a.is_pinned===true||a.is_pinned===1||a.is_pinned==='1',priority:priorityValue(a.priority),clicks:Number(a.clicks)||0}));
-   const slot=document.querySelector('.nc-author-slot');
-   if(slot&&!val('announcement-id'))slot.innerHTML=editorAuthor?.staff_id?`<div class="news-compose-author">Forfatter · ${esc(currentAuthorLabel())}</div>`:'<div class="news-compose-author">Ny sak krever at brukeren er knyttet til en ansatt i bedriften.</div>';
+   if(!val('announcement-id'))renderAuthorSlot();
    try{renderPaper();render()}catch(error){
     loadError='Sakene ble hentet, men visningen feilet. Last siden på nytt.';console.error('News rendering failed',error);renderPublicPreview();return false;
    }
@@ -840,7 +843,7 @@ function resetProduct(){let s=$('announcement-product-id');s.selectedIndex=0;$('
   });
   $('compose-preview-desktop').addEventListener('click',()=>{composePreviewMode='desktop';$('compose-preview-desktop').classList.add('active');$('compose-preview-mobile').classList.remove('active');renderComposerPreview()});
   $('compose-preview-mobile').addEventListener('click',()=>{composePreviewMode='mobile';$('compose-preview-mobile').classList.add('active');$('compose-preview-desktop').classList.remove('active');renderComposerPreview()});
-   $('saveDraftButton').addEventListener('click',()=>saveAnnouncement(false));$('publishButton').addEventListener('click',()=>saveAnnouncement(true));
+   $('saveDraftButton').addEventListener('click',()=>saveAnnouncement(false));$('publishButton').addEventListener('click',()=>saveAnnouncement(val('announcement-id')?publishIntent:true));
   window.PortalNews = {
     canClose: canReplaceEditor,
     openNew,

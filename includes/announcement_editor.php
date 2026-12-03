@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
 
+/** News permissions apply equally to linked employees and independent accounts. */
+function announcement_require_editor_access(PDO $db, string $companyId): void {
+    require_once __DIR__ . '/portal_module_access.php';
+    if (!in_array('news', portalModuleKeys($db, $companyId), true)) {
+        throw new DomainException('Du mangler tilgang til nyheter.');
+    }
+}
+
 /** author_id remains an admin ID; staff identity is resolved through its relation. */
 function announcement_editor_author(PDO $db, string $adminId, string $companyId, bool $requireActive = true): ?array {
     $q = $db->prepare('SELECT ts.* FROM tenant_admins ta

@@ -10,7 +10,7 @@ const story = {
   id:'real-story',title:'Eksisterende sak',content:'<p>Tekstinnhold</p>',content_html:'<p>Tekstinnhold</p>',
   content_text:'Tekstinnhold',elements:[{element_type:'text',content:{html:'<p>Tekstinnhold</p>'},sort_order:0}],
   image_url:'',is_published:true,is_pinned:false,priority:1,clicks:42,announcement_type:'news',
-  publish_at:'2026-11-01 12:00:00',expire_at:null
+  publish_at:'2026-11-01 12:00:00',expire_at:null,author_name:'Opprinnelig forfatter'
 };
 const data={company:{name:'Testbedriften',header_bg_color:'#254f85'},modules:[],products:[],news:[story],errors:[]};
 let moduleHtml=rendered.stdout;
@@ -35,9 +35,9 @@ window.fetch=async(url,options)=>{
  if(url.includes('get_portal_website_preview'))return {ok:true,json:async()=>({success:true,...${JSON.stringify(data)}})};
  if(options?.body){
    const saved=JSON.parse(options.body);savedNews.push({url,data:saved});
-   return {ok:true,json:async()=>({success:true,content:saved.content,content_html:saved.content,content_text:'Tekstinnhold',priorities:{'real-story':1}})};
+   return {ok:true,json:async()=>({success:true,announcement_id:saved.id||'new-story',content:saved.content,content_html:saved.content,content_text:'Tekstinnhold',priorities:{'real-story':1,'new-story':5}})};
  }
- return {ok:true,json:async()=>({success:true,announcements:[row],editor_author:{staff_id:'fixture-author',name:'Redaktør'},company_name:'Testbedriften',company:{}})};
+ return {ok:true,json:async()=>({success:true,announcements:[row,{...row,id:'hidden-story',title:'Skjult sak',is_published:false,publish_at:null}],editor_author:null,company_name:'Testbedriften',company:{}})};
 };
 </script><div id="portal-legacy"><button data-bs-target="#content-announcements">Nyheter</button><div id="content-announcements">${moduleHtml}</div></div>
 <script>${fs.readFileSync('assets/portal-preview-workspace.js','utf8')}</script>
@@ -54,6 +54,9 @@ const checks=`(async()=>{
   check(document.getElementById('news-create-panel').parentElement.id==='pwp-dialog-body','News editor must be directly inside the common window, without a nested wrapper');
   check(getComputedStyle(document.querySelector('.news-compose-heading')).display==='none','Duplicate editor title should not create another nested header');
  check(document.getElementById('announcement-id').value==='real-story','Wrong news story loaded');
+ check(document.getElementById('publishButton').textContent==='Lagre endringer','Edit button must say Lagre endringer');
+ check(document.getElementById('saveDraftButton').hidden,'Editing must not accidentally hide a published story');
+ check(document.querySelector('.nc-author-slot').textContent.includes('Opprinnelig forfatter'),'Original author must be retained for an unlinked editor');
  const box=modal.getBoundingClientRect();
  check(box.top>=0&&box.bottom<=innerHeight&&box.left>=0&&box.right<=innerWidth,'Dialog is outside viewport: '+JSON.stringify({top:box.top,bottom:box.bottom,left:box.left,right:box.right,width:innerWidth,height:innerHeight}));
  check(modal.scrollWidth<=modal.clientWidth+2,'Modal has horizontal overflow');
@@ -65,6 +68,7 @@ const checks=`(async()=>{
  document.getElementById('publishButton').click();await tick();await tick();
  check(savedNews.length===1&&savedNews[0].url==='/api/update_announcement.php','Existing update API not used exactly once');
  check(savedNews[0].data.title==='Oppdatert i wpreview','Edited value not saved');
+ check(savedNews[0].data.is_published===true,'Published status changed during edit');
  check(!modal.open,'Successful news save should close the editor');
  check(document.getElementById('announcementForm')===original,'Original form was destroyed');
  check(alerts.length===0,'Unexpected editor errors: '+alerts.join(';'));
@@ -72,6 +76,27 @@ const checks=`(async()=>{
  check(modal.open&&modal.contains(original),'News creation did not reuse modal/editor');
  check(!document.getElementById('announcement-id').value,'New story retained existing story ID');
  check(!document.getElementById('announcement-title').value,'New story retained edited content');
+ check(document.getElementById('publishButton').textContent==='Publiser','Creation button must say Publiser');
+ check(!document.getElementById('saveDraftButton').hidden,'New story should retain draft support');
+ const newTitle=document.getElementById('announcement-title');
+ newTitle.value='Ny sak uten ansatt';newTitle.dispatchEvent(new Event('input',{bubbles:true}));
+ document.getElementById('paper-add-trigger').click();
+ document.querySelector('[data-add-kind="text"]').click();
+ const text=document.querySelector('[data-paper-text]');
+ text.innerHTML='<p>Innhold uten ansattilknytning</p>';text.dispatchEvent(new Event('input',{bubbles:true}));
+ document.getElementById('publishButton').click();await tick();await tick();
+ check(savedNews.length===2&&savedNews[1].url==='/api/create_announcement.php','Unlinked account could not create news');
+ check(savedNews[1].data.is_published===true,'New story must be published');
+ check(alerts.length===0,'Unlinked account received a staff restriction: '+alerts.join(';'));
+ await window.PortalNews.edit('new-story');await tick();
+ check(document.getElementById('publishButton').textContent==='Lagre endringer','Button did not reset to edit mode');
+ document.getElementById('publishButton').click();await tick();await tick();
+ check(savedNews.length===3&&savedNews[2].url==='/api/update_announcement.php','Unlinked author cannot edit newly created story');
+ await window.PortalNews.edit('hidden-story');await tick();
+ check(document.getElementById('publishButton').textContent==='Lagre endringer','Hidden story has the wrong save label');
+ document.getElementById('publishButton').click();await tick();await tick();
+ check(savedNews.length===4&&savedNews[3].data.is_published===false,'Saving a hidden story published it unexpectedly');
+ check(alerts.length===0,'Unexpected restriction while editing a hidden story');
  return {passed:true,width:innerWidth,checks:'real news module, existing save API, unsaved protection, responsive modal and fresh creation'};
 })()`;
 chromiumFixture(path.join(dir,'fixture.html'),checks,[1280,390]).catch(error=>{console.error(error);process.exit(1)});
