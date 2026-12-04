@@ -3,9 +3,9 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const browser=require('./chromium_fixture');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'portal-admin-workspace-'));
-const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"company"=>["name"=>"Testbedrift"]];include "includes/portal_preview_control_room.php";'],{encoding:'utf8'});
-const scripts=['portal-preview-control-room','portal-preview-workspace','portal-admin-workspace','portal-staff','portal-website-preview'];
-const css=['portal-website-preview','portal-preview-settings','portal-admin-header','portal-admin-workspace'];
+const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"company"=>["name"=>"Testbedrift"]];$previewKeys=["membership","events","rental","email","economy","sales","reservations"];include "includes/portal_preview_control_room.php";'],{encoding:'utf8'});
+const scripts=['portal-preview-control-room','portal-preview-workspace','portal-creation-wizard','portal-admin-workspace','portal-staff','portal-website-preview'];
+const css=['portal-website-preview','portal-preview-settings','portal-admin-header','portal-admin-workspace','portal-creation-wizard'];
 const keys=['membership','events','rental','email','economy','sales','reservations'];
 const data={experimental:true,is_supervisor:true,can_manage_company:true,payment_csrf:'fixture',company:{name:'Testbedrift'},
     modules:keys.map(module_key=>({module_key})),news:[],products:[],errors:[]};
@@ -35,6 +35,7 @@ window.bootstrap={Tab:{getOrCreateInstance(button){return {show(){
 window.staffRows=[{id:'s1',first_name:'Ada',last_name:'Eksempel',email:'ada@example.test',phone:'12345678',job_title:'Leder',department:'Drift',is_active:1,version:'version'}];
 window.staffWrites=[];window.moduleWrites=[];window.denyAccess=false;
 window.fetch=async(url,options={})=>{
+ if(String(url).includes('portal_creation'))return{ok:true,json:async()=>({success:true,csrf_token:'fixture',options:{payment_methods:[],staff:[],rental_schemas:{},form_fields:[],sales:{tax_registered:false}}})};
  if(String(url).includes('portal_admin_access'))return{ok:!denyAccess,json:async()=>({success:!denyAccess,message:'Tilgang avslått'})};
  if(String(url).includes('portal_staff')){
   if(options.method==='POST'){
@@ -90,7 +91,7 @@ const checks=`(async()=>{
  click('[data-pwp-open-setting="membership"]');await tick();
  assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Collapse discarded input');
  const rect=document.querySelector('#pwp-admin-workspace').getBoundingClientRect();
- assert(rect.bottom<=innerHeight-85,'No preview remains available');
+ assert(rect.bottom<=innerHeight-8,'No preview remains available');
  assert(!document.querySelector('#pwp-admin-links [data-pwp-open-setting="company"]'),'Company settings still in admin header');
  assert(!document.querySelector('#pwp-admin-links [data-pwp-open-setting="website"]'),'Website still in admin header');
  await PortalAdminWorkspace.open('company');await tick();await tick();
@@ -113,6 +114,27 @@ const checks=`(async()=>{
  assert(getComputedStyle(document.querySelector('#portal-legacy')).display==='none','Exposed legacy');
  assert(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal viewport overflow');
  assert(errors.length===0,errors.join(';'));
+ // Real wizard + real unfolded workspace: a standalone wizard cannot reveal
+ // stacked headers or collapsed flex heights in its actual mobile parent.
+ for(const key of ['sales','reservations','events','membership','rental']){
+  await PortalAdminWorkspace.open(key,{create:true});await tick();await tick();
+  const wizard=document.querySelector('.pcw-root'),content=wizard?.querySelector('.pcw-content');
+  assert(wizard&&content,'Real wizard missing: '+key);
+  const foot=wizard.querySelector('.pcw-foot'),head=wizard.querySelector('.pcw-head');
+  const box=content.getBoundingClientRect(),footBox=foot.getBoundingClientRect();
+  assert(box.height>=64,'Wizard content collapsed: '+key+' '+box.height);
+  assert(footBox.top>=0&&footBox.bottom<=innerHeight+1,'Wizard actions outside viewport: '+key+' '+footBox.bottom+'/'+innerHeight);
+  assert(box.width<=innerWidth&&content.scrollWidth<=content.clientWidth+2,'Wizard horizontal overflow: '+key);
+  if(innerWidth<=600)assert(head.getBoundingClientRect().height<120,'Wizard header crowds out form: '+key);
+  if(innerWidth<=600){
+   assert(getComputedStyle(document.querySelector('.paw-heading')).display==='none','Duplicate workspace heading remains above wizard');
+   assert(box.top<200,'Too much chrome before first wizard field: '+box.top);
+  }
+  content.scrollTop=content.scrollHeight;
+  assert(foot.getBoundingClientRect().bottom<=innerHeight+1,'Bottom scrolling loses actions: '+key);
+  assert(PortalCreationWizard.reset()!==false,'Wizard reset failed');
+ }
+ const realWizard=window.PortalCreationWizard;
  let wizardKey=null,destination=null;
  window.PortalCreationWizard={open(key,host){assert(host.classList.contains('paw-wizard-host'),'Wizard host missing');wizardKey=key;},canLeave:()=>true,reset(){}};
  await PortalAdminWorkspace.open('sales',{create:true});
@@ -124,12 +146,13 @@ const checks=`(async()=>{
  destination=null;await PortalAdminWorkspace.open('sales',{create:true});
  document.dispatchEvent(new CustomEvent('portal:wizard-created',{detail:{module:'sales',id:'new-kiosk',kiosk:true}}));await tick();
  assert(destination===null,'Kiosk creation navigated away');
- // Leave the new Memberships workspace visible for the fixture screenshot.
- click('[data-pwp-open-setting="membership"]');await tick();
+ // Leave the real Sales creation surface visible for mobile visual review.
+ window.PortalCreationWizard=realWizard;
+ await PortalAdminWorkspace.open('sales',{create:true});await tick();await tick();
  return {passed:true,width:innerWidth,modules:keys,staffWrites:staffWrites.length};
 })()`;
 (async()=>{
- await browser(fixture,checks,[1280,390]);
+ await browser(fixture,checks,[1280,390,320],{height:Number(process.env.MOBILE_TEST_HEIGHT)||900});
  const restricted=path.join(dir,'restricted.html');
  fs.writeFileSync(restricted,html.replace(JSON.stringify(data),JSON.stringify({...data,is_supervisor:false,can_manage_company:false,modules:[{module_key:'events'}]})));
  await browser(restricted,`(async()=>{

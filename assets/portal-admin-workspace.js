@@ -97,6 +97,12 @@
         pane.scrollTop = scrollPositions.get(key) || 0;
         if (options.create) window.PortalCreationWizard?.open(key,pane.querySelector('.paw-wizard-host'));
         document.dispatchEvent(new CustomEvent('portal:admin-module',{detail:{module:key}}));
+        if (window.matchMedia('(max-width: 700px)').matches) {
+            const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+            requestAnimationFrame(() => {
+                if (!panel.hidden) panel.scrollIntoView({block:'start',behavior});
+            });
+        }
         return true;
     }
     function collapse() {

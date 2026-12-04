@@ -88,7 +88,7 @@ const checks=`(async()=>{
   const fixture=path.join(dir,embedded?'embedded.html':'standalone.html');
   fs.writeFileSync(fixture,`<!doctype html><meta name="viewport" content="width=device-width"><style>
   *{box-sizing:border-box}body{margin:0;font:16px system-ui}[hidden]{display:none!important}${styles}</style>
-  <body class="${embedded?'portal-wpreview':''}"><div id="portal-legacy">${markup}</div>
+  <body class="${embedded?'portal-wpreview portal-expwebpreview':''}"><div id="portal-legacy">${markup}</div>
   <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
   <script>${stubs}</script><script>${scripts}</script></body>`);
   await browser('http://127.0.0.1:'+server.address().port+'/'+path.basename(fixture),checks,[1280,390,320],{outputDir:path.join(dir,embedded?'embedded':'standalone')});

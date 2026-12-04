@@ -4,6 +4,21 @@
     if (!document.body.classList.contains('portal-wpreview')) return;
     const dialog = document.getElementById('pwp-dialog');
     if (!dialog) return;
+    // iOS changes the visual viewport when its keyboard opens; 100vh alone
+    // leaves the lower part of a fixed editor behind the keyboard.
+    if (document.body.classList.contains('portal-expwebpreview') && window.visualViewport) {
+        let viewportFrame = 0;
+        const syncViewport = () => {
+            cancelAnimationFrame(viewportFrame);
+            viewportFrame = requestAnimationFrame(() => {
+                document.documentElement.style.setProperty('--pwp-visible-height', `${window.visualViewport.height}px`);
+                document.documentElement.style.setProperty('--pwp-visible-top', `${window.visualViewport.offsetTop}px`);
+            });
+        };
+        window.visualViewport.addEventListener('resize', syncViewport, {passive:true});
+        window.visualViewport.addEventListener('scroll', syncViewport, {passive:true});
+        syncViewport();
+    }
     const body = document.getElementById('pwp-dialog-body');
     let mounted = null, aboutMounted = null, aboutEditor = null, opener = null, beforeClose = null, afterClose = null;
     let transient = false;

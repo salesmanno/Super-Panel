@@ -12,7 +12,7 @@ fs.writeFileSync(fixture,`<!doctype html><meta charset="utf-8"><meta name="viewp
 ${fs.readFileSync('assets/portal-website-preview.css','utf8')}
 ${fs.readFileSync('assets/dashboard-module-theme.css','utf8')}
 #portal-legacy{display:none}body{margin:0}</style>
-<body class="portal-wpreview dashboard-module-theme"><div id="portal-legacy">${modal}</div>
+<body class="portal-wpreview portal-expwebpreview dashboard-module-theme"><div id="portal-legacy">${modal}</div>
 <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
 <script>${bootstrapJs}</script><script>
 let allServices=[{id:'service',name:'Renhold',requires_address:false,is_active:1}],allPaymentMethods=['cash'],allStaff=[{}],saved=[];

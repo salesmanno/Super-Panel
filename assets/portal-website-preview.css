@@ -589,3 +589,66 @@
     .portal-wpreview .pwp-island:not(.is-faded), .portal-wpreview .pwp-account-chevron,
     #portal-website-preview .pwp-island button { transition: none; }
 }
+
+/* Mobile administration is one bounded window, not a stack of fixed panels.
+   Kept exclusive to the real-site preview; legacy and customer pages are untouched. */
+@media (max-width: 760px) {
+    body.portal-expwebpreview #pwp-dialog {
+        inset:calc(var(--pwp-visible-top,0px) + 6px) 0 auto;
+        width:calc(100% - 12px);
+        height:calc(var(--pwp-visible-height,100dvh) - 12px);
+        max-height:calc(var(--pwp-visible-height,100dvh) - 12px);
+        border-radius:12px;
+    }
+    body.portal-expwebpreview .pwp-dialog-head {
+        box-sizing:border-box;
+        min-height:48px;
+        padding:8px 12px;
+        gap:10px;
+    }
+    body.portal-expwebpreview #pwp-dialog-title { font-size:16px; overflow-wrap:anywhere; }
+    body.portal-expwebpreview #pwp-dialog-close { width:36px; height:36px; }
+    body.portal-expwebpreview #pwp-dialog-body {
+        flex:1 1 0;
+        min-width:0;
+        padding:12px 10px max(12px,env(safe-area-inset-bottom));
+        -webkit-overflow-scrolling:touch;
+        scroll-padding-block:12px 72px;
+    }
+    body.portal-expwebpreview #pwp-dialog-body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea) {
+        font-size:16px;
+        max-width:100%;
+    }
+    body.portal-expwebpreview .pwp-service-navigation {
+        gap:6px;
+        padding:6px;
+        margin-bottom:10px;
+        border-radius:8px;
+    }
+    body.portal-expwebpreview .pwp-service-navigation button { width:36px; height:36px; flex-basis:36px; font-size:22px; }
+    body.portal-expwebpreview .pwp-service-navigation select { min-height:36px; }
+    body.portal-expwebpreview #pwp-dialog-body .pwp-surface-tabs {
+        flex-wrap:nowrap;
+        overflow-x:auto;
+        gap:5px;
+        margin-bottom:10px;
+        padding-bottom:6px;
+    }
+    body.portal-expwebpreview #pwp-dialog-body .pwp-surface-tabs button { flex-shrink:0; min-height:40px; padding:7px 10px; }
+    body.portal-expwebpreview #pwp-dialog-body .table-responsive { max-width:100%; overflow-x:auto; }
+    body.portal-expwebpreview #pwp-dialog-body .row { margin-inline:0; }
+    body.portal-expwebpreview #pwp-dialog-body :is(.card-body,.modal-body) { min-width:0; }
+    body.portal-expwebpreview #pwp-dialog #sales-dialog.sales-product-dialog .sales-dialog-body { padding:10px 2px; }
+    body.portal-expwebpreview #pwp-dialog #sales-dialog.sales-product-dialog .sales-dialog-foot {
+        flex-wrap:wrap;
+        gap:6px;
+        padding:8px 0 max(8px,env(safe-area-inset-bottom));
+    }
+    body.portal-expwebpreview #pwp-dialog #sales-dialog.sales-product-dialog .sales-dialog-foot .btn {
+        min-height:42px;
+    }
+}
+@media (max-height: 500px) and (max-width: 760px) {
+    body.portal-expwebpreview .pwp-dialog-head { min-height:42px; padding-block:3px; }
+    body.portal-expwebpreview #pwp-dialog-body { padding-block:8px; }
+}
