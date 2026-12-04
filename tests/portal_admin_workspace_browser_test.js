@@ -9,8 +9,15 @@ const css=['portal-website-preview','portal-preview-settings','portal-admin-head
 const keys=['membership','events','rental','email','economy','sales','reservations'];
 const data={experimental:true,is_supervisor:true,can_manage_company:true,payment_csrf:'fixture',company:{name:'Testbedrift'},
     modules:keys.map(module_key=>({module_key})),news:[],products:[],errors:[]};
+const bootstrapCss=process.env.BOOTSTRAP_TEST_CSS
+    ? fs.readFileSync(process.env.BOOTSTRAP_TEST_CSS,'utf8')
+    : execFileSync('curl',['--fail','--silent','--show-error','--max-time','30','https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css'],{encoding:'utf8'});
+const actualSubtab=fs.readFileSync('pages/company_dashboard.php','utf8').match(/function showSubTabContent\(moduleSlug, targetId\) \{[\s\S]*?\n        \}/)?.[0];
+if(!actualSubtab)throw Error('Actual subtab controller not found');
 const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>body{margin:0}.tab-pane:not(.active){display:none}.fade:not(.show){opacity:0}
+${bootstrapCss}
+${fs.readFileSync('assets/dashboard-module-theme.css','utf8')}
 ${css.map(key=>fs.readFileSync('assets/'+key+'.css','utf8')).join('\n')}</style>
 <body class="portal-wpreview portal-expwebpreview">
 <section id="portal-website-preview">${header}
@@ -22,8 +29,8 @@ ${css.map(key=>fs.readFileSync('assets/'+key+'.css','utf8')).join('\n')}</style>
 <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
 <div id="portal-legacy"><div id="toastContainer"></div>
 ${keys.map(key=>`<button data-bs-target="#content-${key}">${key}</button>
-<section id="content-${key}" class="tab-pane fade"><input id="input-${key}" value="Original"><div style="height:800px">${key} skjema</div></section>
-<nav id="subtabs-${key==='reservations'?'reservation':key}"><a class="nav-link" href="#${key}-overview">Oversikt</a><a class="nav-link" href="#${key==='membership'?'membership-members':key+'-details'}">Detaljer</a></nav>`).join('')}
+<section id="content-${key}" class="tab-pane fade"><input id="input-${key}" value="Original">${key==='membership'?['overview','members','benefits','renewals','cancelled'].map(view=>`<section id="membership-${view}" class="subtab-content" style="display:none"><div style="height:800px">${view}</div></section>`).join(''):`<div style="height:800px">${key} skjema</div>`}</section>
+<nav id="subtabs-${key==='reservations'?'reservation':key}"><a class="nav-link" href="#${key}-overview">Oversikt</a><a class="nav-link" href="#${key==='membership'?'membership-members':key+'-details'}">Detaljer</a>${key==='membership'?'<a class="nav-link" href="#membership-benefits">Fordeler</a><a class="nav-link" href="#membership-renewals">Fornyelser</a><a class="nav-link" href="#membership-cancelled">Avsluttede medlemskap</a>':''}</nav>`).join('')}
 </div><div id="firmaModalTabContent"></div>
 <script id="pwp-data" type="application/json">${JSON.stringify(data)}</script>
 <script>
@@ -54,7 +61,11 @@ window.fetch=async(url,options={})=>{
  return{ok:true,json:async()=>({success:true,...JSON.parse(document.getElementById('pwp-data').textContent)})};
 };
 window.confirm=()=>true;
-document.querySelectorAll('#portal-legacy .nav-link').forEach(link=>link.onclick=e=>{e.preventDefault();window.lastSubtab=link.getAttribute('href');});
+${actualSubtab}
+document.querySelectorAll('#portal-legacy .nav-link').forEach(link=>link.onclick=e=>{
+ e.preventDefault();window.lastSubtab=link.getAttribute('href');
+ if(link.closest('#subtabs-membership'))showSubTabContent('membership',link.hash.slice(1));
+});
 </script>${scripts.map(key=>'<script>'+fs.readFileSync('assets/'+key+'.js','utf8')+'</script>').join('')}`;
 const fixture=path.join(dir,'index.html');fs.writeFileSync(fixture,html);
 const checks=`(async()=>{
@@ -71,6 +82,7 @@ const checks=`(async()=>{
  assert(document.getElementById('pwp-admin-workspace').hidden,'Server denial still opened workspace');
  window.denyAccess=false;
  click('[data-pwp-open-setting="membership"]');await tick();
+ assert(document.getElementById('pwp-errors').textContent==='','Old access error remains after successful navigation');
  assert(lastSubtab==='#membership-members','Memberships should open member overview first');
  document.getElementById('input-membership').value='Unsubmitted member filter';
  const membership=document.querySelector('.paw-pane[data-module="membership"]');membership.scrollTop=120;
@@ -81,12 +93,38 @@ const checks=`(async()=>{
   assert(!pane.hidden&&pane.querySelector('#content-'+key),'Wrong module content '+key);
   assert(getComputedStyle(pane.querySelector('#content-'+key)).opacity!=='0','Invisible cached module');
   assert(!document.querySelector('#pwp-dialog').open,'Module opened separate dialog');
+  if(key==='reservations'||key==='email'){
+   document.dispatchEvent(new CustomEvent('subtab-changed',{detail:{module:key==='reservations'?'reservation':'webmail',subtab:key+'-details'}}));
+   assert(pane.querySelector('.pwp-surface-tabs [aria-pressed="true"]').dataset.pwpSubtab===key+'-details','Legacy module alias did not synchronize navigation');
+  }
  }
  click('[data-pwp-open-setting="membership"]');await tick();
  assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Membership input reset');
  assert(membership.scrollTop===120,'Membership scroll lost');
  assert(lastSubtab==='#reservations-overview','Reopening module reset its selected subtab');
- click('[data-paw-collapse]');assert(document.getElementById('pwp-admin-workspace').hidden,'Collapse failed');
+ const memberNav=membership.querySelector('.pwp-surface-tabs');
+ assert(getComputedStyle(memberNav).flexWrap==='nowrap','Subnavigation wraps into several rows above the content');
+ if(innerWidth<=390)assert(memberNav.scrollWidth>memberNav.clientWidth,'Mobile overflow fixture does not exercise scrolling navigation');
+ memberNav.querySelector('[data-pwp-subtab="membership-overview"]').click();await tick();
+ assert(membership.scrollTop===0,'New subview starts at previous deep scroll position');
+ assert(memberNav.querySelector('[aria-pressed="true"]').dataset.pwpSubtab==='membership-overview','Click did not select current subview');
+ membership.scrollTop=150;
+ showSubTabContent('membership','membership-cancelled');await tick();
+ const selectedMemberView=memberNav.querySelector('[aria-pressed="true"]');
+ assert(selectedMemberView.dataset.pwpSubtab==='membership-cancelled'&&membership.scrollTop===0,'Programmatic navigation does not synchronize view and scroll');
+ assert(getComputedStyle(document.getElementById('membership-cancelled')).display!=='none'&&getComputedStyle(document.getElementById('membership-overview')).display==='none','Marked subview does not match actual visible content');
+ const selectedBounds=selectedMemberView.getBoundingClientRect(),navBounds=memberNav.getBoundingClientRect();
+ assert(selectedBounds.left>=navBounds.left-1&&selectedBounds.right<=navBounds.right+1,'Selected subview remains offscreen in horizontal navigation');
+ membership.scrollTop=95;
+ showSubTabContent('membership','membership-cancelled');
+ assert(membership.scrollTop===95,'Refreshing same subview jumps to top');
+ assert(memberNav.querySelectorAll('[aria-pressed="true"]').length===1,'Multiple active subviews');
+ assert(selectedMemberView.getAttribute('aria-controls')==='membership-cancelled','Subview lacks matching control target');
+ assert(selectedBounds.height>=44,'Subview controls are too small to tap');
+ const workspaceActions=document.querySelectorAll('.paw-actions button');
+ assert(workspaceActions.length===1&&workspaceActions[0].getBoundingClientRect().height>=44,'Duplicate or undersized workspace close actions');
+ if(innerWidth<=380)assert(document.querySelector('.paw-heading').getBoundingClientRect().height<=70,'Single close action still forces an unnecessary second header row');
+ click('[data-paw-preview]');assert(document.getElementById('pwp-admin-workspace').hidden,'Collapse failed');
  assert(!document.getElementById('pwp-control-room').classList.contains('is-open'),'Closing tab left header open');
  click('[data-pwp-open-setting="membership"]');await tick();
  assert(document.getElementById('input-membership').value==='Unsubmitted member filter','Collapse discarded input');
@@ -152,9 +190,11 @@ const checks=`(async()=>{
  destination=null;await PortalAdminWorkspace.open('sales',{create:true});
  document.dispatchEvent(new CustomEvent('portal:wizard-created',{detail:{module:'sales',id:'new-kiosk',kiosk:true}}));await tick();
  assert(destination===null,'Kiosk creation navigated away');
- // Leave the real Sales creation surface visible for mobile visual review.
+  // Recheck the real wizard after the mocked completion path.
  window.PortalCreationWizard=realWizard;
  await PortalAdminWorkspace.open('sales',{create:true});await tick();await tick();
+  assert(PortalCreationWizard.reset()!==false,'Final wizard reset failed');
+  await PortalAdminWorkspace.open('membership');await tick();
  return {passed:true,width:innerWidth,modules:keys,staffWrites:staffWrites.length};
 })()`;
 (async()=>{

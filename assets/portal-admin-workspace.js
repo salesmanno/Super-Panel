@@ -20,7 +20,7 @@
         sales:'#sales-new-product',
         reservations:'[data-bs-target="#createServiceModal"],[onclick*="openCreateServiceModal"]'
     };
-    let active = null, sequence = 0;
+    let active = null, sequence = 0, accessError = '';
     const allowed = key => ['company','staff','website'].includes(key) ? data.can_manage_company === true
         : key === 'email' ? modules.has('email') || modules.has('webmail') : modules.has(key);
     if (!allowed('company')) root.querySelector('#pwp-admin-links [data-pwp-open-setting="company"]')?.remove();
@@ -36,10 +36,16 @@
             const result=await response.json();
             if (!response.ok || !result.success) throw Error(result.message||'Du har ikke tilgang til denne modulen.');
         } catch(error) {
-            if (current===sequence) document.getElementById('pwp-errors').textContent=error.message;
+            if (current===sequence) {
+                accessError = error.message;
+                document.getElementById('pwp-errors').textContent=accessError;
+            }
             return false;
         }
         if (current!==sequence) return false;
+        const errors = document.getElementById('pwp-errors');
+        if (accessError && errors.textContent === accessError) errors.textContent = '';
+        accessError = '';
         if (!window.PortalWorkspace.canLeaveSettings() || !window.PortalWorkspace.close()) return false;
         if (active && cached.has(active) && !panel.hidden) {
             scrollPositions.set(active,cached.get(active).scrollTop);
@@ -118,7 +124,7 @@
         window.PortalAdminHeader?.close();
         return true;
     }
-    panel.querySelector('[data-paw-collapse]').addEventListener('click', collapse);
+    panel.querySelector('[data-paw-collapse]')?.addEventListener('click', collapse);
     panel.querySelector('[data-paw-preview]').addEventListener('click', () => {
         if (collapse()) window.PortalAdminHeader?.close();
     });

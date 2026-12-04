@@ -21,32 +21,41 @@
     border-bottom:1px solid #bdccda;
     box-shadow:0 18px 35px #16314d26;
 }
-.paw-heading {
+.portal-expwebpreview .paw-heading {
     display:flex; align-items:center; justify-content:space-between; gap:16px;
-    flex:0 0 auto; padding:14px 24px; border-bottom:1px solid #d9e3ec;
+    flex:0 0 auto; padding:8px 20px; border-bottom:1px solid #d9e3ec;
 }
-.paw-heading small { color:#58728b; letter-spacing:.12em; font-size:9px; font-weight:750; }
-.paw-heading h2 { margin:3px 0 0; color:#203b55; font-size:23px; }
-.paw-actions { display:flex; gap:8px; flex-wrap:wrap; }
-.paw-actions button {
-    border:1px solid #b8cbdc; border-radius:8px; padding:9px 12px;
+.portal-expwebpreview .paw-heading h2 { margin:0; color:#203b55; font-size:20px; line-height:1.25; }
+.portal-expwebpreview .paw-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.portal-expwebpreview .paw-actions button {
+    min-height:44px; border:1px solid #b8cbdc; border-radius:8px; padding:9px 12px;
     color:#244e72; background:#fff; font:600 12px/1.4 system-ui; cursor:pointer;
 }
 #paw-panes { flex:1; min-height:0; overflow:hidden; }
 #paw-panes > .paw-pane { box-sizing:border-box; width:100%; min-width:0; height:100%; overflow:auto; padding:22px 24px 32px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
 #paw-panes .pwp-mounted-surface { min-width:0; max-width:none; }
-#paw-panes .pwp-surface-tabs {
-    display:flex; gap:7px; overflow-x:auto; padding:0 0 16px; margin-bottom:8px;
+.portal-expwebpreview #paw-panes .pwp-surface-tabs {
+    position:relative; display:flex; flex-wrap:nowrap; gap:7px; overflow-x:auto; overflow-y:hidden;
+    padding:0 0 10px; margin-bottom:8px; overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#9eb3c5 transparent;
+    scroll-snap-type:x proximity; box-shadow:inset -14px 0 10px -10px #7890a3;
 }
-#paw-panes .pwp-surface-tabs button {
-    flex-shrink:0; padding:9px 14px; border:1px solid #c5d5e3; border-radius:999px;
+.portal-expwebpreview #paw-panes .pwp-surface-tabs::-webkit-scrollbar { height:5px; }
+.portal-expwebpreview #paw-panes .pwp-surface-tabs::-webkit-scrollbar-thumb { border-radius:5px; background:#9eb3c5; }
+.portal-expwebpreview #paw-panes .pwp-surface-tabs button {
+    flex:0 0 auto; min-height:44px; padding:9px 14px; border:1px solid #c5d5e3; border-radius:999px;
     color:#365b7c; background:#fff; font:600 13px/1.4 system-ui; cursor:pointer;
+    scroll-snap-align:start;
 }
-#paw-panes .pwp-surface-tabs button[aria-pressed="true"] { background:#244d7a; border-color:#244d7a; color:#fff; }
+.portal-expwebpreview #paw-panes .pwp-surface-tabs button[aria-pressed="true"] { background:#244d7a; border-color:#244d7a; color:#fff; }
+.portal-expwebpreview .paw-actions button:focus-visible,
+.portal-expwebpreview #paw-panes :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+    outline:3px solid #4c7898; outline-offset:2px;
+}
 .portal-expwebpreview #pwp-admin-links button[aria-pressed="true"] { background:#fff; color:#234b77; }
 #paw-panes :is(.card,.card-body,.module-content) { min-width:0; }
-#paw-panes .module-content > .subtab-content > .card { border:0; box-shadow:none; background:transparent; }
-#paw-panes .module-content > .subtab-content > .card > .card-body { padding:0; }
+.portal-expwebpreview #paw-panes .module-content > .subtab-content > .card { border:0; box-shadow:none; background:transparent; }
+.portal-expwebpreview #paw-panes .module-content > .subtab-content > .card > .card-body { padding:0; }
 #paw-panes :is(input,select,textarea) { max-width:100%; }
 #paw-panes .table-responsive { max-width:100%; }
 #paw-panes [data-module="membership"] .card-body > .row { row-gap:14px; }
@@ -126,16 +135,15 @@
         height:min(76dvh,860px,calc(var(--pwp-visible-height,100dvh) - clamp(64px,var(--pwp-preview-header-height,80px),150px) - 10px));
         max-height:calc(var(--pwp-visible-height,100dvh) - clamp(64px,var(--pwp-preview-header-height,80px),150px) - 10px);
     }
-    .portal-expwebpreview .paw-heading { flex-wrap:wrap; padding:8px 10px; gap:6px 10px; align-items:center; }
-    .portal-expwebpreview .paw-heading small { font-size:8px; }
-    .portal-expwebpreview .paw-heading h2 { margin-top:1px; font-size:17px; }
+    .portal-expwebpreview .paw-heading { flex-wrap:wrap; padding:6px 10px; gap:6px 10px; align-items:center; }
+    .portal-expwebpreview .paw-heading h2 { font-size:17px; }
     .portal-expwebpreview .paw-actions { justify-content:flex-end; gap:5px; }
-    .portal-expwebpreview .paw-actions button { min-height:36px; font-size:10px; padding:6px 8px; }
+    .portal-expwebpreview .paw-actions button { min-height:44px; font-size:11px; padding:7px 10px; }
     .portal-expwebpreview #paw-panes { min-height:0; }
     .portal-expwebpreview #paw-panes > .paw-pane { padding:12px 10px 18px; }
     .portal-expwebpreview #paw-panes input:not([type="checkbox"]):not([type="radio"]),.portal-expwebpreview #paw-panes select,.portal-expwebpreview #paw-panes textarea { font-size:16px; }
-    .portal-expwebpreview #paw-panes .pwp-surface-tabs { gap:5px; padding-bottom:10px; margin-bottom:4px; }
-    .portal-expwebpreview #paw-panes .pwp-surface-tabs button { min-height:40px; font-size:12px; padding:7px 10px; }
+    .portal-expwebpreview #paw-panes .pwp-surface-tabs { gap:5px; padding-bottom:8px; margin-bottom:4px; }
+    .portal-expwebpreview #paw-panes .pwp-surface-tabs button { min-height:44px; font-size:12px; padding:7px 10px; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] { display:flex; flex-direction:column; padding:8px; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] > .pwp-mounted-surface { display:flex; flex:1 1 auto; flex-direction:column; height:100%; min-height:0; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-shell {
@@ -173,8 +181,8 @@
     .portal-expwebpreview #paw-panes .table-responsive { overflow-x:auto; overscroll-behavior-x:contain; }
 }
 @media(max-width:380px) {
-    .portal-expwebpreview .paw-heading { align-items:flex-start; }
-    .portal-expwebpreview .paw-actions { width:100%; justify-content:flex-start; }
+    .portal-expwebpreview .paw-heading { align-items:center; }
+    .portal-expwebpreview .paw-actions { width:auto; justify-content:flex-end; }
     .portal-expwebpreview .paw-actions button { flex:1 1 auto; }
     .portal-expwebpreview #paw-panes > .paw-pane { padding-inline:8px; }
     .portal-expwebpreview .paw-create-toolbar { justify-content:stretch; }

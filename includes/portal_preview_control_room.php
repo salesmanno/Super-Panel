@@ -17,10 +17,9 @@ $controlName = trim((string)($adminName ?? 'Bruker')) ?: 'Bruker';
     </div>
     <section id="pwp-admin-workspace" hidden aria-label="Arbeidsområde">
         <header class="paw-heading">
-            <div><small>ADMINISTRASJON</small><h2 id="paw-title"></h2></div>
+            <h2 id="paw-title"></h2>
             <div class="paw-actions">
-                <button type="button" data-paw-collapse>Fold sammen</button>
-                <button type="button" data-paw-preview>Tilbake til nettsiden</button>
+                <button type="button" data-paw-preview aria-label="Lukk arbeidsområdet og gå tilbake til nettsiden">Tilbake til nettsiden</button>
             </div>
         </header>
         <div id="paw-panes" class="dashboard-module-theme"></div>

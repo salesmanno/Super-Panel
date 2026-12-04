@@ -199,16 +199,40 @@
         const nav = document.createElement('nav');
         nav.className = 'pwp-surface-tabs';
         nav.setAttribute('aria-label', title);
+        let selected = null;
+        const select = button => {
+            if (!button) return;
+            if (selected !== button) host.scrollTop = 0;
+            selected = button;
+            nav.querySelectorAll('button').forEach(other =>
+                other.setAttribute('aria-pressed', String(other === button)));
+            // Reveal the selected view inside its own navigation strip only;
+            // scrollIntoView would also move the workspace or customer page.
+            if (nav.clientWidth) {
+                const target = button.getBoundingClientRect(), bounds = nav.getBoundingClientRect();
+                if (target.left < bounds.left) nav.scrollLeft += target.left - bounds.left;
+                else if (target.right > bounds.right) nav.scrollLeft += target.right - bounds.right;
+            }
+        };
         for (const link of links) {
             const button = document.createElement('button');
             button.type = 'button'; button.textContent = link.textContent.trim();
             button.setAttribute('aria-pressed','false');
+            button.dataset.pwpSubtab = (link.getAttribute('href') || '').replace(/^#/,'');
+            if (button.dataset.pwpSubtab) button.setAttribute('aria-controls',button.dataset.pwpSubtab);
             button.addEventListener('click', () => {
                 link.click();
-                nav.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+                select(button);
             });
+            link.addEventListener('click', () => select(button));
             nav.append(button);
         }
+        document.addEventListener('subtab-changed', event => {
+            const detail = event.detail || {};
+            const aliases = {reservation:'reservations',webmail:'email'};
+            if ((aliases[detail.module] || detail.module) !== key) return;
+            select([...nav.querySelectorAll('button')].find(button => button.dataset.pwpSubtab === detail.subtab));
+        });
         if (links.length) {
             host.prepend(nav);
             const index = key === 'membership'
