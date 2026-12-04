@@ -696,4 +696,43 @@
         max-height:none;
         overflow:visible;
     }
+    body.portal-expwebpreview #reservations-schedule .booking-carousel-container {
+        padding:.25rem 0 1rem;
+    }
+    body.portal-expwebpreview #reservations-schedule .booking-carousel-heading {
+        gap:.6rem;
+        margin-bottom:.75rem;
+    }
+    body.portal-expwebpreview #reservations-schedule .booking-carousel-heading p { display:none; }
+    /* The appointment editor must not sit at the bottom of an oversized card,
+       detached from the visible content. Reuse the card in the same scroll flow. */
+    body.portal-expwebpreview #booking-carousel:has(.carousel-edit-panel.show) > .carousel-main-content {
+        display:none !important;
+    }
+    body.portal-expwebpreview #booking-carousel .carousel-edit-panel.show {
+        position:relative;
+        inset:auto;
+        max-height:none;
+        overflow:visible;
+        transform:none;
+        padding:0;
+        border:0;
+        border-radius:0;
+    }
+    body.portal-expwebpreview #booking-carousel .carousel-edit-panel :is(input,select,textarea) {
+        max-width:100%;
+        min-height:44px;
+        font-size:16px;
+    }
+    body.portal-expwebpreview #booking-carousel .carousel-edit-panel .d-flex {
+        flex-wrap:wrap;
+        gap:8px;
+    }
+    body.portal-expwebpreview #booking-carousel .carousel-edit-panel .btn {
+        min-height:44px;
+        white-space:normal;
+    }
+    body.portal-expwebpreview #booking-carousel .carousel-edit-panel :is(#edit-customer-name,#edit-service-name) {
+        overflow-wrap:anywhere;
+    }
 }

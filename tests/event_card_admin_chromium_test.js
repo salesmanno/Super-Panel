@@ -16,7 +16,7 @@ const initialTransactions=Array.from({length:22},(_,index)=>({
     amount:index+12.25,date:'2026-05-18',notes:'',ledger_status:'private-ledger-status'
 }));
 const fixture=path.join(outputDir,'index.html');
-fs.writeFileSync(fixture,`<!doctype html><html lang="nb"><meta charset="utf-8"><body class="portal-wpreview dashboard-module-theme"><style>
+fs.writeFileSync(fixture,`<!doctype html><html lang="nb"><meta charset="utf-8"><body class="portal-wpreview portal-expwebpreview dashboard-module-theme"><style>
 *{box-sizing:border-box}body{margin:0;padding:12px;background:#f5f7f3;font:16px system-ui,sans-serif}
 .modal{display:none;position:fixed;inset:0;z-index:1050;overflow:auto;padding:3vh 12px;background:rgba(20,35,29,.4)}
 .modal.show{display:block}.modal-dialog{margin:0 auto;max-width:860px}.modal-content{background:transparent}
@@ -166,5 +166,5 @@ const checks=`(async()=>{
  return{passed:true,width:innerWidth,noteLength:5000,history:document.querySelectorAll('.eca-transaction').length,entryRequests:fixtureCalls.entries.length};
 })()`;
 
-chromiumFixture(fixture,checks,[390,1280],{outputDir})
+chromiumFixture(fixture,checks,[320,390,1280],{height:560,outputDir})
  .catch(error=>{console.error(error);process.exitCode=1});

@@ -41,7 +41,7 @@ window.PortalOverview={
  moduleNames:{rental:'Rental',events:'Events'},
  tab:module=>document.querySelector('.module-tabs [data-bs-target="#content-'+module+'"]'),
  open:async(module,poll={})=>{
-  if(module==='rental'&&poll.metadata?.resource_id)return window.openRentalRequestNotification(poll.metadata.resource_id);
+  if(module==='rental'&&poll.metadata?.resource_id){opened.push(poll.metadata.resource_id);return window.openRentalRequestNotification(poll.metadata.resource_id);}
   bootstrap.Tab.getOrCreateInstance(window.PortalOverview.tab(module)).show();return true;
  }
 };
@@ -75,7 +75,7 @@ ${subtab}
 `;
 const file=path.join(dir,'fixture.html');
 fs.writeFileSync(file,'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><script>'+stubs+'</script>'+
-    '<div class="module-tabs"><button data-bs-target="#content-rental">Utleie</button></div><div id="subtabs-rental"></div><div id="tenant-notifications" class="po-notice-stack"><p class="po-empty">Henter varsler …</p></div><div id="po-agenda"></div><div id="content-rental">'+html+'</div>'+
+    '<div class="module-tabs"><button data-bs-target="#content-rental">Utleie</button></div><div id="subtabs-rental"></div><span id="po-notice-count"></span><div id="tenant-notifications" class="po-notice-stack"><p class="po-empty">Henter varsler …</p></div><div id="po-agenda"></div><div id="content-rental">'+html+'</div>'+
     spawnSync('php',['-r','include "includes/norwegian_datetime_inputs.php";'],{cwd:root,encoding:'utf8'}).stdout+
     '<script>'+fs.readFileSync(path.join(root,'assets/tenant_notifications.js'),'utf8')+'</script>'+
     '<script>'+fs.readFileSync(path.join(root,'assets/image-upload.js'),'utf8')+'</script>');

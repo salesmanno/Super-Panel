@@ -4,17 +4,19 @@ const browser=require('./chromium_fixture');
 const source=fs.readFileSync('modules/reservations_content.php','utf8');
 const style=source.match(/<style>([\s\S]*?)<\/style>/)[1];
 const theme=fs.readFileSync('assets/dashboard-module-theme.css','utf8');
+const bootstrap=process.env.BOOTSTRAP_TEST_CSS?fs.readFileSync(process.env.BOOTSTRAP_TEST_CSS,'utf8'):'';
 const markup=source.slice(source.indexOf('<div id="reservations-schedule"'),source.indexOf('<script>'));
 const renderer=source.slice(source.indexOf('function bookingAnswerHtml('),source.indexOf('function renderScheduleTable('));
 const functions=source.slice(source.indexOf('let carouselBookings = []'),source.indexOf('function showCancelConfirm('));
+const editor=source.slice(source.indexOf('async function openEditPanel('),source.indexOf('async function saveReschedule('));
 const events=source.slice(source.indexOf("document.getElementById('tab-reservations')?.addEventListener('hide.bs.tab'"),source.lastIndexOf('</script>'));
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'service-booking-carousel-'));
 const fixture=path.join(dir,'index.html');
 fs.writeFileSync(fixture,`<!doctype html><meta name="viewport" content="width=device-width">
-<style>*{box-sizing:border-box}body{margin:0;padding:12px;font:16px system-ui;color:#183449;background:#f5f8f7}
-[hidden]{display:none!important}.btn{font:inherit;padding:8px 12px;border:1px solid #b7c9cc;border-radius:8px;background:white}
+<style>${bootstrap}*{box-sizing:border-box}body{margin:0;padding:12px;font:16px system-ui;color:#183449;background:#f5f8f7}
+[hidden]{display:none!important}${bootstrap?'':'.btn{font:inherit;padding:8px 12px;border:1px solid #b7c9cc;border-radius:8px;background:white}'}
 .d-flex{display:flex}.gap-2{gap:8px}.small{font-size:.85em}.visually-hidden{position:absolute;clip:rect(0,0,0,0)}
-${style}${theme}#reservations-schedule{display:block!important}#reservations-schedule~*{display:none}</style>
+${style}${theme}${fs.readFileSync('assets/portal-website-preview.css','utf8')}#reservations-schedule{display:block!important}#reservations-schedule~*{display:none}</style>
 <div class="dashboard-module-theme">${markup}</div><script>
 let responseCalls=[],upcomingCalls=0,shouldFail=false;
 const future=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
@@ -26,11 +28,12 @@ const fixtures=[{id:'a',service_name:'Renhold',booking_date:future,start_time:'1
  status:'confirmed',payment_status:'paid',is_paid:true,price:250,can_respond:false,customer_first_name:'<img src=x onerror=window.bad=true>',
  customer_last_name:'Kunde',form_answers:[{label:'Kommentar',value:'<script>window.bad=true<\\/script>'}],work_address:{kind:'company',address:'Firmagata 3',map_url:'javascript:alert(1)'}}];
 window.fetch=async(url,options={})=>{
+ if(url.includes('get_staff_for_service'))return{ok:true,json:async()=>({success:true,staff:[{id:'staff-1',name:'Ansatt'}]})};
  if(url.includes('respond_booking')){const body=JSON.parse(options.body);responseCalls.push(body);if(shouldFail)return{ok:false,json:async()=>({success:false,message:'Malen mangler'})};fixtures[0].can_respond=false;fixtures[0].status='confirmed';return{ok:true,json:async()=>({success:true,message:'Godkjent. E-post er lagt i sendekø.'})}}
  upcomingCalls++;return{ok:true,json:async()=>({success:true,csrf_token:'safe-token',bookings:fixtures})}
 };
-async function loadSchedule(){} async function loadNextBooking(){} function closeEditPanel(){} function showToast(){}
-${renderer}${functions}${events}
+async function loadSchedule(){} async function loadNextBooking(){} function showToast(){}
+${renderer}${functions}${editor}${events}
 </script>`);
 browser(fixture,`(async()=>{
  await loadCarouselBookings();
@@ -77,6 +80,36 @@ browser(fixture,`(async()=>{
  release({ok:true,json:async()=>({success:true,csrf_token:'stale',bookings:fixtures})});
  await inFlight;window.fetch=realFetch;
  check(carouselResponseCsrf!=='stale'&&reservationsCountdownInterval===null,'Response after exit cannot restart view');
+ // The full appointment editor must remain reachable in the actual preview.
+ document.body.classList.add('portal-expwebpreview');
+ await loadCarouselBookings();await openEditPanel();await new Promise(r=>setTimeout(r,30));
+ const editPanel=document.getElementById('carousel-edit-panel');
+ check(editPanel.classList.contains('show'),'Appointment editor did not open');
+ if(innerWidth<=760){
+  check(getComputedStyle(editPanel).position==='relative','Appointment editor detached from scroll flow');
+  check(getComputedStyle(document.querySelector('.carousel-main-content')).display==='none','Appointment details still crowd the open editor');
+  check(editPanel.getBoundingClientRect().top>=-1&&editPanel.getBoundingClientRect().top<innerHeight/2,'Appointment editor opened outside view');
+ }
+ const touch=(target,type,x,y)=>{const event=new Event(type,{bubbles:true});Object.defineProperty(event,'changedTouches',{value:[{clientX:x,clientY:y}]});target.dispatchEvent(event)};
+ const card=document.getElementById('booking-carousel'),label=editPanel.querySelector('label');
+ // Swiping inside the editor or starting on an input cannot change bookings.
+ initCarouselSwipe();
+ const originalIndex=carouselIndex;
+ touch(label,'touchstart',200,60);touch(label,'touchend',20,60);
+ touch(document.getElementById('edit-new-date'),'touchstart',200,60);touch(card,'touchend',20,60);
+ check(carouselIndex===originalIndex,'Editing gesture changed the appointment');
+ closeEditPanel();await new Promise(r=>setTimeout(r,320));
+ if(innerWidth<=760)check(getComputedStyle(document.querySelector('.carousel-main-content')).display!=='none','Closing editor did not restore appointment');
+ // A staff lookup finishing after leaving cannot resurrect the editor.
+ let releaseStaff;window.fetch=()=>new Promise(resolve=>{releaseStaff=resolve});
+ const pendingEdit=openEditPanel();closeEditPanel();
+ releaseStaff({ok:true,json:async()=>({success:true,staff:[]})});
+ await pendingEdit;window.fetch=realFetch;await new Promise(r=>setTimeout(r,35));
+ check(!editPanel.classList.contains('show'),'Late staff response reopened the editor');
  check(document.documentElement.scrollWidth<=innerWidth,'Mobile overflow');
- return {passed:true,width:innerWidth,customAnswers:true,decisionRetry:true,paidHidden:true,reset:true,escaped:true};
-})()`,[1280,390,320]).catch(error=>{console.error(error);process.exitCode=1;});
+ await openEditPanel();await new Promise(r=>setTimeout(r,30));
+ const save=document.querySelector('#carousel-edit-panel [onclick="saveReschedule()"]');
+ save.scrollIntoView({block:'end'});
+ check(save.getBoundingClientRect().top>=0&&save.getBoundingClientRect().bottom<=innerHeight+1,'Appointment save cannot be reached');
+ return {passed:true,width:innerWidth,customAnswers:true,decisionRetry:true,paidHidden:true,reset:true,escaped:true,mobileEditor:true,lateClose:true};
+})()`,[1280,390,320],{height:560}).catch(error=>{console.error(error);process.exitCode=1;});

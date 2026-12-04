@@ -736,8 +736,8 @@
             <div class="carousel-edit-panel" id="carousel-edit-panel" style="display: none;">
                 <div class="edit-panel-header">
                     <strong>Flytt time</strong>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="closeEditPanel()">
-                        <i class="bi bi-x"></i>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeEditPanel()" aria-label="Lukk timeredigering">
+                        <span aria-hidden="true">×</span>
                     </button>
                 </div>
                 <div class="edit-panel-content">
@@ -1779,6 +1779,7 @@ function renderScheduleTable(bookings) {
 }
 
 let carouselBookings = [];
+let carouselEditRevision = 0;
 let carouselIndex = 0;
 let carouselResponseCsrf = '';
 let reservationsCountdownInterval = null;
@@ -2028,17 +2029,23 @@ function initCarouselSwipe() {
     card.dataset.carouselSwipeReady = 'true';
     let startX = 0;
     let startY = 0;
+    let swipeStarted = false;
     card.addEventListener('touchstart', event => {
-        if (event.target.closest('button, a, input, select, textarea')) return;
+        swipeStarted = false;
+        if (event.target.closest('button, a, input, select, textarea, .carousel-edit-panel') || event.touches?.length > 1) return;
+        swipeStarted = true;
         startX = event.changedTouches[0].clientX;
         startY = event.changedTouches[0].clientY;
     }, { passive: true });
     card.addEventListener('touchend', event => {
-        if (event.target.closest('button, a, input, select, textarea')) return;
+        const started = swipeStarted;
+        swipeStarted = false;
+        if (!started || event.target.closest('button, a, input, select, textarea, .carousel-edit-panel')) return;
         const dx = event.changedTouches[0].clientX - startX;
         const dy = event.changedTouches[0].clientY - startY;
         if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.25) navigateCarousel(dx < 0 ? 1 : -1);
     }, { passive: true });
+    card.addEventListener('touchcancel', () => { swipeStarted = false; }, { passive: true });
 }
 
 function navigateCarousel(direction) {
@@ -2128,6 +2135,7 @@ async function confirmCancelBooking() {
 
 async function openEditPanel() {
     if (carouselBookings.length === 0) return;
+    const editRevision = ++carouselEditRevision;
     
     const b = carouselBookings[carouselIndex];
     const panel = document.getElementById('carousel-edit-panel');
@@ -2151,6 +2159,7 @@ async function openEditPanel() {
         const response = await fetch(`/api/services/get_staff_for_service.php?service_id=${b.service_id}`);
         const result = await response.json();
         
+        if (editRevision !== carouselEditRevision) return;
         const staffSelect = document.getElementById('edit-staff-select');
         staffSelect.innerHTML = '';
         
@@ -2167,14 +2176,30 @@ async function openEditPanel() {
         console.error('Error loading staff:', error);
     }
     
+    if (editRevision !== carouselEditRevision || carouselBookings[carouselIndex]?.id !== b.id) return;
     panel.style.display = 'block';
-    setTimeout(() => panel.classList.add('show'), 10);
+    setTimeout(() => {
+        // A quick close/navigation must not reopen a stale appointment editor.
+        if (editRevision !== carouselEditRevision || panel.style.display === 'none') return;
+        panel.classList.add('show');
+        if (document.body.classList.contains('portal-expwebpreview') && window.matchMedia('(max-width:760px)').matches) {
+            panel.scrollIntoView({block:'start',behavior:'auto'});
+        }
+    }, 10);
 }
 
 function closeEditPanel() {
+    carouselEditRevision++;
     const panel = document.getElementById('carousel-edit-panel');
     panel.classList.remove('show');
-    setTimeout(() => panel.style.display = 'none', 300);
+    // Retain the legacy animation; the preview's inline editor has no slide-out.
+    if (document.body.classList.contains('portal-expwebpreview') && window.matchMedia('(max-width:760px)').matches) {
+        panel.style.display = 'none';
+    } else {
+        setTimeout(() => {
+            if (!panel.classList.contains('show')) panel.style.display = 'none';
+        }, 300);
+    }
 }
 
 async function saveReschedule() {

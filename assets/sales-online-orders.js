@@ -30,11 +30,11 @@
       const source = online ? 'Nettbestilling' : 'Kassesalg';
       const fulfillment = online ? (order.fulfillment_status === 'shipped' ? 'Sendt' : 'Ikke sendt') : '';
       return `<tr class="sales-order-row${online?' is-online':''}${isUnpaid?' is-unpaid':''}" data-order="${esc(order.id)}" tabindex="0" role="button" aria-label="${esc(`${source}, ordre ${order.order_number||''}, ${status}, ${money(order.total_minor)}. Åpne detaljer`)}">
-        <td><strong>${esc(order.order_number||'Salg')}</strong><small class="sales-order-type">${source}</small></td>
-        <td>${esc(date(order.created_at))}</td>
-        <td>${esc(formatMethod(order.payment_method))}</td>
-        <td><span class="sales-ledger-status">${esc(status)}</span>${online?`<small class="sales-order-fulfillment">${esc(fulfillment)}${order.tracking_number?` · ${esc(order.tracking_number)}`:''}</small>`:''}</td>
-        <td class="text-end"><strong>${esc(money(order.total_minor))}</strong></td><td class="text-end"><span class="sales-order-open-label">Åpne</span></td>
+        <td data-label="Ordre"><strong>${esc(order.order_number||'Salg')}</strong><small class="sales-order-type">${source}</small></td>
+        <td data-label="Tidspunkt">${esc(date(order.created_at))}</td>
+        <td data-label="Betaling">${esc(formatMethod(order.payment_method))}</td>
+        <td data-label="Status"><span class="sales-ledger-status">${esc(status)}</span>${online?`<small class="sales-order-fulfillment">${esc(fulfillment)}${order.tracking_number?` · ${esc(order.tracking_number)}`:''}</small>`:''}</td>
+        <td class="text-end" data-label="Sum"><strong>${esc(money(order.total_minor))}</strong></td><td class="text-end" data-label="Handling"><span class="sales-order-open-label">Åpne</span></td>
       </tr>`;
     }).join('');
   }

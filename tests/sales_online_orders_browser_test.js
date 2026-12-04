@@ -9,14 +9,14 @@ const scripts=['portal-preview-workspace','sales-online-orders','sales-admin'].m
 const stubs=`
 window.errors=[];window.apiCalls=[];window.version=1;window.rejectNext=false;window.holdShip=false;
 addEventListener('error',e=>errors.push(e.message));window.confirm=()=>false;
-const item={id:'item',product_id:'product',description:'Nettvare',quantity:2,unit:'stk',unit_price_minor:12500,total_minor:25000,
+const item={id:'item',product_id:'product',description:'Nettvare '+ 'LangtProduktnavn'.repeat(12),quantity:2,unit:'stk',unit_price_minor:12500,total_minor:25000,
  form_data:{area:'120'},form_answers:[{field_name:'area',label:'Kvadratmeter',value:'120',display_value:'120'}],notes:'Varemerknad'};
 window.webOrder={id:'web-paid',order_number:'N-42',created_at:'2026-11-29 12:00:00',channel:'online',status:'paid',payment_status:'paid',
  payment_method:'vipps',currency:'NOK',total_minor:25000,subtotal_minor:25000,tax_minor:0,shipping_available:true,can_ship:true,shipping_revision:'v1',
  customer_source:'snapshot',customer:{id:'customer-42',name:'<b>Test Kunde</b>',email:'test@example.test',phone:'40000000',
  address_street:'Testveien 1',address_zip:'0001',address_city:'Oslo',address_country:'NO'},
  items:Array.from({length:18},(_,i)=>({...item,id:'item-'+i})),notes:'Ordremerknad',fulfillment_status:'new',tracking_number:''};
-window.pending={...webOrder,id:'web-pending',order_number:'N-43',status:'pending',payment_status:'pending',can_ship:true};
+window.pending={...webOrder,id:'web-pending',order_number:'N-43',status:'pending',payment_status:'pending',can_ship:true,tracking_number:'TRACK-'.repeat(16)};
 window.cash={...webOrder,id:'cash',order_number:'K-1',channel:'kiosk',payment_method:'cash',items:[item],register_document:null,received_minor:25000,change_minor:0};
 window.fetch=async(url,options={})=>{
  const p=new URL(url,location.href).searchParams,action=p.get('action'),payload=options.body?JSON.parse(options.body):null;
@@ -46,6 +46,13 @@ const checks=`(async()=>{
  await wait();await wait();
  const rows=()=>[...document.querySelectorAll('#sales-orders [data-order]')];
  assert(rows().length===3,'Missing online/till orders');
+ if(document.body.classList.contains('portal-expwebpreview')&&innerWidth<768){
+  const row=rows()[0];
+  assert(getComputedStyle(row).display==='grid','Mobile order still uses wide desktop columns');
+  assert(row.getBoundingClientRect().width>=innerWidth-60&&row.getBoundingClientRect().height>80,'Mobile order test is measuring hidden content');
+  assert(row.getBoundingClientRect().width<=innerWidth,'Order row wider than mobile viewport');
+  assert(row.querySelectorAll('[data-label]').length===6,'Mobile order lost field labels');
+ }
  const unpaid=document.querySelector('[data-order="web-pending"]');
  assert(unpaid.classList.contains('is-unpaid'),'Unpaid online row missing red state');
  const bg=getComputedStyle(unpaid.querySelector('td')).backgroundColor;
@@ -102,11 +109,12 @@ const checks=`(async()=>{
   for(const embedded of [false,true]){
    const name=embedded?'embedded.html':'standalone.html';
    fs.writeFileSync(path.join(dir,name),`<!doctype html><html lang="nb"><meta name="viewport" content="width=device-width"><style>
-    *{box-sizing:border-box}body{margin:0;font:16px system-ui}[hidden]{display:none!important}#sales-transactions{display:block!important}${styles}</style>
-    <body class="${embedded?'portal-wpreview':''}"><div id="portal-legacy">${markup}</div>
+    *{box-sizing:border-box}body{margin:0;font:16px system-ui}[hidden]{display:none!important}.subtab-content:not(#sales-transactions){display:none!important}#sales-transactions{display:block!important}${styles}</style>
+    <body class="${embedded?'portal-wpreview portal-expwebpreview':''}"><div id="portal-legacy">${markup}</div>
     <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
+    <script>if(document.body.classList.contains('portal-expwebpreview'))document.body.appendChild(document.getElementById('sales-admin'));</script>
     <script>${stubs}</script><script>${scripts}</script></body></html>`);
-   await browser('http://127.0.0.1:'+server.address().port+'/'+name,checks,[1280,390,320],{outputDir:path.join(dir,embedded?'embedded':'standalone')});
+   await browser('http://127.0.0.1:'+server.address().port+'/'+name,checks,[1280,390,320],{height:560,outputDir:path.join(dir,embedded?'embedded':'standalone')});
   }
  }finally{await new Promise(resolve=>server.close(resolve));}
  console.log('Online order fixture screenshots:',dir);
