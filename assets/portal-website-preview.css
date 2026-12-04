@@ -652,3 +652,48 @@
     body.portal-expwebpreview .pwp-dialog-head { min-height:42px; padding-block:3px; }
     body.portal-expwebpreview #pwp-dialog-body { padding-block:8px; }
 }
+
+@media (max-width: 760px) {
+    /* Standalone Bootstrap/theme height caps must not survive reparenting:
+       overflowing fields otherwise continue below the footer in the one window. */
+    body.portal-expwebpreview #pwp-dialog .pwp-embedded-modal :is(.modal-dialog,.modal-content,.modal-body) {
+        height:auto;
+        max-height:none;
+        min-height:0;
+    }
+    body.portal-expwebpreview #pwp-dialog .pwp-embedded-modal .modal-body {
+        overflow:visible;
+    }
+    body.portal-expwebpreview #pwp-dialog .pwp-embedded-modal .modal-footer {
+        position:sticky;
+        bottom:0;
+        z-index:3;
+        gap:6px;
+        padding:8px 0 max(12px,env(safe-area-inset-bottom));
+        background:#f7faf9;
+        border-top:1px solid #dce6e8;
+    }
+    body.portal-expwebpreview #pwp-dialog .pwp-embedded-modal .modal-footer .btn {
+        min-height:42px;
+        white-space:normal;
+    }
+    body.portal-expwebpreview #pwp-dialog .economy-transaction-modal-body {
+        display:grid !important;
+        grid-template-columns:1fr 1fr;
+        grid-template-areas:"previous next" "details details";
+        gap:10px;
+    }
+    body.portal-expwebpreview #pwp-dialog #economy-transaction-prev { grid-area:previous; justify-self:start; }
+    body.portal-expwebpreview #pwp-dialog #economy-transaction-next { grid-area:next; justify-self:end; }
+    body.portal-expwebpreview #pwp-dialog .economy-transaction-modal-details {
+        grid-area:details;
+        width:100%;
+        max-height:none;
+        overflow:visible;
+        overflow-wrap:anywhere;
+    }
+    body.portal-expwebpreview #paw-panes #rentalObjectsContainer {
+        max-height:none;
+        overflow:visible;
+    }
+}

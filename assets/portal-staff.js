@@ -89,7 +89,8 @@
                     }catch(error){check.checked=!selected;feedback.textContent=error.message;}
                     finally{busy=false;list.querySelectorAll('input').forEach(input=>input.disabled=false);}
                 });
-                label.append(check,document.createTextNode(module.name));list.append(label);
+                const title=node('span',module.name);
+                label.append(check,title);list.append(label);
             }
             host.append(list,feedback);
         }

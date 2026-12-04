@@ -32,8 +32,8 @@ html.pwp-overscroll-guard { overscroll-behavior-y:contain; }
 .pwp-settings-heading { display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin:0 0 18px; }
 .pwp-settings-heading h2 { margin:5px 0 6px;color:#20364d;font-size:24px;letter-spacing:-.035em; }
 .pwp-settings-heading p { margin:0;color:#6f8297;font-size:12px;line-height:1.6; }
-#portal-website-preview .pwp-settings-save { flex-shrink:0;display:flex;gap:14px;align-items:center;min-height:36px;padding:9px 13px;border:1px solid #b9cce0;border-radius:7px;background:#fff;color:#31587d;font:700 11px/1.4 "DM Sans","Segoe UI",sans-serif;cursor:pointer; }
-#portal-website-preview .pwp-settings-save:disabled { opacity:.5;cursor:default; }
+:is(#portal-website-preview,#pwp-dialog) .pwp-settings-save { flex-shrink:0;display:flex;gap:14px;align-items:center;min-height:36px;padding:9px 13px;border:1px solid #b9cce0;border-radius:7px;background:#fff;color:#31587d;font:700 11px/1.4 "DM Sans","Segoe UI",sans-serif;cursor:pointer; }
+:is(#portal-website-preview,#pwp-dialog) .pwp-settings-save:disabled { opacity:.5;cursor:default; }
 .pwp-website-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px; }
 .pwp-settings-card { min-width:0;padding:16px;border:1px solid #d2dfeb;border-radius:9px;background:#ffffffb3; }
 .pwp-settings-card h3 { margin:0 0 16px;font-size:14px;letter-spacing:-.01em;color:#2b4967; }
@@ -69,5 +69,29 @@ html.pwp-overscroll-guard { overscroll-behavior-y:contain; }
     .pwp-settings-heading h2 { font-size:22px; }
     .pwp-settings-card { padding:13px; }
     .pwp-website-field :is(input:not([type="checkbox"]),select,textarea) { font-size:16px;min-height:42px; }
+}
+@media (max-width:760px) {
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-settings-heading { align-items:stretch;min-width:0; }
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-settings-heading > div { min-width:0; }
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-settings-heading h2,
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-settings-heading p,
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-settings-card h3,
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-website-field > label { overflow-wrap:anywhere; }
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-settings-save { width:100%;min-height:44px;justify-content:space-between; }
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-settings-nav > button { min-width:0;overflow-wrap:anywhere; }
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-setting-label { min-width:0;overflow-wrap:anywhere; }
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-setting-label b { overflow-wrap:anywhere; }
+    .portal-expwebpreview :is(#portal-website-preview,#pwp-dialog) .pwp-website-status { overflow-wrap:anywhere; }
+    /* The common window supplies the title. Keep only its save action here,
+       reachable while scrolling through the long settings form. */
+    .portal-expwebpreview #pwp-dialog .pwp-settings-heading {
+        position:sticky;
+        top:0;
+        z-index:2;
+        padding-block:6px;
+        margin-bottom:10px;
+        background:#f7faf9;
+    }
+    .portal-expwebpreview #pwp-dialog .pwp-settings-heading > div { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { .portal-wpreview .pwp-control-room,.portal-wpreview .pwp-control-room.is-open { transition:none; } }

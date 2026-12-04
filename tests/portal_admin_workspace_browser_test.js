@@ -100,6 +100,12 @@ const checks=`(async()=>{
  assert(document.querySelector('#pwp-dialog').open,'Staff editor did not open');
  assert(document.querySelector('#pwp-dialog input[name=first_name]').value==='Ada','Wrong staff selected');
  assert(document.querySelectorAll('.portal-staff-modules input').length===2,'Missing module controls');
+ if(innerWidth<=600){
+  for(const label of document.querySelectorAll('.portal-staff-modules label')){
+   assert(label.getBoundingClientRect().height>=44,'Module row too small to tap');
+   assert(label.scrollWidth<=label.clientWidth+1,'Module label overflows');
+  }
+ }
  document.querySelector('#pwp-dialog input[name=first_name]').value='Endret';
  document.querySelector('.portal-staff-form').requestSubmit();await tick();
  assert(staffWrites[0].id==='s1'&&staffWrites[0].values.first_name==='Endret','Wrong staff saved');

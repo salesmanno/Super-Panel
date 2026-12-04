@@ -8,14 +8,14 @@ if (rendered.status) throw new Error(rendered.stderr);
 const html = JSON.parse(rendered.stdout);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(),'portal-website-settings-'));
 const fixture = path.join(dir,'index.html');
-const data = {is_supervisor:true,company:{name:'Testbedrift',header_bg_color:'#244d83',header_height:'90px',body_bg_color:'#e0f0fc',footer_mode:'dynamic'},modules:[],news:[],products:[],errors:[]};
+const data = {is_supervisor:true,can_manage_company:true,company:{name:'Testbedrift',header_bg_color:'#244d83',header_height:'90px',body_bg_color:'#e0f0fc',footer_mode:'dynamic'},modules:[],news:[],products:[],errors:[]};
 fs.writeFileSync(fixture,`<!doctype html><meta name="viewport" content="width=device-width"><meta charset="utf-8">
 <style>html,body{margin:0}*{box-sizing:border-box}${fs.readFileSync('assets/portal-website-preview.css','utf8')}${fs.readFileSync('assets/portal-preview-settings.css','utf8')}</style>
 <body class="portal-wpreview"><section id="portal-website-preview">${html.control}<header class="pwp-brand"><div class="pwp-brand-identity"><img id="pwp-logo" hidden><strong id="pwp-company-name"></strong></div>${html.account}</header>
 <nav class="pwp-site-nav"><button data-pwp-page="about">Om oss</button><button data-pwp-page="home">Hjem</button><button data-pwp-page="services">Tjenester</button></nav>
 <div id="pwp-errors"></div><div id="pwp-content" class="pwp-content" style="min-height:1400px"></div><footer class="pwp-footer"><strong id="pwp-footer-company"></strong><span id="pwp-contact"></span></footer>
 <div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">Ny</button></div><div id="pwp-create-menu" hidden></div><script id="pwp-data" type="application/json">${JSON.stringify(data)}</script></section>
-<div id="portal-legacy"><div id="firmaModalTabContent"></div></div><dialog id="pwp-dialog"><div id="pwp-dialog-body"></div><button id="pwp-dialog-close">Lukk</button></dialog>
+<div id="portal-legacy"><div id="firmaModalTabContent"></div></div><dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
 <script>window.settingsHtml=${JSON.stringify(html.module)};window.writes=[];window.failWrite=false;window.legacySubmits=0;window.allowDiscard=false;window.confirm=()=>allowDiscard;
 window.handleSaveWebsideData=event=>{event.preventDefault();legacySubmits++;return false;};
 window.bootstrap={Tab:{getOrCreateInstance(){return{show(){}}}}};
@@ -103,6 +103,22 @@ const checks=`(async()=>{
  assert(!document.querySelector('#pwp-settings-main'),'Approved discard did not leave settings');
  assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth,'Settings introduced horizontal page overflow');
  click('[data-pwp-page="about"]');await tick();click('[data-pwp-setting="website"]');await tick();
- return{passed:true,width:innerWidth,checks:'real settings form, live colors, full save payload, retries, dirty protection, top-only wheel and touch admin header'};
+ // The expwebpreview gear opens this editor outside the customer root.
+ document.body.classList.add('portal-expwebpreview');
+ const movedForm=document.getElementById('websideForm');
+ assert(PortalWorkspace.show(movedForm,'Nettsideinnstillinger'),'Moved website settings did not open');
+ const sharedBody=document.getElementById('pwp-dialog-body'),save=movedForm.querySelector('[type="submit"]');
+ assert(sharedBody.clientHeight>100,'Moved website settings collapsed');
+ if(innerWidth<=760){
+  assert(save.getBoundingClientRect().height>=44,'Moved settings lost touch-size save action');
+  assert(save.getBoundingClientRect().width>=movedForm.clientWidth-4,'Moved settings save did not fill mobile width');
+  assert(getComputedStyle(movedForm.querySelector('.pwp-settings-heading > div')).display==='none','Duplicate title crowds mobile settings');
+  sharedBody.scrollTop=sharedBody.scrollHeight;await tick();
+  const saveBox=save.getBoundingClientRect();
+  assert(saveBox.top>=0&&saveBox.bottom<=innerHeight,'Settings save disappears when scrolling');
+  sharedBody.scrollTop=0;
+ }
+ assert(sharedBody.scrollWidth<=sharedBody.clientWidth+1,'Moved website settings have horizontal overflow');
+ return{passed:true,width:innerWidth,checks:'real settings form, live colors, full save payload, retries, dirty protection, top-only wheel and touch admin header, shared mobile window'};
 })()`;
 browser(fixture,checks,[1280,390,320]).catch(error=>{console.error(error);process.exitCode=1});
