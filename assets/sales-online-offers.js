@@ -4,6 +4,11 @@
     const root = document.getElementById('sales-online-offers');
     if (!root || root.dataset.initialized === 'true') return;
     root.dataset.initialized = 'true';
+    const liveWorkspace = document.body.classList.contains('portal-expwebpreview');
+    if (liveWorkspace) {
+        root.querySelector('.soo-kicker').textContent = 'SALG';
+        root.querySelector('.soo-title-block p').textContent = 'Velg en vare for å redigere.';
+    }
 
     const stateEl = root.querySelector('#soo-state');
     const previewEl = root.querySelector('#soo-preview');
@@ -129,6 +134,16 @@
         stateEl.hidden = true;
         previewEl.hidden = false;
         liveMark.textContent = `${primary.length} aktive nettvarer`;
+        if (liveWorkspace) {
+            previewEl.classList.add('soo-admin-list');
+            previewEl.innerHTML = visible.length
+                ? `<div class="soo-product-grid">${visible.map(productCard).join('')}</div>`
+                : '<p class="soo-filter-empty">Ingen nettvarer. Slå på «Vis også kassevarer og inaktive varer» for å se øvrige varer.</p>';
+            previewEl.querySelectorAll('[data-soo-product]').forEach(card => card.addEventListener('click', () => {
+                window.SalesOnline?.edit?.(card.dataset.sooProduct);
+            }));
+            return;
+        }
         const companyData = company || {};
         const logo = safeUrl(companyData.img_url || companyData.logo_url);
         const headerColor = validColor(companyData.header_bg_color, '#2d5598');
@@ -163,6 +178,15 @@
     }
 
     async function load(force = false) {
+        if (liveWorkspace) {
+            // The real website is already rendered behind this workspace.
+            // Product administration needs only the existing, permission-checked product store.
+            companyReady = true;
+            warningEl.hidden = true;
+            document.dispatchEvent(new CustomEvent('sales:online-load'));
+            refreshProducts();
+            return;
+        }
         if (loadInFlight) return;
         if (dataReady && !force) {
             document.dispatchEvent(new CustomEvent('sales:online-load'));

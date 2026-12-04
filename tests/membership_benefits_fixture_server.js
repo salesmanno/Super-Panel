@@ -74,7 +74,8 @@ function createFixtureServer(options={}) {
             response.end(fs.readFileSync(path.join(__dirname,'..',url.pathname))); return;
         }
         if (url.pathname === '/') {
-            const output=url.searchParams.has('editor') ? html.replace('</body>','<script>setTimeout(()=>document.querySelector(\'[data-mb-item="rental-1"]\')?.click(),600)</script></body>') : html;
+            let output=url.searchParams.has('editor') ? html.replace('</body>','<script>setTimeout(()=>document.querySelector(\'[data-mb-item="rental-1"]\')?.click(),600)</script></body>') : html;
+            if (url.searchParams.get('view') === 'exp') output=output.replace('<body>','<body class="portal-expwebpreview">').replace('</head>',`<style>${fs.readFileSync(path.join(__dirname,'../assets/portal-website-preview.css'),'utf8')}</style></head>`);
             response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':url.searchParams.has('fail')?'membership_fixture_fail=1; SameSite=Lax; Path=/':'membership_fixture_fail=; Max-Age=0; Path=/'}); response.end(output); return;
         }
         if (url.pathname === '/assets/membership-benefits.css') {

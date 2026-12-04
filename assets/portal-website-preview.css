@@ -1,3 +1,37 @@
+/* Live preview is the only customer-site rendering in the experimental workspace. */
+body.portal-expwebpreview #sales-online-offers :is(.soo-viewport,.soo-preview-note),
+body.portal-expwebpreview #membership-benefits :is(.mb-plan-label,#mb-plan-select,.mb-viewport,.mb-preview-note) {
+    display:none !important;
+}
+body.portal-expwebpreview #sales-online-offers .soo-admin-list {
+    border:0; background:transparent; box-shadow:none; border-radius:0;
+}
+body.portal-expwebpreview #sales-online-offers .soo-product-grid {
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr)); gap:12px;
+}
+body.portal-expwebpreview #sales-online-offers .soo-product {
+    display:grid; grid-template-columns:80px minmax(0,1fr);
+}
+body.portal-expwebpreview #sales-online-offers .soo-product-image { aspect-ratio:auto; min-width:0; }
+body.portal-expwebpreview #sales-online-offers .soo-product-body { min-height:0; padding:12px; }
+body.portal-expwebpreview #sales-online-offers .soo-product-name { font-family:inherit; font-weight:700; font-size:15px; line-height:1.35; }
+body.portal-expwebpreview #membership-benefits .mb-admin-overview {
+    margin:0; padding:0; border:0; background:transparent;
+}
+body.portal-expwebpreview #membership-benefits .mb-admin-product {
+    min-height:44px; width:100%; text-align:left; overflow-wrap:anywhere; flex-wrap:wrap;
+}
+body.portal-expwebpreview #membership-benefits .mb-admin-product-name { font-size:14px; }
+body.portal-expwebpreview #membership-benefits .mb-admin-plans { font-size:12px; text-align:left; }
+body.portal-expwebpreview #membership-benefits .mb-admin-rules {
+    display:grid; gap:8px;
+}
+body.portal-expwebpreview #membership-benefits .mb-admin-rule {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr); font-size:13px;
+}
+body.portal-expwebpreview #membership-benefits .mb-admin-rule strong { font-size:13px; }
+body.portal-expwebpreview #membership-benefits .mb-admin-rule small { grid-column:1/-1; font-size:12px; }
+body.portal-expwebpreview #membership-benefits :is(.mb-admin-no-rule,.mb-admin-empty) { font-size:13px; }
 .portal-wpreview { background: #e0f0fc; }
 .portal-wpreview #portal-legacy { display: none; }
 #portal-website-preview { --pwp-header: #176b69; --pwp-ink: #fff; font-family: var(--pwp-font, system-ui, sans-serif); color: #172d3c; min-height: 100vh; }

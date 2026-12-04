@@ -1,5 +1,57 @@
 #events-module .events-participant-actions { display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.65rem; }
 #events-module .events-participant-actions .btn { min-height:36px; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap { overflow:visible; }
+body.portal-expwebpreview #events-registrations > .card:first-child { border:0;box-shadow:none;background:transparent; }
+body.portal-expwebpreview #events-registrations > .card:first-child > .card-header { padding:0 0 .65rem;border:0;background:transparent!important; }
+body.portal-expwebpreview #events-registrations > .card:first-child > .card-header .card-title { font-size:.88rem; }
+body.portal-expwebpreview #events-registrations > .card:first-child > .card-body { padding:0; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap > table { display:block;width:100%;min-width:0;margin:0; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap thead { display:none; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody { display:grid;gap:.65rem; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody tr[data-registration-id] {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem .8rem;padding:.8rem;
+    border:1px solid #dce6df;border-radius:12px;background:#fff;box-shadow:0 2px 6px rgba(36,79,69,.035);
+}
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody td {
+    display:block;min-width:0;padding:0;border:0;background:transparent;text-align:left!important;overflow-wrap:anywhere;
+}
+body.portal-expwebpreview #events-registrations .events-registration-customer { color:#244f45;font-size:.95rem;line-height:1.25; }
+body.portal-expwebpreview #events-registrations .events-registration-contact { display:flex;align-items:flex-start;gap:.4rem;margin-top:.27rem;color:#71817c;font-size:.75rem;line-height:1.35; }
+body.portal-expwebpreview #events-registrations .events-registration-contact i { flex:none;margin-top:.1rem;color:#82988c; }
+body.portal-expwebpreview #events-registrations .events-registration-contact span { min-width:0;overflow-wrap:anywhere; }
+body.portal-expwebpreview #events-registrations .events-registration-event { display:grid;gap:.15rem;min-width:0; }
+body.portal-expwebpreview #events-registrations .events-registration-event strong { color:#315d4c;font-size:.85rem;line-height:1.3;overflow-wrap:anywhere; }
+body.portal-expwebpreview #events-registrations .events-registration-event small { color:#71817c;font-size:.72rem; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody td:nth-child(2) { grid-column:1/-1;grid-row:2; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody td:nth-child(3) { grid-column:2;grid-row:1; }
+body.portal-expwebpreview #events-registrations .events-registration-price { display:block;color:#315f4e;font-size:.95rem;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody td:nth-child(3) { align-self:center;text-align:right!important; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody td:nth-child(4) { grid-column:1/-1; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap tbody td.events-registration-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem; }
+body.portal-expwebpreview #events-registrations .events-registration-actions > .btn { min-height:44px;margin:0;padding:.48rem .5rem;font-weight:700; }
+body.portal-expwebpreview #events-registrations .events-registration-decision {
+    grid-column:1/-1;min-width:0;padding:.75rem;border:1px solid #dce6df;border-radius:9px;background:#f5f8f3;
+}
+body.portal-expwebpreview #events-registrations .events-registration-decision[hidden] { display:none!important; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields { display:grid;gap:.4rem; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields .form-label { display:grid;gap:.35rem;margin:0;color:#557165;font-size:.75rem;font-weight:700; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields .form-label span { color:#829087;font-weight:500; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields fieldset { display:grid;gap:.3rem;margin:0;padding:0;border:0; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields legend { margin-bottom:.3rem;color:#557165;font-size:.75rem;font-weight:750; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields .form-check { display:flex;align-items:flex-start;gap:.45rem;margin:0;padding:.45rem;min-height:44px;border:1px solid #e3ebe4;border-radius:7px;background:#fff;color:#4e655b;font-size:.76rem; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields .form-control { font-size:16px;min-height:44px; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-fields .form-check-input { flex:none;margin:.15rem 0 0; }
+body.portal-expwebpreview #events-registrations .events-registration-error { margin:.55rem 0 0;color:#9a463d;font-size:.76rem; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-actions { display:flex;justify-content:flex-end;gap:.4rem;margin-top:.65rem; }
+body.portal-expwebpreview #events-registrations .events-registration-decision-actions .btn { min-height:44px; }
+body.portal-expwebpreview #events-registrations .events-registration-details { margin-top:.45rem;color:#557165;font-size:.72rem; }
+body.portal-expwebpreview #events-registrations .events-registration-details summary { width:max-content;max-width:100%;cursor:pointer;color:#39735d;font-weight:700; }
+body.portal-expwebpreview #events-registrations .events-registration-details summary span { display:inline-grid;min-width:1.15rem;height:1.15rem;place-items:center;margin-left:.2rem;border-radius:50%;background:#e7f0e8;color:#39735d;font-size:.65rem; }
+body.portal-expwebpreview #events-registrations .events-registration-details dl { display:grid;gap:.35rem;margin:.5rem 0 0; }
+body.portal-expwebpreview #events-registrations .events-registration-details dl > div { display:grid;grid-template-columns:minmax(70px,.65fr) minmax(0,1fr);gap:.5rem;padding:.4rem;border-radius:6px;background:#f5f8f3; }
+body.portal-expwebpreview #events-registrations .events-registration-details dt { color:#829087;font-weight:600; }
+body.portal-expwebpreview #events-registrations .events-registration-details dd { margin:0;color:#405b4f;white-space:pre-wrap;overflow-wrap:anywhere; }
+body.portal-expwebpreview #events-registrations .events-pending-table-wrap [role="alert"] { overflow-wrap:anywhere; }
 #events-module {
     --event-ink:#263b3a;
     --event-muted:#71817c;

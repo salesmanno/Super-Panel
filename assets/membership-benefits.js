@@ -3,6 +3,11 @@
     const root = document.getElementById('membership-benefits');
     if (!root || root.dataset.initialized === 'true') return;
     root.dataset.initialized = 'true';
+    const liveWorkspace = document.body.classList.contains('portal-expwebpreview');
+    if (liveWorkspace) {
+        root.querySelector('.mb-kicker').textContent = 'MEDLEMSKAP';
+        root.querySelector('.mb-toolbar > div:first-child p').textContent = 'Velg et tilbud for å administrere medlemsfordeler.';
+    }
     const state = document.getElementById('mb-state');
     const catalog = document.getElementById('mb-catalog');
     const mode = document.getElementById('mb-mode-label');
@@ -63,6 +68,7 @@
     const money = value => new Intl.NumberFormat('nb-NO',{style:'currency',currency:'NOK',maximumFractionDigits:2}).format(Math.max(0,number(value)));
     const setState = (kind, message, actions = '') => {
         state.hidden = false;
+        if (adminOverview) adminOverview.hidden = true;
         catalog.setAttribute('hidden','');
         catalog.style.display = 'none';
         state.className = 'mb-state mb-state-' + kind;
@@ -117,10 +123,10 @@
             render();
         } catch (error) {
             loaded = false;
-            setState('error',`Kunne ikke hente den faktiske tjenestekatalogen. ${error.message || 'Prøv igjen.'}`,`<button type="button" data-mb-retry>Prøv igjen</button><button type="button" data-mb-demo>Åpne tydelig merket demo</button>`);
+            setState('error',`Kunne ikke hente den faktiske tjenestekatalogen. ${error.message || 'Prøv igjen.'}`,`<button type="button" data-mb-retry>Prøv igjen</button>${liveWorkspace ? '' : '<button type="button" data-mb-demo>Åpne tydelig merket demo</button>'}`);
             mode.textContent = 'Ingen live data';
             state.querySelector('[data-mb-retry]').addEventListener('click',() => loadCatalog(true));
-            state.querySelector('[data-mb-demo]').addEventListener('click',() => {
+            state.querySelector('[data-mb-demo]')?.addEventListener('click',() => {
                 const demo = demoData();
                 demo.products.filter(product => product.type === 'events').forEach(product => { product.registration_type = 'signup'; });
                 payload = normalize(demo);
@@ -151,7 +157,9 @@
     };
     function renderAdminOverview() {
         if (!adminOverview) return;
-        const rows = payload.products.filter(benefitEligible).map(product => {
+        const products = payload.products.filter(benefitEligible).filter(product => !liveWorkspace ||
+            showHidden.checked || (product.is_visible !== false && product.is_public !== false));
+        const rows = products.map(product => {
             const entries = payload.plans.map(plan => {
                 const key = `${product.id}:${plan.id}`;
                 const hasOverride = overrides.has(key);
@@ -166,7 +174,9 @@
             return `<li><button type="button" class="mb-admin-product" data-mb-admin-item="${safeText(product.id)}"><span class="mb-admin-product-name">${safeText(product.name)}</span><span class="mb-admin-plans">${assigned.length ? assigned.map(plan => safeText(plan.name)).join(' · ') : 'Ingen planfordel satt'}</span></button>${entries.length ? `<div class="mb-admin-rules">${entries.join('')}</div>` : '<p class="mb-admin-no-rule">Ingen lagrede regler eller utkast.</p>'}</li>`;
         }).join('');
         adminOverview.hidden = false;
-        adminOverview.innerHTML = `<details><summary>Oversikt over oppsatte fordeler · ${payload.products.filter(product => benefitEligible(product) && product.assigned_benefits.length).length} tjenester</summary>${rows ? `<ul class="mb-admin-list">${rows}</ul>` : '<p class="mb-admin-empty">Ingen kvalifiserte tilbud å vise.</p>'}</details>`;
+        const list = rows ? `<ul class="mb-admin-list">${rows}</ul>` : '<p class="mb-admin-empty">Ingen kvalifiserte tilbud å vise.</p>';
+        adminOverview.innerHTML = liveWorkspace ? `${payload.warnings.length ? `<p class="mb-warnings" role="status">${payload.warnings.map(safeText).join('<br>')}</p>` : ''}${list}`
+            : `<details><summary>Oversikt over oppsatte fordeler · ${payload.products.filter(product => benefitEligible(product) && product.assigned_benefits.length).length} tjenester</summary>${list}</details>`;
         adminOverview.querySelectorAll('[data-mb-admin-item]').forEach(button => button.addEventListener('click',() => openEditor(button.dataset.mbAdminItem,button)));
     }
     const effectivePrice = (product,planId) => {
@@ -229,6 +239,12 @@
         const previousPlan = planSelect.value;
         planSelect.innerHTML = `<option value="">Vanlig besøkende</option>${payload.plans.map(plan => `<option value="${safeText(plan.id)}">${safeText(plan.name)}</option>`).join('')}`;
         if (payload.plans.some(plan => plan.id === previousPlan)) planSelect.value = previousPlan;
+        if (liveWorkspace) {
+            catalog.hidden = true;
+            catalog.replaceChildren();
+            renderAdminOverview();
+            return;
+        }
         const company = payload.company;
         const logo = safeUrl(company.img_url || company.logo_url);
         const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

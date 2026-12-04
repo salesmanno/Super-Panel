@@ -260,7 +260,7 @@ const checks = `(async()=>{
  const overviewButton=document.querySelector('[data-open-overview="requests"]');
  click(overviewButton);await settle();
  check(document.querySelector('#eventsOverviewModalBody #events-registrations'),'Registrations reuse actual markup, no cloning');
- check(document.querySelector('#pending-registrations-list [onclick*="approveRegistrationWithReason"]'),'Authoritative approve action still present');
+  check(document.querySelector('#pending-registrations-list [data-registration-action="approve"]'),'Authoritative approve action still present');
  select(document.getElementById('eventsRegistrationsEventFilter'),'event-1');await settle();
  check(document.querySelector('[data-registration-id="reg-0"]').hidden&&!document.querySelector('[data-registration-id="reg-1"]').hidden,'Pending registrations filtered by immutable event ID');
  await approveRegistrationWithReason('reg-0');

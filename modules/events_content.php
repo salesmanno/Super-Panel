@@ -1744,16 +1744,14 @@ try {
                 </h5>
             </div>
             <div class="card-body">
-                <p class="text-muted mb-3">Godkjenn eller avvis ventende bestillinger</p>
-                
-                <div class="table-responsive">
+                <div class="table-responsive events-pending-table-wrap">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th style="min-width: 250px;">Påmeldingsdata</th>
-                                <th class="text-center" style="min-width: 100px;">Pris</th>
+                                <th>Påmeldt av</th>
                                 <th>Arrangement</th>
-                                <th class="text-end" style="min-width: 160px;">Handlinger</th>
+                                <th class="text-center">Pris</th>
+                                <th class="text-end">Valg</th>
                             </tr>
                         </thead>
                         <tbody id="pending-registrations-list">
@@ -5698,11 +5696,13 @@ async function loadPendingRegistrations() {
         const tbody = document.getElementById('pending-registrations-list');
         const badges = document.querySelectorAll('[data-event-pending-count]');
         
+        if (!tbody) return;
+        bindPendingRegistrationActions();
         if (!result.success) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="5" class="text-center text-danger py-4">
-                        ${result.message || 'Feil ved lasting av påmeldinger'}
+                    <td colspan="4" class="text-center text-danger py-4" role="alert">
+                        ${eventImageAttribute(result.message || 'Feil ved lasting av påmeldinger')}
                     </td>
                 </tr>
             `;
@@ -5718,70 +5718,69 @@ async function loadPendingRegistrations() {
         if (result.registrations && result.registrations.length > 0) {
             tbody.innerHTML = result.registrations.map(reg => {
                 // Show actual entry data from customer registration
-                const entry = reg.entry_data || {};
-                const fullName = [entry.first_name, entry.last_name].filter(Boolean).join(' ') || `${reg.first_name || ''} ${reg.last_name || ''}`.trim();
+                const entry = reg.entry_data && typeof reg.entry_data === 'object' ? reg.entry_data : {};
+                const fullName = eventImageAttribute([entry.first_name, entry.last_name].filter(Boolean).join(' ') || `${reg.first_name || ''} ${reg.last_name || ''}`.trim() || 'Ukjent kunde');
                 const email = entry.email || reg.email || '';
                 const phone = entry.phone || reg.phone || '';
                 const address = entry.address || '';
                 const city = entry.city || '';
-                
-                // Build entry data display - show actual values
+                const standardKeys = new Set(['first_name','last_name','email','phone','address','city']);
+                const extraFields = Object.entries(entry).filter(([key, value]) => !standardKeys.has(key) && value !== null && value !== '');
+                const customData = extraFields.length ? `
+                    <details class="events-registration-details">
+                        <summary>Flere opplysninger <span>${extraFields.length}</span></summary>
+                        <dl>${extraFields.map(([key, value]) => `<div><dt>${eventImageAttribute(key.replace(/[_-]+/g, ' '))}</dt><dd>${eventImageAttribute(typeof value === 'object' ? JSON.stringify(value) : String(value))}</dd></div>`).join('')}</dl>
+                    </details>` : '';
                 let entryDataHtml = `
-                    <div class="mb-1">
-                        <strong style="font-size: 0.95rem;">${fullName || '-'}</strong>
-                    </div>
+                    <div class="events-registration-customer"><strong>${fullName}</strong></div>
                 `;
                 
                 if (email) {
-                    entryDataHtml += `
-                        <div class="text-muted" style="font-size: 0.85rem;">
-                            <i class="bi bi-envelope me-1"></i>${email}
-                        </div>
-                    `;
+                    entryDataHtml += `<div class="events-registration-contact"><i class="bi bi-envelope" aria-hidden="true"></i><span>${eventImageAttribute(email)}</span></div>`;
                 }
                 if (phone) {
-                    entryDataHtml += `
-                        <div class="text-muted" style="font-size: 0.85rem;">
-                            <i class="bi bi-telephone me-1"></i>${phone}
-                        </div>
-                    `;
+                    entryDataHtml += `<div class="events-registration-contact"><i class="bi bi-telephone" aria-hidden="true"></i><span>${eventImageAttribute(phone)}</span></div>`;
                 }
                 if (address || city) {
                     const locationParts = [address, city].filter(Boolean).join(', ');
-                    entryDataHtml += `
-                        <div class="text-muted" style="font-size: 0.85rem;">
-                            <i class="bi bi-geo-alt me-1"></i>${locationParts}
-                        </div>
-                    `;
+                    entryDataHtml += `<div class="events-registration-contact"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>${eventImageAttribute(locationParts)}</span></div>`;
                 }
+                entryDataHtml += customData;
                 
                 // Price with membership indicator
                 const priceInfo = reg.price_info || {};
                 const isMember = priceInfo.is_member;
-                const displayPrice = priceInfo.display_price || 0;
+                const displayPrice = eventImageAttribute(priceInfo.display_price ?? priceInfo.price ?? 0);
                 const memberIcon = isMember ? '<i class="bi bi-person-check text-success" aria-label="Medlem"></i>' : '<i class="bi bi-person text-muted" aria-label="Ikke medlem"></i>';
                 const priceHtml = `
-                    <span class="fw-bold" style="font-size: 1rem;">
+                    <span class="events-registration-price">
                         ${memberIcon} ${displayPrice} kr
                     </span>
-                    ${isMember && priceInfo.member_plan ? `<br><small class="text-muted">${priceInfo.member_plan}</small>` : ''}
+                    ${isMember && priceInfo.member_plan ? `<small class="text-muted">${eventImageAttribute(priceInfo.member_plan)}</small>` : ''}
                 `;
+                const eventTitle = eventImageAttribute(reg.event_title || 'Arrangement');
+                const eventDate = eventImageAttribute(formatNorskDato(reg.start_date, reg.start_time, { includeTime: true }));
                 
                 return `
                     <tr data-registration-id="${eventImageAttribute(reg.id)}" data-event-id="${eventImageAttribute(reg.event_id)}">
-                        <td style="min-width: 250px;">${entryDataHtml}</td>
-                        <td class="text-center" style="min-width: 100px;">${priceHtml}</td>
-                        <td>
-                            <div><strong>${reg.event_title}</strong></div>
-                            <small class="text-muted">${formatNorskDato(reg.start_date, reg.start_time, { includeTime: true })}</small>
-                        </td>
-                        <td class="text-end" style="min-width: 160px;">
-                            <button class="btn btn-sm btn-success me-1" onclick="approveRegistrationWithReason('${reg.id}')" title="Godkjenn">
+                        <td data-label="Kunde">${entryDataHtml}</td>
+                        <td data-label="Arrangement"><div class="events-registration-event"><strong>${eventTitle}</strong><small>${eventDate}</small></div></td>
+                        <td data-label="Pris" class="text-center">${priceHtml}</td>
+                        <td data-label="Valg" class="events-registration-actions">
+                            <button type="button" class="btn btn-sm btn-success" data-registration-action="approve" title="Godkjenn">
                                 <i class="bi bi-check-circle me-1"></i>Godkjenn
                             </button>
-                            <button class="btn btn-sm btn-danger" onclick="rejectRegistrationWithReason('${reg.id}')" title="Avvis">
+                            <button type="button" class="btn btn-sm btn-danger" data-registration-action="reject" title="Avvis">
                                 <i class="bi bi-x-circle me-1"></i>Avvis
                             </button>
+                            <div class="events-registration-decision" hidden>
+                                <div class="events-registration-decision-fields"></div>
+                                <p class="events-registration-error" role="alert" hidden></p>
+                                <div class="events-registration-decision-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-registration-action="cancel">Avbryt</button>
+                                    <button type="button" class="btn btn-sm" data-registration-action="confirm"></button>
+                                </div>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -5799,23 +5798,97 @@ async function loadPendingRegistrations() {
         
     } catch (error) {
         console.error('Error loading pending registrations:', error);
-        document.getElementById('pending-registrations-list').innerHTML = `
+        const tbody = document.getElementById('pending-registrations-list');
+        if (!tbody) return;
+        tbody.innerHTML = `
             <tr>
-                <td colspan="4" class="text-center text-danger py-4">
-                    Feil ved lasting av påmeldinger
+                <td colspan="4" class="text-center text-danger py-4" role="alert">
+                    Feil ved lasting av påmeldinger. <button type="button" class="btn btn-sm btn-outline-danger" onclick="loadPendingRegistrations()">Prøv igjen</button>
                 </td>
             </tr>
         `;
     }
 }
 
-async function approveRegistrationWithReason(registrationId) {
-    const approvalReason = prompt('Årsak til godkjenning (valgfritt, trykk OK for å fortsette):');
+const pendingRegistrationRequests = new Set();
+
+function isPendingRegistrationPreview() {
+    return document.body.classList.contains('portal-expwebpreview');
+}
+
+function pendingRegistrationRow(registrationId) {
+    return [...document.querySelectorAll('#pending-registrations-list tr[data-registration-id]')]
+        .find(row => row.dataset.registrationId === String(registrationId));
+}
+
+function showPendingDecision(row, decision) {
+    if (!row) return;
+    const panel = row.querySelector('.events-registration-decision');
+    const fields = panel?.querySelector('.events-registration-decision-fields');
+    const confirm = panel?.querySelector('[data-registration-action="confirm"]');
+    const error = panel?.querySelector('.events-registration-error');
+    if (!panel || !fields || !confirm) return;
+    row.dataset.pendingDecision = decision;
+    fields.innerHTML = decision === 'approve'
+        ? '<label class="form-label">Godkjenningsgrunn <span>(valgfritt)</span><input class="form-control form-control-sm" data-approval-reason type="text" maxlength="300" placeholder="Manuell godkjenning"></label>'
+        : `<fieldset><legend>Velg minst én avslagsgrunn</legend>${[
+            'Påmeldingen inneholder mangler',
+            'Flere like påmeldinger registrert',
+            'Påmeldingen kunne ikke verifiseres',
+            'Arrangementet har nådd maks kapasitet'
+        ].map((reason, index) => `<label class="form-check"><input class="form-check-input" type="checkbox" value="${eventImageAttribute(reason)}"><span>${eventImageAttribute(reason)}</span></label>`).join('')}</fieldset>`;
+    confirm.className = `btn btn-sm ${decision === 'approve' ? 'btn-success' : 'btn-danger'}`;
+    confirm.innerHTML = decision === 'approve' ? '<i class="bi bi-check-circle me-1"></i>Bekreft godkjenning' : '<i class="bi bi-x-circle me-1"></i>Bekreft avslag';
+    if (error) { error.hidden = true; error.textContent = ''; }
+    panel.hidden = false;
+    panel.querySelector('input')?.focus();
+}
+
+function bindPendingRegistrationActions() {
+    const tbody = document.getElementById('pending-registrations-list');
+    if (!tbody || tbody.dataset.actionsBound) return;
+    tbody.dataset.actionsBound = 'true';
+    tbody.addEventListener('click', event => {
+        const button = event.target.closest('[data-registration-action]');
+        if (!button) return;
+        const row = button.closest('tr[data-registration-id]');
+        if (!row) return;
+        const action = button.dataset.registrationAction;
+        if (action === 'approve') {
+            if (isPendingRegistrationPreview()) showPendingDecision(row, 'approve');
+            else approveRegistrationWithReason(row.dataset.registrationId);
+        } else if (action === 'reject') {
+            if (isPendingRegistrationPreview()) showPendingDecision(row, 'reject');
+            else rejectRegistrationWithReason(row.dataset.registrationId);
+        } else if (action === 'cancel') {
+            row.querySelector('.events-registration-decision').hidden = true;
+            row.removeAttribute('data-pending-decision');
+        } else if (action === 'confirm') {
+            if (row.dataset.pendingDecision === 'approve') approveRegistrationWithReason(row.dataset.registrationId, true);
+            else {
+                submitRejection(row.dataset.registrationId);
+            }
+        }
+    });
+}
+
+async function approveRegistrationWithReason(registrationId, confirmed = false) {
+    const preview = isPendingRegistrationPreview();
+    const row = pendingRegistrationRow(registrationId);
+    if (preview && !confirmed) {
+        showPendingDecision(row, 'approve');
+        return;
+    }
+    const approvalReason = preview
+        ? (row?.querySelector('[data-approval-reason]')?.value || '')
+        : prompt('Årsak til godkjenning (valgfritt, trykk OK for å fortsette):');
     
     if (approvalReason === null) {
         return; // User cancelled
     }
-    
+    if (pendingRegistrationRequests.has(String(registrationId))) return;
+    pendingRegistrationRequests.add(String(registrationId));
+    setPendingRegistrationBusy(row, true);
     try {
         const response = await fetch('/api/approve_registration.php', {
             method: 'POST',
@@ -5832,6 +5905,7 @@ async function approveRegistrationWithReason(registrationId) {
         
         if (result.success) {
             toast.quickSuccess('Påmelding godkjent', `Innsjekking opprettet. Billettpris: ${result.ticket_price} kr`);
+            if (preview && row) row.remove();
             document.dispatchEvent(new Event('events-registration-decided'));
             // Refresh both views
             setTimeout(() => {
@@ -5839,15 +5913,24 @@ async function approveRegistrationWithReason(registrationId) {
                 loadAllRegistrations();
             }, 300);
         } else {
+            showPendingRegistrationError(row, result.message || 'Kunne ikke godkjenne påmelding');
             toast.quickError('Feil', result.message || 'Kunne ikke godkjenne påmelding');
         }
     } catch (error) {
         console.error('Error approving registration:', error);
+        showPendingRegistrationError(row, 'Feil ved godkjenning av påmelding. Prøv igjen.');
         toast.quickError('Feil', 'Feil ved godkjenning av påmelding');
+    } finally {
+        pendingRegistrationRequests.delete(String(registrationId));
+        setPendingRegistrationBusy(row, false);
     }
 }
 
 function rejectRegistrationWithReason(registrationId) {
+    if (isPendingRegistrationPreview()) {
+        showPendingDecision(pendingRegistrationRow(registrationId), 'reject');
+        return;
+    }
     // Clear previous selections
     document.querySelectorAll('#rejectionReasonModal input[type="checkbox"]').forEach(cb => cb.checked = false);
     document.getElementById('rejection-registration-id').value = registrationId;
@@ -5857,22 +5940,28 @@ function rejectRegistrationWithReason(registrationId) {
     modal.show();
 }
 
-async function submitRejection() {
-    const registrationId = document.getElementById('rejection-registration-id').value;
+async function submitRejection(selectedRegistrationId = null) {
+    const registrationId = selectedRegistrationId ?? document.getElementById('rejection-registration-id').value;
     
     // Collect selected reasons
     const selectedReasons = [];
-    document.querySelectorAll('#rejectionReasonModal input[type="checkbox"]:checked').forEach(cb => {
+    const previewRow = isPendingRegistrationPreview() ? pendingRegistrationRow(registrationId) : null;
+    const reasonRoot = previewRow?.querySelector('.events-registration-decision') || document.getElementById('rejectionReasonModal');
+    reasonRoot?.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
         selectedReasons.push(cb.value);
     });
     
     if (selectedReasons.length === 0) {
+        if (previewRow) showPendingRegistrationError(previewRow, 'Velg minst én årsak før du avviser.');
         toast.quickError('Mangler årsak', 'Du må velge minst én årsak for avvisning');
         return;
     }
     
     const rejectionReason = selectedReasons.join('; ');
     
+    if (pendingRegistrationRequests.has(String(registrationId))) return;
+    pendingRegistrationRequests.add(String(registrationId));
+    setPendingRegistrationBusy(previewRow, true);
     try {
         const response = await fetch('/api/reject_registration.php', {
             method: 'POST',
@@ -5889,9 +5978,10 @@ async function submitRejection() {
         
         if (result.success) {
             // Close modal
-            bootstrap.Modal.getInstance(document.getElementById('rejectionReasonModal')).hide();
+            if (!previewRow) bootstrap.Modal.getInstance(document.getElementById('rejectionReasonModal')).hide();
             
             toast.quickSuccess('Påmelding avvist', 'Påmeldingen er nå avvist.');
+            if (previewRow) previewRow.remove();
             document.dispatchEvent(new Event('events-registration-decided'));
             // Refresh both views
             setTimeout(() => {
@@ -5899,12 +5989,29 @@ async function submitRejection() {
                 loadAllRegistrations();
             }, 300);
         } else {
+            showPendingRegistrationError(previewRow, result.message || 'Kunne ikke avvise påmelding');
             toast.quickError('Feil', result.message || 'Kunne ikke avvise påmelding');
         }
     } catch (error) {
         console.error('Error rejecting registration:', error);
+        showPendingRegistrationError(previewRow, 'Feil ved avvisning av påmelding. Prøv igjen.');
         toast.quickError('Feil', 'Feil ved avvisning av påmelding');
+    } finally {
+        pendingRegistrationRequests.delete(String(registrationId));
+        setPendingRegistrationBusy(previewRow, false);
     }
+}
+
+function showPendingRegistrationError(row, message) {
+    const error = row?.querySelector('.events-registration-error');
+    if (error) { error.textContent = message; error.hidden = false; }
+}
+
+function setPendingRegistrationBusy(row, busy) {
+    const panel = row?.querySelector('.events-registration-decision');
+    if (!panel) return;
+    panel.setAttribute('aria-busy', busy ? 'true' : 'false');
+    panel.querySelectorAll('button,input').forEach(control => { control.disabled = busy; });
 }
 
 // Legacy functions for backward compatibility
