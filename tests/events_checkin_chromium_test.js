@@ -7,15 +7,15 @@ const source=fs.readFileSync(path.join(__dirname,'../assets/events-checkin.js'),
     .replace('/assets/vipps-payment-logo.webp',logo);
 const css=fs.readFileSync(path.join(__dirname,'../assets/events-checkin.css'),'utf8');
 const people=Array.from({length:9},(_,index)=>({
-    id:'p'+index,customer_name:'Deltaker '+index,first_name:'Deltaker',last_name:String(index),
+    id:'p'+index,customer_name:'Deltaker '+index+(index===0?' LangtEtternavn'.repeat(8):''),first_name:'Deltaker',last_name:String(index),
     customer_phone:index===0?'99999999':'',customer_email:'test@example.invalid',
     ticket_price:index===7?0:100,payment_status:[6,8].includes(index)?'paid':'pending',payment_method:[6,8].includes(index)?'cash':null,
     has_valid_ledger:index===6,checked_in:0,barcode:'BAR'+index
 }));
-fs.writeFileSync(path.join(dir,'index.html'),`<!doctype html><meta charset="utf-8"><style>
+fs.writeFileSync(path.join(dir,'index.html'),`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>
 body{margin:0}.modal{display:none;position:fixed;inset:0;z-index:1050;overflow:auto}.modal.show{display:block}
 .modal-dialog{margin:1.75rem auto;position:relative}.modal-content{position:relative;height:100%;overflow:auto}button,input{box-sizing:border-box}
-${css}</style><button id="open-event">Åpne</button><script>
+${css}</style><body class="${process.env.LEGACY_CHECKIN_TEST?'':'portal-expwebpreview'}"><button id="open-event">Åpne</button><script>
 const testPeople=${JSON.stringify(people)}; let pending=null, rejected=false, calls=[],exports=[];
 window.fixtureExports=exports;
 URL.createObjectURL=blob=>{window.fixtureDownloadBlob=blob;return 'blob:fixture'};
@@ -30,7 +30,7 @@ window.fetch=async(url,options={})=>{
  if(url.includes('export_event_participants.php')){exports.push(JSON.parse(options.body));return{ok:true,blob:async()=>new Blob(['fixture']),headers:{get:()=> 'attachment; filename="deltakere.xlsx"'}}}
  const input=JSON.parse(options.body); calls.push(input);
  let result={success:true};
- if(input.action==='load')result={...result,event:{id:'event',title:'Julebord',start_date:'2020-12-06',start_time:'18:00:00',end_time:'23:00:00',ticket_price:100,editable:true},people:structuredClone(testPeople),methods:{cash:true,vipps:true}};
+ if(input.action==='load')result={...result,event:{id:'event',title:'Julebord med et langt arrangementsnavn',venue_name:'LokaleMedEtLangtSammenhengendeNavn'.repeat(3),start_date:'2020-12-06',start_time:'18:00:00',end_time:'23:00:00',ticket_price:100,editable:true},people:structuredClone(testPeople),methods:{cash:true,vipps:true}};
  if(input.action==='commit')input.participant_ids.forEach(id=>{const p=testPeople.find(p=>p.id===id);p.checked_in=1;p.has_valid_ledger=true});
  if(input.action==='start_vipps'){pending=input;result={...result,reference:'fixture-reference',state:'CREATED',expires_at:Date.now()/1000+80}};
  if(input.action==='cancel_vipps'){pending=null;result.state='ABORTED'}
@@ -88,7 +88,12 @@ const checks=`(async()=>{
  assert(document.documentElement.scrollWidth<=innerWidth+1,'No horizontal overflow');
  const dialog=document.querySelector('.uc-dialog').getBoundingClientRect();
  assert(dialog.left>=0&&dialog.right<=innerWidth+1,'Payment dialog fits viewport');
+ if(document.body.classList.contains('portal-expwebpreview')){
+  assert(dialog.top>=0&&dialog.bottom<=innerHeight+1,'Payment dialog clipped on short screen');
+  const content=document.querySelector('.uc-dialog-content');
+  assert(content.scrollWidth<=document.querySelector('.uc-dialog').clientWidth+1,'Payment content overflows narrow screen');
+ }
  return{passed:true,width:innerWidth,groupSize:5};
 })()`;
-run(path.join(dir,'index.html'),checks,[390,1280],{outputDir:dir})
+run(path.join(dir,'index.html'),checks,process.env.LEGACY_CHECKIN_TEST?[390,1280]:[320,390,1280],{height:560,outputDir:dir})
     .catch(error=>{console.error(error);process.exitCode=1});

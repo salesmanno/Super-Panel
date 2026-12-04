@@ -137,7 +137,7 @@
         const date=event.start_date?new Intl.DateTimeFormat('nb-NO',{dateStyle:'long'}).format(new Date(String(event.start_date).slice(0,10)+'T12:00:00')):'Dato mangler';
         root.querySelector('[data-ec-content]').innerHTML = `
             <header class="uc-event-header"><span class="uc-event-mark">${icon('calendar-event')}</span><div class="uc-heading-copy">
-            <div class="uc-heading-kicker">ARRANGEMENT</div><h1 id="ec-title">${esc(event.title)}</h1>
+            <div class="uc-heading-kicker">ARRANGEMENT</div><h1 id="ec-title" title="${esc(event.title)}">${esc(event.title)}</h1>
             <div class="uc-header-meta"><span>${icon('calendar3')} ${esc(date)}</span><span>${icon('clock')} ${esc(String(event.start_time||'').slice(0,5))}${event.end_time?'–'+esc(String(event.end_time).slice(0,5)):''}</span>${event.venue_name?`<span>${icon('geo-alt')} ${esc(event.venue_name)}</span>`:''}</div></div>
             <button type="button" data-ec-focus class="uc-focus-button" aria-label="Veksle fullskjerm">${icon('arrows-fullscreen')}<span>Fokusmodus</span></button></header>
             ${!mutable()?`<div class="uc-readonly-notice">${icon('shield-check')} Du kan legge til deltakere nå. Innsjekking åpner på arrangementsdatoen.</div>`:''}
@@ -169,7 +169,7 @@
         root.querySelectorAll('[data-ec-export]').forEach(button=>button.disabled=rows.length===0);
         root.querySelector('[data-ec-rows]').innerHTML=rows.length?rows.map(person=>`
             <article class="uc-attendee" role="listitem"><span class="uc-avatar">${esc((person.first_name||'?')[0]+(person.last_name||'')[0])}</span>
-            <div class="uc-person"><strong>${esc(person.customer_name)}</strong><small>${esc(person.customer_email||person.customer_phone||'Ingen kontaktopplysninger')}</small>
+            <div class="uc-person"><strong title="${esc(person.customer_name)}">${esc(person.customer_name)}</strong><small>${esc(person.customer_email||person.customer_phone||'Ingen kontaktopplysninger')}</small>
             <span class="uc-payment-status ${paid(person)?'is-paid':'is-unpaid'}">${Number(person.ticket_price)<=0?'Gratis':paid(person)?'Betalt':'Ubetalt'}${person.pending_reference?' · Venter på Vipps':''}</span></div>
             <div class="uc-attendee-action">${Number(person.checked_in)===1?`<span class="uc-checked-status">${icon('check-circle')} Innsjekket<small>${esc(String(person.check_in_time||'').slice(11,16))}</small></span>`:
             `<button type="button" data-ec-checkin="${esc(person.id)}" class="uc-checkin-button" ${mutable()?'':'disabled'}>${icon('check2')} Sjekk inn</button>`}</div>
@@ -263,9 +263,9 @@
         root.querySelector('[data-ec-overlay]').innerHTML=`<div class="uc-modal-backdrop"><section id="ec-checkout" class="uc-dialog" role="dialog" aria-modal="true" aria-labelledby="ec-checkout-title">
             <div class="uc-dialog-head"><span class="uc-dialog-icon">${icon('credit-card')}</span><button type="button" class="uc-icon-button" data-ec-checkout-close aria-label="Lukk betalingsdialog">${icon('x-lg')}</button></div>
             <div class="uc-dialog-content"><div class="uc-heading-kicker">INNSJEKKING</div><h2 id="ec-checkout-title">${previous?'Bekreft tidligere betaling':'Ubetalt — velg betalingsmåte'}</h2>
-            <p><strong>${esc(target.customer_name)}</strong> ${previous?'står som betalt. Bekreft den registrerte betalingsmåten; det sendes ingen ny belastning.':'sjekkes inn når betalingen er bekreftet.'}</p>
+            <p><strong title="${esc(target.customer_name)}">${esc(target.customer_name)}</strong> ${previous?'står som betalt. Bekreft den registrerte betalingsmåten; det sendes ingen ny belastning.':'sjekkes inn når betalingen er bekreftet.'}</p>
             <div class="uc-payment-amount"><span>${previous?'Tidligere betalt':'Betalingsbeløp'}${selected().length>1?` · ${selected().length} personer`:''}</span><strong>${money(total())}</strong></div>
-            ${!previous&&!pending?`<div class="uc-group"><div class="uc-group-chips">${selected().map((p,i)=>`<span>${esc(p.customer_name)}${i===0?' · betaler':` <button type="button" data-ec-extra="${esc(p.id)}" aria-label="Fjern ${esc(p.customer_name)}">${icon('x')}</button>`}</span>`).join('')}</div>
+            ${!previous&&!pending?`<div class="uc-group"><div class="uc-group-chips">${selected().map((p,i)=>`<span><span class="uc-group-chip-name">${esc(p.customer_name)}${i===0?' · betaler':''}</span>${i===0?'':`<button type="button" data-ec-extra="${esc(p.id)}" aria-label="Fjern ${esc(p.customer_name)}">${icon('x')}</button>`}</span>`).join('')}</div>
             ${picker?`<div class="uc-group-picker"><label class="uc-group-search">${icon('search')}<input type="search" data-ec-group-search autocomplete="off" spellcheck="false" aria-label="Søk blant ubetalte deltakere" placeholder="Søk blant ubetalte deltakere" value="${esc(groupQuery)}"><small>${selected().length}/5</small></label><div class="uc-group-results" data-ec-candidates role="group" aria-label="Ubetalte deltakere"></div></div>`:
             `<button type="button" class="uc-group-toggle" data-ec-more>${icon('person-plus')} Legg til flere til innsjekk <small>maks 5</small></button>`}</div>`:''}
             <div class="uc-checkout-error" data-ec-checkout-message role="status" aria-live="polite" hidden></div>

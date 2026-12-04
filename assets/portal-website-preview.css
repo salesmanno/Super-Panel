@@ -735,4 +735,56 @@
     body.portal-expwebpreview #booking-carousel .carousel-edit-panel :is(#edit-customer-name,#edit-service-name) {
         overflow-wrap:anywhere;
     }
+    body.portal-expwebpreview .membership-renewal-summary { flex-direction:column; gap:16px !important; }
+    body.portal-expwebpreview .membership-renewal-summary > div { width:100%; min-width:0 !important; }
+    body.portal-expwebpreview .membership-renewal-stats {
+        display:grid;
+        grid-template-columns:repeat(3,minmax(0,1fr));
+        gap:10px;
+        text-align:left !important;
+    }
+    body.portal-expwebpreview .membership-renewal-stats > div { min-width:0; margin:0 !important; overflow-wrap:anywhere; }
+    body.portal-expwebpreview .membership-renewal-stats .fs-5 { font-size:16px !important; }
+    body.portal-expwebpreview .membership-renewal-list-heading { flex-wrap:wrap; gap:10px; }
+    body.portal-expwebpreview .membership-renewal-list-heading .input-group { max-width:none !important; }
+    body.portal-expwebpreview #membership-renewals :is(input:not([type="checkbox"]),select) { font-size:16px; min-height:44px; }
+    body.portal-expwebpreview #membership-renewals :is(button,.btn) { min-height:44px; }
+    body.portal-expwebpreview #mb-lookup-result { overflow-wrap:anywhere; }
+    body.portal-expwebpreview .membership-cancelled-table { width:100%; }
+    body.portal-expwebpreview .membership-cancelled-table thead {
+        position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    body.portal-expwebpreview .membership-cancelled-table tbody { display:grid; gap:10px; }
+    body.portal-expwebpreview .membership-cancelled-table tr {
+        display:grid; grid-template-columns:minmax(0,1fr); padding:10px; border:1px solid #dce6e8; border-radius:10px;
+    }
+    body.portal-expwebpreview .membership-cancelled-table td { min-width:0; padding:6px; overflow-wrap:anywhere; }
+    body.portal-expwebpreview .membership-cancelled-table td[data-label]::before {
+        content:attr(data-label); display:block; font-size:11px; font-weight:600; color:#627579;
+    }
+    body.portal-expwebpreview .membership-cancelled-table .btn { min-height:44px; width:100%; }
+    body.portal-expwebpreview .membership-renewal-table { width:100%; }
+    body.portal-expwebpreview .membership-renewal-table thead {
+        position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    body.portal-expwebpreview .membership-renewal-table tbody { display:grid; gap:10px; }
+    body.portal-expwebpreview .membership-renewal-table tr {
+        display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; border:1px solid #dce6e8; border-radius:10px;
+    }
+    body.portal-expwebpreview .membership-renewal-table td {
+        min-width:0; text-align:left !important; overflow-wrap:anywhere; padding:6px;
+    }
+    body.portal-expwebpreview .membership-renewal-table td:first-child,
+    body.portal-expwebpreview .membership-renewal-table td:nth-child(2),
+    body.portal-expwebpreview .membership-renewal-table td:nth-child(4),
+    body.portal-expwebpreview .membership-renewal-table td:nth-child(5),
+    body.portal-expwebpreview .membership-renewal-table td:nth-child(6) { grid-column:1/-1; }
+    body.portal-expwebpreview .membership-renewal-table td[data-label]::before {
+        content:attr(data-label); display:block; font-size:11px; font-weight:600; color:#627579;
+    }
+    body.portal-expwebpreview .membership-renewal-table :is(input,select) {
+        width:100% !important; min-width:0 !important; max-width:100%;
+    }
+    body.portal-expwebpreview .membership-renewal-checked { display:flex; align-items:center; min-height:44px; }
+    body.portal-expwebpreview .membership-renewal-table input[type="checkbox"] { width:22px !important; height:22px; }
 }

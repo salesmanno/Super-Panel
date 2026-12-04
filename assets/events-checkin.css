@@ -152,4 +152,36 @@
     .ec-modal .uc-manual-grid {grid-template-columns:1fr}
     .ec-modal .uc-manual-footer {align-items:stretch;flex-direction:column}
 }
+body.portal-expwebpreview .ec-modal h1 {overflow-wrap:anywhere}
+body.portal-expwebpreview .ec-modal .uc-header-meta span {min-width:0;overflow-wrap:anywhere}
+body.portal-expwebpreview .ec-modal .uc-roster-heading>div:first-child {min-width:0}
+body.portal-expwebpreview .ec-modal .uc-person>strong {overflow-wrap:anywhere}
+body.portal-expwebpreview .ec-modal .uc-group-chips>span {min-width:0;max-width:100%}
+body.portal-expwebpreview .ec-modal .uc-group-chip-name {min-width:0;overflow-wrap:anywhere}
+body.portal-expwebpreview .ec-modal .uc-group-results button>span {min-width:0;overflow-wrap:anywhere}
+body.portal-expwebpreview .ec-modal .uc-group-results button>small {flex:none}
+@media(max-width:700px) {
+    body.portal-expwebpreview .ec-modal .uc-event-header .uc-heading-copy {overflow-wrap:anywhere}
+    body.portal-expwebpreview .ec-modal .uc-roster-heading {align-items:flex-start;flex-wrap:wrap}
+    body.portal-expwebpreview .ec-modal .uc-roster-actions {justify-content:flex-start;width:100%}
+    body.portal-expwebpreview .ec-modal .uc-dialog-content h2 {font-size:21px;overflow-wrap:anywhere}
+    body.portal-expwebpreview .ec-modal .uc-dialog-content>p strong {overflow-wrap:anywhere}
+    body.portal-expwebpreview .ec-modal .uc-payment-amount {align-items:flex-start;flex-wrap:wrap}
+    body.portal-expwebpreview .ec-modal .uc-payment-amount strong {margin-left:auto}
+    body.portal-expwebpreview .ec-modal .uc-primary-button {max-width:100%;white-space:normal;text-align:center}
+    body.portal-expwebpreview .ec-modal .uc-group-results {max-height:min(150px,24dvh)}
+}
+@media(max-width:380px) {
+    body.portal-expwebpreview .ec-modal .uc-event-header {gap:8px;padding:11px}
+    body.portal-expwebpreview .ec-modal .uc-focus-button {min-width:40px;padding:0}
+    body.portal-expwebpreview .ec-modal .uc-attendee {grid-template-columns:28px minmax(0,1fr);gap:8px}
+    body.portal-expwebpreview .ec-modal .uc-attendee-action {grid-column:2;justify-self:start}
+    body.portal-expwebpreview .ec-modal .uc-checked-status small {text-align:left}
+    body.portal-expwebpreview .ec-modal .uc-list-meta span:last-child {display:none}
+    body.portal-expwebpreview .ec-modal .uc-roster-tab {gap:5px;padding-inline:4px;font-size:12px}
+}
+@media(max-width:700px) and (max-height:620px) {
+    body.portal-expwebpreview .ec-modal .uc-modal-backdrop {align-items:flex-start;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+    body.portal-expwebpreview .ec-modal .uc-dialog {max-height:calc(100dvh - 16px)}
+}
 @media(prefers-reduced-motion:reduce) {.ec-modal * {transition:none!important;animation:none!important}}

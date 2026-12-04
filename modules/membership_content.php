@@ -235,7 +235,7 @@
             <div class="card-body">
                 <h5 class="card-title mb-3"><i class="bi bi-x-circle me-2 text-danger"></i>Kansellerte medlemskap</h5>
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover membership-cancelled-table">
                         <thead>
                             <tr>
                                 <th>Navn</th>
@@ -299,13 +299,13 @@
             <div class="card-body">
 
                 <!-- Oppslagspanel + statistikk -->
-                <div class="mb-4 d-flex gap-4 align-items-start">
+                <div class="mb-4 d-flex gap-4 align-items-start membership-renewal-summary">
 
                     <!-- Venstre: oppslagspanel -->
                     <div class="flex-grow-1">
                     <h6 class="fw-semibold mb-2"><i class="bi bi-search me-2 text-primary"></i>Slå opp fornyelse eller medlem</h6>
                     <div class="input-group input-group-sm" style="max-width:420px;">
-                        <input type="text" class="form-control" id="mb-lookup-input" placeholder="Order-ID eller medlemskode…" onkeydown="if(event.key==='Enter'){event.preventDefault();mbLookupRenewal();}">
+                        <input type="search" class="form-control" id="mb-lookup-input" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Order-ID eller medlemskode…">
                         <button class="btn btn-outline-secondary" id="mb-lookup-button" onclick="mbLookupRenewal()" aria-label="Søk"><i class="bi bi-search"></i></button>
                     </div>
                     <div id="mb-lookup-feedback" class="small mt-1" role="status" aria-live="polite"></div>
@@ -325,21 +325,21 @@
                             <div class="col-6" id="mb-rl-renewal-field">
                                 <label class="form-label small mb-1">Fornyelse status</label>
                                 <select class="form-select form-select-sm" id="mb-rl-renewal-status">
-                                    <option value="pending">pending</option>
-                                    <option value="payment_pending">payment_pending</option>
-                                    <option value="completed">completed</option>
-                                    <option value="cancelled">cancelled</option>
-                                    <option value="expired">expired</option>
+                                    <option value="pending">Venter</option>
+                                    <option value="payment_pending">Venter på betaling</option>
+                                    <option value="completed">Gjennomført</option>
+                                    <option value="cancelled">Kansellert</option>
+                                    <option value="expired">Utløpt</option>
                                 </select>
                                 <div class="form-text" id="mb-rl-renewal-help"></div>
                             </div>
                             <div class="col-6">
                                 <label class="form-label small mb-1">Betalingsstatus (membership)</label>
                                 <select class="form-select form-select-sm" id="mb-rl-payment-status">
-                                    <option value="paid">paid</option>
-                                    <option value="unpaid">unpaid</option>
-                                    <option value="pending">pending</option>
-                                    <option value="refunded">refunded</option>
+                                    <option value="paid">Betalt</option>
+                                    <option value="unpaid">Ubetalt</option>
+                                    <option value="pending">Venter</option>
+                                    <option value="refunded">Refundert</option>
                                 </select>
                             </div>
                         </div>
@@ -360,9 +360,9 @@
                     <!-- /Venstre -->
 
                     <!-- Høyre: statistikk -->
-                    <div class="text-end" style="min-width:220px; flex-shrink:0;">
+                    <div class="text-end membership-renewal-stats" style="min-width:220px; flex-shrink:0;">
                         <div class="mb-3">
-                            <div class="text-muted small">Sum completed &amp; paid</div>
+                            <div class="text-muted small">Gjennomførte betalinger</div>
                             <div class="fs-5 fw-semibold text-dark" id="mb-stat-sum">–</div>
                         </div>
                         <div class="mb-3">
@@ -380,15 +380,15 @@
                 <!-- /Oppslagspanel + statistikk -->
 
                 <!-- Paginert liste -->
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-2 membership-renewal-list-heading">
                     <h6 class="fw-semibold mb-0">Alle fornyelser</h6>
                     <div class="input-group input-group-sm" style="max-width:300px;">
-                        <input type="text" class="form-control" id="mb-renewal-search" placeholder="Søk order_id…">
-                        <button class="btn btn-outline-secondary" onclick="mbLoadRenewalList(1)"><i class="bi bi-search"></i></button>
+                        <input type="search" class="form-control" id="mb-renewal-search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Søk ordrenummer…">
+                        <button type="button" class="btn btn-outline-secondary" onclick="mbLoadRenewalList(1)" aria-label="Søk i fornyelser"><i class="bi bi-search"></i></button>
                     </div>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0">
+                    <table class="table table-sm table-hover mb-0 membership-renewal-table">
                         <thead class="table-light">
                             <tr>
                                 <th style="min-width:160px;">Navn</th>
@@ -1001,6 +1001,8 @@ async function deleteMembershipPlan(planId) {
 
 async function submitMember() {
     const form = document.getElementById('create-member-form');
+    const submitButton = document.getElementById('submit-member-btn');
+    if (submitButton?.dataset.submitting === 'true' || !form.reportValidity()) return;
     const formData = new FormData(form);
     const methodSelect = document.getElementById('member-payment-method');
     const selectedPlan = window.membershipPlans?.find(plan=>plan.id===formData.get('membership_plan_id'));
@@ -1038,6 +1040,10 @@ async function submitMember() {
         return;
     }
     
+    if (submitButton) {
+        submitButton.dataset.submitting = 'true';
+        submitButton.disabled = true;
+    }
     const toastId = toast.loading('Legger til nytt medlem');
     
     try {
@@ -1049,7 +1055,7 @@ async function submitMember() {
         
         const result = await response.json();
         
-        if (result.success) {
+        if (response.ok && result.success) {
             toast.success(toastId, result.already_member ? 'Medlemskapet finnes allerede' : 'Medlem lagt til', result.message || `${memberData.first_name} ${memberData.last_name} er nå registrert`);
             bootstrap.Modal.getInstance(document.getElementById('createMemberModal')).hide();
             form.reset();
@@ -1067,6 +1073,11 @@ async function submitMember() {
     } catch (error) {
         console.error('Error creating member:', error);
         toast.error(toastId, 'Registrering av medlem', 'Kunne ikke legge til medlem');
+    } finally {
+        if (submitButton) {
+            delete submitButton.dataset.submitting;
+            submitButton.disabled = false;
+        }
     }
 }
 
@@ -2026,39 +2037,48 @@ async function loadCancelledMembers() {
     try {
         const resp = await fetch('../api/get_members.php?cancelled=1');
         const data = await resp.json();
+        if (!resp.ok || !data.success) throw new Error(data.error || data.message || 'Kunne ikke hente avsluttede medlemskap.');
 
         if (data.success && data.members && data.members.length > 0) {
-            tbody.innerHTML = data.members.map(m => `
-                <tr>
-                    <td>${m.first_name || ''} ${m.last_name || ''}</td>
-                    <td>${m.email || '-'}</td>
-                    <td>${m.membership_type || '-'}</td>
-                    <td><span class="text-muted fst-italic small">${m.cancellation_reasoning || 'Ingen begrunnelse'}</span></td>
-                    <td>
-                        <button class="btn btn-sm btn-outline-success" onclick="reactivateMember('${m.member_id}')" title="Reaktiver">
-                            <i class="bi bi-arrow-counterclockwise"></i>
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
+            tbody.replaceChildren();
+            for (const member of data.members) {
+                const row = document.createElement('tr');
+                const values = [
+                    ['Navn', [member.first_name, member.last_name].filter(Boolean).join(' ')],
+                    ['E-post', member.email || '-'],
+                    ['Medlemstype', member.membership_type || '-'],
+                    ['Begrunnelse', member.cancellation_reasoning || 'Ingen begrunnelse']
+                ];
+                for (const [label, value] of values) {
+                    const cell = document.createElement('td');
+                    cell.dataset.label = label;
+                    cell.textContent = value;
+                    row.appendChild(cell);
+                }
+                const action = document.createElement('td');
+                action.dataset.label = 'Handling';
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-sm btn-outline-success';
+                button.textContent = 'Reaktiver';
+                button.setAttribute('aria-label', 'Reaktiver ' + values[0][1]);
+                button.addEventListener('click', () => reactivateMember(member.member_id, button));
+                action.appendChild(button);
+                row.appendChild(action);
+                tbody.appendChild(row);
+            }
         } else {
             tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Ingen kansellerte medlemmer</td></tr>';
         }
     } catch(err) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-danger text-center py-3">${err.message}</td></tr>`;
+        tbody.innerHTML = '<tr><td colspan="5" class="text-danger text-center py-3" role="alert"></td></tr>';
+        tbody.querySelector('td').textContent = err.message;
     }
 }
 
-// Laster kansellerte ved klikk på subtab
-const cancelledTabLink = document.querySelector('a[href="#membership-cancelled"]');
-if (cancelledTabLink) {
-    cancelledTabLink.addEventListener('click', function() {
-        setTimeout(loadCancelledMembers, 100);
-    });
-}
-
-async function reactivateMember(memberId) {
-    const btn = event?.currentTarget;
+async function reactivateMember(memberId, btn = null) {
+    if (btn?.disabled) return;
+    const original = btn?.innerHTML;
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; }
     try {
         const resp = await fetch('../api/cancel_member.php', {
@@ -2068,15 +2088,12 @@ async function reactivateMember(memberId) {
             body: JSON.stringify({member_id: memberId, reactivate: true})
         });
         const data = await resp.json();
-        if (data.success) {
-            loadMembers();
-            loadCancelledMembers();
-        } else {
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-counterclockwise"></i>'; }
-            alert('Feil: ' + (data.error || 'Ukjent feil'));
-        }
+        if (!resp.ok || !data.success) throw new Error(data.error || data.message || 'Kunne ikke gjenaktivere medlemskapet.');
+        await Promise.all([loadMembers(), loadCancelledMembers()]);
     } catch(err) {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-counterclockwise"></i>'; }
+        alert('Feil: ' + err.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = original; }
     }
 }
 
@@ -2266,9 +2283,13 @@ async function mbLoadRenewalList(page) {
             tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">Ingen fornyelser</td></tr>';
         } else {
             const mbPayColors = {paid:'#d4edda', unpaid:'#fff3cd', pending:'#fff3cd', refunded:'#e2e3e5'};
+            const renewalLabels = {pending:'Venter',payment_pending:'Venter på betaling',completed:'Gjennomført',cancelled:'Kansellert',expired:'Utløpt'};
+            const paymentLabels = {paid:'Betalt',unpaid:'Ubetalt',pending:'Venter',refunded:'Refundert'};
             tbody.innerHTML = data.rows.map(r => {
-                const dateStr   = r.created_at ? r.created_at.substring(0, 10) : '–';
-                const amount    = r.amount ? 'kr ' + parseFloat(r.amount).toFixed(2) : '–';
+                const createdDate = String(r.created_at || '').slice(0,10);
+                const dateStr   = /^\d{4}-\d{2}-\d{2}$/.test(createdDate) ? createdDate.split('-').reverse().join('.') : '–';
+                const amount    = r.amount !== null && r.amount !== '' && Number.isFinite(Number(r.amount))
+                    ? Number(r.amount).toLocaleString('nb-NO',{style:'currency',currency:'NOK'}) : '–';
                 const bgRen     = mbRenewalStatusColors[r.renewal_status] || '';
                 const bgPay     = mbPayColors[r.payment_status] || '';
                 const expVal    = r.expiration_date ? r.expiration_date.substring(0,10) : '';
@@ -2276,9 +2297,9 @@ async function mbLoadRenewalList(page) {
                 const rowBg     = kontrolEl ? 'class="table-success"' : '';
 
                 const renewOpts = ['pending','payment_pending','completed','cancelled','expired']
-                    .map(s => `<option value="${s}"${s===r.renewal_status?' selected':''}>${s}</option>`).join('');
+                    .map(s => `<option value="${s}"${s===r.renewal_status?' selected':''}>${renewalLabels[s]}</option>`).join('');
                 const payOpts = ['paid','unpaid','pending','refunded']
-                    .map(s => `<option value="${s}"${s===r.payment_status?' selected':''}>${s}</option>`).join('');
+                    .map(s => `<option value="${s}"${s===r.payment_status?' selected':''}>${paymentLabels[s]}</option>`).join('');
 
                 const safeRenId  = escapeH(r.id);
                 const safeMemId  = escapeH(r.membership_member_id || '');
@@ -2287,7 +2308,7 @@ async function mbLoadRenewalList(page) {
                 const safePlan   = escapeH(r.plan_name || '–');
 
                 return `<tr ${rowBg}>
-                    <td>
+                    <td data-label="Navn">
                         <span data-name="${safeName}" data-order="${safeOrder}"
                               onmouseover="this.textContent=this.dataset.order"
                               onmouseout="this.textContent=this.dataset.name"
@@ -2297,33 +2318,34 @@ async function mbLoadRenewalList(page) {
                            data-order-id="${safeOrder}"
                            onclick="mbCopyOrder(this)"></i>
                     </td>
-                    <td class="text-muted small">${safePlan}</td>
-                    <td class="text-end small">${amount}</td>
-                    <td>
-                        <select class="form-select form-select-sm border-0 px-1"
+                    <td class="text-muted small" data-label="Plan">${safePlan}</td>
+                    <td class="text-end small" data-label="Beløp">${amount}</td>
+                    <td data-label="Fornyelse">
+                        <select class="form-select form-select-sm border-0 px-1" aria-label="Fornyelsesstatus"
                                 style="background:${bgRen};width:auto;min-width:130px;"
                                 onchange="mbUpdateRenewalStatus('${safeRenId}', this.value, this)">
                             ${renewOpts}
                         </select>
                     </td>
-                    <td>
-                        <select class="form-select form-select-sm border-0 px-1"
+                    <td data-label="Betaling">
+                        <select class="form-select form-select-sm border-0 px-1" aria-label="Betalingsstatus"
                                 style="background:${bgPay};width:auto;min-width:100px;"
                                 onchange="mbSaveField('${safeMemId}', this.value, this.closest('tr').querySelector('input[type=date]').value)">
                             ${payOpts}
                         </select>
                     </td>
-                    <td>
-                        <input type="date" class="form-control form-control-sm border-0 px-1"
+                    <td data-label="Utløper">
+                        <input type="date" class="form-control form-control-sm border-0 px-1" aria-label="Utløpsdato"
                                style="min-width:120px;"
                                value="${expVal}"
                 onchange="mbSaveField('${safeMemId}', this.closest('tr').querySelectorAll('select')[1].value, this.value)">
                     </td>
-                    <td class="text-center">
-                        <input type="checkbox" class="form-check-input" ${kontrolEl ? 'checked' : ''}
-                               onchange="mbToggleKontrollert('${safeMemId}', this.checked, this.closest('tr'))">
+                    <td class="text-center" data-label="Kontrollert">
+                        <label class="membership-renewal-checked">
+                        <input type="checkbox" class="form-check-input" aria-label="Kontrollert" ${kontrolEl ? 'checked' : ''}
+                               onchange="mbToggleKontrollert('${safeMemId}', this.checked, this.closest('tr'))"></label>
                     </td>
-                    <td class="text-muted small">${dateStr}</td>
+                    <td class="text-muted small" data-label="Dato">${dateStr}</td>
                 </tr>`;
             }).join('');
         }
@@ -2381,6 +2403,9 @@ async function mbLoadRenewalStats() {
 
 // Also handles restored subtabs and programmatic navigation, not only a mouse click.
 document.addEventListener('subtab-changed', event => {
+    if (event.detail?.module === 'membership' && event.detail?.subtab === 'membership-cancelled') {
+        loadCancelledMembers();
+    }
     if (event.detail?.module === 'membership' && event.detail?.subtab === 'membership-renewals') {
         mbLoadRenewalList(1);
         mbLoadRenewalStats();
@@ -2388,10 +2413,10 @@ document.addEventListener('subtab-changed', event => {
 });
 
 document.getElementById('mb-lookup-input')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') mbLookupRenewal();
+    if (e.key === 'Enter') { e.preventDefault(); mbLookupRenewal(); }
 });
 document.getElementById('mb-renewal-search')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') mbLoadRenewalList(1);
+    if (e.key === 'Enter') { e.preventDefault(); mbLoadRenewalList(1); }
 });
 
 function toggleExcelExportPanel() {
