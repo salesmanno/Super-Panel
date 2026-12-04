@@ -21,7 +21,7 @@ const rendered = spawnSync('php',['-r','$_SESSION=["company_id"=>"fixture"]; $ha
     path.join(root,'modules/events_content.php')],{encoding:'utf8',maxBuffer:3*1024*1024});
 assert.equal(rendered.status,0,rendered.stderr);
 const registrationStart = rendered.stdout.indexOf('<!-- Event Registrations Approval Tab -->');
-const registrationEnd = rendered.stdout.indexOf('<!-- Alle påmeldinger per arrangement -->',registrationStart);
+const registrationEnd = rendered.stdout.indexOf('<!-- Slutt på mottak:',registrationStart);
 assert.ok(registrationStart >= 0 && registrationEnd > registrationStart,'Real PHP pending-registration markup found');
 const markup = rendered.stdout.slice(registrationStart,registrationEnd);
 const functionStart = rendered.stdout.indexOf('async function loadPendingRegistrations()');

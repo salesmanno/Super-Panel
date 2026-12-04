@@ -1767,24 +1767,7 @@ try {
             </div>
         </div>
 
-        <!-- Alle påmeldinger per arrangement -->
-        <div class="card">
-            <div class="card-header bg-primary bg-opacity-10">
-                <h5 class="card-title mb-0">
-                    <i class="bi bi-list-ul me-2 text-primary"></i>Alle påmeldinger
-                </h5>
-            </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">Alle påmeldinger gruppert etter arrangement</p>
-                
-                <div id="all-registrations-container">
-                    <div class="text-center py-5">
-                        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-                        <span class="text-muted">Laster alle påmeldinger...</span>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <!-- Slutt på mottak: deltakerlister åpnes fra arrangementskortene. -->
     </div>
 </div>
 
@@ -6027,6 +6010,8 @@ async function rejectRegistration(registrationId) {
 async function loadAllRegistrations() {
     try {
         const container = document.getElementById('all-registrations-container');
+        // Compatibility for older callers; the duplicate reception view is retired.
+        if (!container) return;
         container.innerHTML = `
             <div class="text-center py-5">
                 <div class="spinner-border spinner-border-sm me-2" role="status"></div>
@@ -7590,7 +7575,6 @@ document.addEventListener('subtab-changed', function(event) {
             initEventWizard();
         } else if (event.detail.subtab === 'events-registrations') {
             loadPendingRegistrations();
-            loadAllRegistrations();
         } else if (event.detail.subtab === 'events-results') {
             loadEventsResults();
         }

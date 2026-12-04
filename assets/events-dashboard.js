@@ -195,7 +195,9 @@
                     <div class="events-event-facts">
                         <span><i class="bi bi-tag"></i><strong>${esc(regularPrice)}</strong>${memberRequired ? '<small>ordinær</small>' : ''}</span>
                         <span><i class="bi bi-person-check"></i>${esc(counts)}</span>
-                        <span><i class="bi bi-people"></i>${esc(capacityText)}</span>
+                        <span><i class="bi bi-people"></i>${esc(stateClass === 'past'
+                            ? (countsLoaded ? `${Number(event.checked_in_count) || 0} innsjekket` : 'Innsjekkingstall ikke lastet')
+                            : capacityText)}</span>
                     </div>
                     <div class="events-event-tags">
                         <span class="events-event-tag ${stateClass === 'active' ? 'is-live' : stateClass === 'past' ? 'is-past' : 'is-hidden'}">${stateClass === 'active' ? '<i class="bi bi-broadcast"></i>' : stateClass === 'past' ? '<i class="bi bi-clock-history"></i>' : '<i class="bi bi-eye-slash"></i>'}${stateText}</span>
@@ -424,10 +426,6 @@
         document.querySelectorAll('#pending-registrations-list tr[data-registration-id]').forEach(row => {
             row.hidden = !!selected && row.dataset.eventId !== selected;
         });
-        document.querySelectorAll('#all-registrations-container [data-event-id]').forEach(group => {
-            const card = group.closest('.accordion-item') || group;
-            card.hidden = !!selected && group.dataset.eventId !== selected;
-        });
     }
 
     function attachRegistrationFilter() {
@@ -443,7 +441,7 @@
         body?.prepend(control);
         control.querySelector('select')?.addEventListener('change',applyRegistrationFilter);
         state.registrationObserver = new MutationObserver(applyRegistrationFilter);
-        ['pending-registrations-list','all-registrations-container'].forEach(id => {
+        ['pending-registrations-list'].forEach(id => {
             const target = document.getElementById(id);
             if (target) state.registrationObserver.observe(target,{childList:true,subtree:true});
         });
@@ -486,7 +484,7 @@
         if (kind === 'requests' && !state.modalControls) attachRegistrationFilter();
         bootstrap.Modal.getOrCreateInstance(modal).show();
         if (shouldRefresh) {
-            if (kind === 'requests') { window.loadPendingRegistrations?.();window.loadAllRegistrations?.(); }
+            if (kind === 'requests') window.loadPendingRegistrations?.();
             else window.goBackToEventList?.();
         }
     }

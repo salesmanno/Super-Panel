@@ -154,6 +154,8 @@ const checks = `(async()=>{
  check(!card('event-4')&&!card('event-5'),'Default filter excludes hidden and past');
  select(document.getElementById('eventsDashboardStatus'),'all');await settle();
  check(card('event-4')&&card('event-5'),'Hidden/past retrievable through filter');
+ check(card('event-5').textContent.includes('3 påmeldt')&&card('event-5').textContent.includes('1 innsjekket'),
+   'Completed event keeps its historical registration and check-in counts on its card');
  const search=document.getElementById('eventsDashboardSearch');
  search.value='saved@example.test';search.dispatchEvent(new Event('input',{bubbles:true}));await settle();
  check(card('event-0')&&search.value==='','Autofill must not wipe inventory');
@@ -178,6 +180,9 @@ const checks = `(async()=>{
    'Space opens unified check-in from the focused event card');
  click(card('event-0').querySelector('.events-event-cover'));await settle();await settle();
  check(fixtureCheckinOpens.length===5,'Image area also opens unified check-in');
+ click(card('event-5').querySelector('.events-event-open'));await settle();
+ check(fixtureCheckinOpens.at(-1)==='event-5',
+   'Completed event still opens its own unified participant and check-in view');
  const cardOpensBeforeMenu=fixtureCheckinOpens.length;
  // Specific menu controls retain their own action.
  click(card('event-0').querySelector('[data-event-details]'));
@@ -260,6 +265,12 @@ const checks = `(async()=>{
  const overviewButton=document.querySelector('[data-open-overview="requests"]');
  click(overviewButton);await settle();
  check(document.querySelector('#eventsOverviewModalBody #events-registrations'),'Registrations reuse actual markup, no cloning');
+ check(!document.getElementById('all-registrations-container')
+   &&!document.getElementById('events-registrations').textContent.includes('Alle påmeldinger'),
+   'Reception contains pending requests only, without a duplicate all-registrations view');
+ await loadAllRegistrations();
+ check(!fixtureCalls.some(url=>url.includes('get_all_registrations.php')),
+   'Opening reception or calling an older refresh hook never fetches the retired duplicate list');
   check(document.querySelector('#pending-registrations-list [data-registration-action="approve"]'),'Authoritative approve action still present');
  select(document.getElementById('eventsRegistrationsEventFilter'),'event-1');await settle();
  check(document.querySelector('[data-registration-id="reg-0"]').hidden&&!document.querySelector('[data-registration-id="reg-1"]').hidden,'Pending registrations filtered by immutable event ID');
