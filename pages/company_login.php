@@ -132,6 +132,7 @@ if (isset($_GET['message'])) {
                 <button class="btn btn-primary btn-login w-100" type="submit" id="login-button">
                     <i class="bi bi-box-arrow-in-right me-2"></i>Logg inn
                 </button>
+                <p id="login-status" class="small mt-2 mb-0" role="status" hidden></p>
                 
                 <button type="button" class="forgot-password-link" id="toggle-mode">
                     Innloggingsproblemer?
@@ -239,29 +240,27 @@ if (isset($_GET['message'])) {
         }
         
         function checkDatabaseStatus() {
-            const loginButton = document.getElementById('login-button');
-            
-            fetch('/api/check_database_status.php')
+            // This probe is advisory. Only the authentication endpoint decides
+            // whether login can proceed; a failed probe must never lock users out.
+            const status = document.getElementById('login-status');
+            return fetch('/api/check_database_status.php', {cache: 'no-store'})
                 .then(response => response.json())
                 .then(data => {
                     if (data.status === 'connected') {
                         document.body.classList.remove('db-error');
-                        if (loginButton) {
-                            loginButton.disabled = false;
-                        }
+                        status.hidden = true;
+                        status.textContent = '';
                     } else {
                         document.body.classList.add('db-error');
-                        if (loginButton) {
-                            loginButton.disabled = true;
-                        }
+                        status.textContent = 'Databasesjekken meldte et problem. Du kan fortsatt prøve å logge inn.';
+                        status.hidden = false;
                     }
                 })
                 .catch(error => {
                     console.error('Database check failed:', error);
                     document.body.classList.add('db-error');
-                    if (loginButton) {
-                        loginButton.disabled = true;
-                    }
+                    status.textContent = 'Kunne ikke kontrollere forbindelsen. Du kan fortsatt prøve å logge inn.';
+                    status.hidden = false;
                 });
         }
         

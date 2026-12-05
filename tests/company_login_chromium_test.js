@@ -120,22 +120,22 @@ document.addEventListener('DOMContentLoaded',async()=>{
         check(testPosts[0].fields.email==='test@example.invalid'&&testPosts[0].fields.secret==='isolated-test','Recovery values retained');
 
         window.testDbStatus='disconnected';checkDatabaseStatus();await settle();
-        check(document.body.classList.contains('db-error')&&$('login-button').disabled,'Database outage blocks submit');
+        check(document.body.classList.contains('db-error')&&!$('login-button').disabled&&!$('login-status').hidden,'Database outage warns without blocking login');
         $('toggle-mode').click();
-        check($('login-button').disabled,'Mode toggle does not bypass database outage');
+        check(!$('login-button').disabled,'Recovery and login remain available during probe outage');
         check(visible('username-field')&&!visible('email-field'),'Return to login retained');
         check($('username').required&&$('password').required&&!$('email').required&&!$('secret').required,'Return restores required fields');
         check(document.activeElement===$('username'),'Login focus restored');
         $('username').value='isolated-test';$('password').value='not-a-real-password';
         $('login-button').click();
-        check(testPosts.length===1,'Disabled submit performs no submission');
+        check(testPosts.length===2&&testPosts[1].action==='/auth/company_auth.php','Probe outage permits server-validated login');
         window.testDbStatus='connected';checkDatabaseStatus();await settle();
-        check(!document.body.classList.contains('db-error')&&!$('login-button').disabled,'Reconnection restores submit');
+        check(!document.body.classList.contains('db-error')&&!$('login-button').disabled&&$('login-status').hidden,'Reconnection clears warning');
         $('login-form').requestSubmit($('login-button'));
-        check(testPosts.length===2&&testPosts[1].action==='/auth/company_auth.php','Login submit contract retained');
+        check(testPosts.length===3&&testPosts[2].action==='/auth/company_auth.php','Login submit contract retained');
         check(testPosts[1].fields.username==='isolated-test'&&testPosts[1].fields.password==='not-a-real-password','Login fields submitted');
         window.testDbReject=true;checkDatabaseStatus();await settle();
-        check($('login-button').disabled&&document.body.classList.contains('db-error'),'Network failure blocks submit');
+        check(!$('login-button').disabled&&document.body.classList.contains('db-error')&&!$('login-status').hidden,'Network failure warns without blocking submit');
 
         updateNewsDisplay({success:true,news:[]});
         check($('news-content').textContent.includes('Ingen nyheter tilgjengelig'),'Empty feed retained');
