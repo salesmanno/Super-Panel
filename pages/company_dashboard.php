@@ -412,6 +412,7 @@ try {
     </style>
     <link rel="stylesheet" href="../assets/dashboard-module-theme.css">
     <link rel="stylesheet" href="/assets/portal-overview.css">
+    <link rel="stylesheet" href="/assets/registration-notices.css?v=1">
 </head>
 <body class="<?= in_array($portalMode, ['wpreview','expwebpreview'], true) ? 'portal-wpreview' : '' ?><?= $portalMode === 'expwebpreview' ? ' portal-expwebpreview' : '' ?>" data-company-id="<?= htmlspecialchars((string)($_SESSION['company_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-admin-id="<?= htmlspecialchars((string)($_SESSION['tenant_admin_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
     <?php if (in_array($portalMode, ['wpreview','expwebpreview'], true)) include __DIR__ . '/../includes/portal_website_preview.php'; ?>
@@ -1867,7 +1868,7 @@ try {
         
     </script>
     <script src="/assets/portal-overview.js?v=20261020-1"></script>
-    <script src="/assets/tenant_notifications.js?v=20261020-2"></script>
+    <script src="/assets/tenant_notifications.js?v=20261205-1"></script>
     
     <?php include __DIR__ . '/../includes/norwegian_datetime_inputs.php'; ?>
     <?php include __DIR__ . '/../includes/toast_notification.php'; ?>

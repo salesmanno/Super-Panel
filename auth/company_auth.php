@@ -61,6 +61,7 @@ try {
             VALUES (?,?,?,?,NOW(),NOW(),1)')->execute([$id,session_id(),$_SERVER['REMOTE_ADDR']??null,$_SERVER['HTTP_USER_AGENT']??null]);
         if ($pending) {
             $_SESSION=['verified_company_user'=>$id,'session_id'=>session_id(),'db_type'=>'mysql',
+                'notice_previous_login'=>$a['last_login']??null,
                 'company_auth_version'=>1,'company_choice_expires'=>time()+1800,
                 'company_choice_csrf'=>bin2hex(random_bytes(32))];
         } else companyLoginComplete($a);

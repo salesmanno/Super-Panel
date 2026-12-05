@@ -44,7 +44,9 @@ if [[ "$ready" != 1 ]]; then
     cat "$TEMP_ROOT/mysql.log" >&2
     exit 1
 fi
-if [[ "${1:-}" == "--audit-improvements" ]]; then
+if [[ "${1:-}" == "--registration-notices" ]]; then
+    php "$ROOT/tests/registration_notices_mysql_test.php" "$ROOT" "$TEMP_ROOT"
+elif [[ "${1:-}" == "--audit-improvements" ]]; then
     php "$ROOT/tests/manual_event_participant_mysql_isolated_test.php" "$ROOT" "$TEMP_ROOT"
     php "$ROOT/tests/membership_renewals_mysql_test.php" "$ROOT" "$TEMP_ROOT"
     php "$ROOT/tests/tenant_audit_mysql_isolated_test.php" "$ROOT" "$TEMP_ROOT"

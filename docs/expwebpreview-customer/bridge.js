@@ -6,6 +6,22 @@
     const config = JSON.parse(node.textContent);
     let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
     let readingNews = false, canManageStaff = false, staffToolsInParent = false;
+    let noticeServices=[];
+    function syncNotices(){
+        const keys=new Set(noticeServices.map(s=>(s.module==='reservation'?'reservations':s.module)+':'+s.id));
+        document.querySelectorAll('[data-exp-type][data-exp-id]').forEach(card=>{
+            const type=card.dataset.expType==='reservation'?'reservations':card.dataset.expType;
+            const active=admin&&keys.has(type+':'+card.dataset.expId);
+            if(active){
+                card.setAttribute('data-exp-new-registrations','');
+            }else{
+                card.removeAttribute('data-exp-new-registrations');
+            }
+        });
+    }
+    const noticeStyle=document.createElement('style');
+    noticeStyle.textContent='[data-exp-new-registrations]{box-shadow:inset 0 0 0 9999px rgba(45,130,80,.09);outline:2px solid rgba(45,130,80,.24);outline-offset:2px}';
+    document.head.append(noticeStyle);
     const nativeFetch = window.fetch.bind(window);
     const path = () => location.pathname + location.search + location.hash;
     const page = () => document.documentElement.dataset.expPage || document.body?.dataset.expPage || 'home';
@@ -211,7 +227,13 @@
             staffToolsInParent=m.staffToolsInParent===true;
             if(!admin||!canEdit)editor?.cancel();
             syncFields();
+            syncNotices();
             reportStaffLayout();
+        }
+        if(m.type==='notices'&&Array.isArray(m.services)){
+            noticeServices=m.services.filter(s=>s&&typeof s.id==='string'&&s.id.length<=100
+                &&['events','rental','membership','sales','reservation','reservations'].includes(s.module)).slice(0,5000);
+            syncNotices();
         }
         if (m.type === 'read' && admin && m.objectType === 'news' && typeof m.id === 'string' && m.id.length <= 100) {
             const card = Array.from(document.querySelectorAll('[data-exp-type="news"][data-exp-id]'))
@@ -292,7 +314,7 @@
             new MutationObserver(()=>{
                 if(queued)return;
                 queued=true;
-                requestAnimationFrame(()=>{queued=false;syncFields();reportStaffLayout();});
+                requestAnimationFrame(()=>{queued=false;syncFields();syncNotices();reportStaffLayout();});
             }).observe(document.body,{childList:true,subtree:true});
         }
         if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',headerLayout())).observe(header());

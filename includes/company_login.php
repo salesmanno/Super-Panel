@@ -112,6 +112,7 @@ function companyLoginTouch(PDO $db): void {
 }
 
 function companyLoginComplete(array $a): void {
+    $noticePreviousLogin=$_SESSION['notice_previous_login']??$a['last_login']??null;
     $_SESSION = [
         'tenant_admin_id'=>(string)$a['id'], 'company_id'=>(string)$a['company_id'],
         'tenant_staff_id'=>$a['tenant_staff_id'], 'admin_role'=>$a['role'],
@@ -121,6 +122,7 @@ function companyLoginComplete(array $a): void {
         'company_name'=>$a['company_name'],'subdomain'=>$a['subdomain'],
         'session_id'=>session_id(),'logged_in_at'=>time(),'db_type'=>'mysql',
         'company_auth_version'=>1,'company_context'=>bin2hex(random_bytes(24)),
+        'notice_previous_login'=>$noticePreviousLogin,
     ];
 }
 

@@ -12,6 +12,11 @@
     const legacy = document.getElementById('exp-preview-legacy');
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
+    let noticeServices=[];
+    document.addEventListener('portal:notices',event=>{
+        noticeServices=Array.isArray(event.detail?.services)?event.detail.services:[];
+        if(ready)tell('notices',{services:noticeServices});
+    });
     let inlineDirty=false;
     const inlineRequests = new Map();
     let timeout, expiryTimer, reloadTimer, lastLocation = '/', lastPage = 'home', pendingRefresh = false;
@@ -239,6 +244,8 @@
             frame.removeAttribute('aria-hidden');
             document.body.classList.add('exp-is-ready');
             enable(!disabled);
+            tell('notices',{services:noticeServices});
+            document.dispatchEvent(new CustomEvent('exp-preview:ready'));
             notifyLoginRender('ready');
             if (pendingRefresh) refresh();
             else if (createdDestination) {

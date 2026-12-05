@@ -1,0 +1,148 @@
+// Disposable HTTP fixture; actual notification client, stylesheet and existing toast implementation.
+const fs=require('node:fs'),http=require('node:http');
+const browser=require('./chromium_fixture');
+let rows=[],receipts=new Map(),acks=[],decisions=[],failAck=false,failDecision=false;
+const stamp='2026-03-01 15:30:00';
+function reset(){
+    acks=[];decisions=[];failAck=false;failDecision=false;
+    rows=[
+        {resource_id:'pending',source_type:'event_registration',status:'pending',can_decide:true,payment_status:'unpaid'},
+        {resource_id:'paid',source_type:'event_registration',status:'approved',can_decide:false,payment_status:'paid'},
+        ...Array.from({length:30},(_,i)=>({resource_id:'extra-'+i,source_type:'event_ticket',status:'approved',can_decide:false,payment_status:'paid'})),
+        {resource_id:'rental-row',module:'rental',service:'rental-1',source_type:'rental_request',status:'pending',can_decide:true,payment_status:'unpaid'},
+        {resource_id:'booking-row',module:'reservation',service:'service-1',source_type:'service_booking',status:'pending',can_decide:true,payment_status:'unpaid'},
+        {resource_id:'member',module:'membership',service:'plan-1',source_type:'membership',status:'active',can_decide:false,payment_status:'paid'}
+    ].map(row=>({module:'events',service:'event-1',customer_name:'Test Kunde',email:'test@example.invalid',phone:'12345678',created_at:stamp,quantity:1,...row}));
+    receipts=new Map();
+}
+const server=http.createServer(async(req,res)=>{
+    let raw='';for await(const chunk of req)raw+=chunk;
+    const url=new URL(req.url,'http://fixture.invalid'),body=raw?JSON.parse(raw):null;
+    const json=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
+    if(url.pathname==='/favicon.ico'){res.writeHead(204);res.end();return;}
+    if(url.pathname==='/test'){
+        if(body.action==='review')reset();
+        if(body.action==='incoming')rows.push({...rows[0],resource_id:'incoming'});
+        if(body.action==='failAck')failAck=true;
+        if(body.action==='failDecision')failDecision=true;
+        json({success:true,acks,decisions});return;
+    }
+    if(url.pathname==='/api/notice_feed.php'){
+        if(body){
+            if(failAck){failAck=false;json({success:false,message:'Kvittering feilet.'},500);return;}
+            acks.push(body.receipts);
+            const ids=body.receipts.flatMap(key=>receipts.get(key)||[]);
+            rows=rows.filter(row=>!ids.includes(row.resource_id));
+            json({success:true});return;
+        }
+        const module=url.searchParams.get('module'),service=url.searchParams.get('service_id');
+        if(module){
+            const selected=rows.filter(r=>r.module===module&&r.service===service).map(row=>{
+                const receipt='row:'+row.resource_id;receipts.set(receipt,[row.resource_id]);
+                return {...row,receipt};
+            });
+            const receipt='batch:'+Date.now()+':'+Math.random();
+            receipts.set(receipt,selected.map(row=>row.resource_id));
+            json({success:true,csrf_token:'fixture-csrf',decision_tokens:{rental:'rental-token',service:'service-token'},
+                details:{rows:selected,receipt,snapshot:'fixture-snapshot',next_offset:selected.length,more:false}});return;
+        }
+        const groups=new Map();
+        for(const row of rows){
+            const key=row.module+row.service;
+            if(!groups.has(key))groups.set(key,{module_key:row.module,service_id:row.service,
+                title:row.module==='events'?'Arrangement <img src=x onerror=alert(1)>':row.module,count:0,newest:stamp});
+            groups.get(key).count++;
+        }
+        json({success:true,csrf_token:'fixture-csrf',services:[...groups.values()]});return;
+    }
+    if(url.pathname==='/api/get_rental_schedule.php'){json({success:true,requests:[{id:'rental-row',decision_version:'version'}]});return;}
+    if(['/api/approve_registration.php','/api/reject_registration.php','/api/update_rental_schedule.php','/api/services/respond_booking.php'].includes(url.pathname)){
+        if(failDecision){failDecision=false;json({success:false,message:'Behandlingen feilet.'},409);return;}
+        decisions.push({path:url.pathname,body});json({success:true});return;
+    }
+    if(url.pathname.startsWith('/assets/')){
+        res.setHeader('Content-Type',url.pathname.endsWith('.css')?'text/css':'text/javascript');
+        res.end(fs.readFileSync('.'+url.pathname));return;
+    }
+    reset();
+    res.setHeader('Content-Type','text/html; charset=utf-8');
+    res.end(`<!doctype html><html lang="no"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <link rel="stylesheet" href="/assets/registration-notices.css"><style>body{font-family:system-ui;background:#edf2ee;margin:16px}.module-tabs{display:none}#tenant-notifications{max-width:600px}.po-notice-card{position:relative;padding:12px;margin:8px 0}.po-notice-dismiss{position:absolute;right:0;top:0}</style>
+        <body class="${url.searchParams.get('mode')==='legacy'?'':'portal-expwebpreview exp-is-ready'}">
+        <h1>Registreringer</h1><div class="module-tabs">${['events','membership','rental','reservation'].map(m=>`<button data-module="${m}"></button>`).join('')}</div>
+        <span id="po-notice-count"></span><div id="tenant-notifications"></div>
+        ${fs.readFileSync('includes/toast_notification.php','utf8')}
+        <script>window.PortalOverview={tab:key=>document.querySelector('[data-module="'+key+'"]')};window.noticeBroadcasts=[];document.addEventListener('portal:notices',e=>noticeBroadcasts.push(e.detail));</script>
+        <script src="/assets/tenant_notifications.js"></script></body></html>`);
+});
+const checks=`(async()=>{
+    const check=(ok,message)=>{if(!ok)throw new Error(message);};
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await wait(30);}throw new Error('Wait timed out');};
+    const test=async action=>(await fetch('/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})).json();
+    check(!document.querySelector('dialog[open]'),'Notifications must not automatically open a list');
+    check(document.querySelectorAll('.toast-notification').length>0,'Existing toast system announces registrations');
+    if(document.body.classList.contains('portal-expwebpreview')){
+        const toastBounds=document.querySelector('.toast-notification-container').getBoundingClientRect();
+        check(toastBounds.left>=0&&toastBounds.right<=innerWidth,'Toast stays within mobile viewport above island');
+    }
+    check(!document.querySelector('#tenant-notifications img'),'Service names are text, not executable HTML');
+    check(noticeBroadcasts.at(-1).services.find(s=>s.id==='event-1')?.count===32,'Unread services broadcast for highlight bridge');
+    await TenantNotifications.openService('events','event-1');
+    let dialog=document.querySelector('dialog[open]');
+    check(dialog&&dialog.querySelectorAll('.rn-entry').length===32,'Only the selected service opens with every returned row');
+    check(dialog.querySelectorAll('.rn-actions').length===1,'Only pending unpaid row has approval/rejection');
+    check(dialog.querySelector('[data-notice-resource="paid"] .is-paid'),'Payment status shown as read-only');
+    check(!dialog.querySelector('[data-notice-resource="member"]'),'No other service data in this window');
+    let bounds=dialog.getBoundingClientRect(),save=dialog.querySelector('.rn-ack').getBoundingClientRect();
+    check(bounds.left>=-1&&bounds.right<=innerWidth+1&&save.bottom<=innerHeight,'Modal and acknowledgement fit viewport');
+    check(dialog.querySelector('.rn-body').scrollHeight>dialog.querySelector('.rn-body').clientHeight,'Long list scrolls inside fixed modal');
+    dialog.querySelector('.rn-body').scrollTop=99999;
+    check(dialog.querySelector('.rn-ack').getBoundingClientRect().bottom<=innerHeight,'Acknowledgement stays reachable while scrolling');
+    const oldToastCount=document.querySelectorAll('.toast-notification').length;
+    await test('incoming');await TenantNotifications.check();
+    await until(()=>document.querySelectorAll('.toast-notification').length>oldToastCount);
+    check(dialog.querySelectorAll('.rn-entry').length===32,'Toast announces live arrivals without changing the open list snapshot');
+    dialog.querySelector('.rn-ack').click();
+    await until(()=>!document.querySelector('dialog[open]'));await TenantNotifications.check();
+    await until(()=>TenantNotifications.snapshot().find(s=>s.service_id==='event-1')?.count===1);
+    check(TenantNotifications.snapshot().find(s=>s.service_id==='event-1')?.count===1,'Incoming entry survives acknowledging open snapshot');
+    check(TenantNotifications.snapshot().find(s=>s.service_id==='plan-1')?.count===1,'Another service remains unread');
+    await TenantNotifications.openService('events','event-1');
+    await test('failDecision');document.querySelector('dialog[open] .rn-approve').click();
+    await until(()=>document.querySelector('dialog[open] .rn-error')?.textContent.includes('Behandlingen feilet'));
+    check(document.querySelector('dialog[open]')&&!document.querySelector('dialog[open] .rn-approve').disabled,'Failed decision keeps usable list open');
+    document.querySelector('dialog[open] .rn-reject').click();
+    await until(()=>!document.querySelector('dialog[open]'));
+    let state=await test('state');
+    check(state.decisions.at(-1).path==='/api/reject_registration.php','Event rejection calls real domain endpoint contract');
+    await TenantNotifications.check();
+    await TenantNotifications.openService('rental','rental-1');
+    document.querySelector('dialog[open] .rn-approve').click();
+    await until(()=>!document.querySelector('dialog[open]'));
+    state=await test('state');
+    check(state.decisions.at(-1).body.expected_version==='version'&&state.decisions.at(-1).body.csrf_token==='rental-token','Rental uses fresh request version and existing CSRF');
+    await TenantNotifications.check();
+    await TenantNotifications.openService('reservations','service-1');
+    document.querySelector('dialog[open] .rn-approve').click();await until(()=>!document.querySelector('dialog[open]'));
+    state=await test('state');
+    check(state.decisions.at(-1).path==='/api/services/respond_booking.php'&&state.decisions.at(-1).body.action==='approve','Free booking uses existing response/email flow: '+JSON.stringify(state.decisions));
+    await TenantNotifications.check();
+    await TenantNotifications.openService('membership','plan-1');
+    await test('failAck');document.querySelector('dialog[open] .rn-ack').click();
+    await until(()=>document.querySelector('dialog[open] .rn-error')?.textContent.includes('Kvittering feilet'));
+    check(document.querySelector('dialog[open]')&&!document.querySelector('dialog[open] .rn-ack').disabled,'Failed acknowledgement retains list and retry');
+    document.querySelector('dialog[open] .rn-ack').click();await until(()=>!document.querySelector('dialog[open]'));
+    await TenantNotifications.check();await until(()=>TenantNotifications.snapshot().length===0);
+    check(TenantNotifications.snapshot().length===0,'Unread indicators clear after successful review');
+    await test('review');await TenantNotifications.check();
+    await until(()=>TenantNotifications.snapshot().find(s=>s.service_id==='event-1')?.count===32);
+    await TenantNotifications.openService('events','event-1');
+    return {passed:true,width:innerWidth,legacy:!document.body.classList.contains('portal-expwebpreview'),checks:'toast, selected list, pending/paid, mobile scroll, fresh approvals, scoped acknowledgement, incoming preservation, errors'};
+})()`;
+(async()=>{
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    await browser(origin,checks,[1280,390,320],{height:700});
+    await browser(origin+'/?mode=legacy',checks,[390],{height:700});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

@@ -186,7 +186,7 @@
         workspace.showTemporary(article, `Se på · ${item.name}`);
     }
     let serviceView = null, serviceNavigating = false;
-    const serviceActionLabels = {read:'Se på',edit:'Rediger',fields:'Skjemafelt',benefits:'Fordeler',payments:'Betalingsmetoder'};
+    const serviceActionLabels = {read:'Se på',notices:'Se mer',edit:'Rediger',fields:'Skjemafelt',benefits:'Fordeler',payments:'Betalingsmetoder'};
     function serviceActions(item) {
         const actions = ['read','edit'];
         if (['events','rental','membership','sales','services','reservation','reservations'].includes(item.module) && window.EntityFormFields?.mount) actions.push('fields');
@@ -270,6 +270,7 @@
     async function openService(item, action) {
         if (serviceNavigating) return;
         if (!item || !canOpen(item.module)) { say('Du har ikke tilgang til denne tjenesten.'); return; }
+        if(action==='notices')return window.TenantNotifications.openService(item.module,item.source_id);
         serviceNavigating = true;
         const previous = serviceView;
         previous?.surface?.querySelectorAll('.pwp-service-navigation button,.pwp-service-navigation select')
@@ -737,6 +738,7 @@
                 }
                 const item = data.products.find(item => item.module === type && String(item.source_id) === String(id));
                 if (!item || !modules.has(item.module)) throw new Error('Tjenesten er ikke tilgjengelig med dine modultilganger.');
+                if(mode==='notices')return window.TenantNotifications.openService(type,id);
                 return openService(item, mode);
             },
             setPage(next) {

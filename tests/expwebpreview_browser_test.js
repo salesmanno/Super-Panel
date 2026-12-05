@@ -145,7 +145,7 @@ const customer=https.createServer(tls,(req,res)=>{
       if(event.data.testCommand==='address')document.querySelector('[aria-label="Endre adresse på kartet"]').click();
       if(event.data.testCommand==='type-address'){for(const input of document.querySelectorAll('[aria-label="Adresse på kartet"] input')){input.value=event.data.values[input.name];input.dispatchEvent(new Event('input',{bubbles:true}));}}
       if(event.data.testCommand==='save-address')document.querySelector('[aria-label="Adresse på kartet"] button').click();
-      if(event.data.testCommand==='report')parent.postMessage({testState:{path:location.pathname+location.search+location.hash,scroll:scrollY,editing:document.querySelector('[data-exp-edit="about"]').hasAttribute('contenteditable'),addressFields:document.querySelectorAll('[aria-label="Adresse på kartet"] input').length,editStatus:document.querySelector('[aria-label="Adresse på kartet"] [role="status"]')?.textContent}},'${portalOrigin}');
+      if(event.data.testCommand==='report')parent.postMessage({testState:{noticeCount:document.querySelectorAll('[data-exp-new-registrations]').length,path:location.pathname+location.search+location.hash,scroll:scrollY,editing:document.querySelector('[data-exp-edit="about"]').hasAttribute('contenteditable'),addressFields:document.querySelectorAll('[aria-label="Adresse på kartet"] input').length,editStatus:document.querySelector('[aria-label="Adresse på kartet"] [role="status"]')?.textContent}},'${portalOrigin}');
     });
     </script>`;
     if(slowPages>0){slowPages--;setTimeout(()=>res.end(responseBody),350);}
@@ -178,6 +178,18 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'admin',enabled:true},'${customerOrigin}');
         // Drive the real bridge via a fixture-only command listener, not DOM access across origins.
         const command=(type,extra={})=>frame.contentWindow.postMessage({testCommand:type,...extra},'${customerOrigin}');
+        const reportNotices=async()=>{window.testState=null;command('report');await wait(()=>!!window.testState);return window.testState.noticeCount;};
+        document.dispatchEvent(new CustomEvent('portal:notices',{detail:{services:[{module:'events',id:'event-1',count:2}]}}));
+        await wait(async()=>await reportNotices()===1);
+        check(await reportNotices()===1,'Actual customer card gets subtle registration marker through trusted bridge');
+        frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'wrong-channel',type:'notices',services:[]},'${customerOrigin}');
+        check(await reportNotices()===1,'Wrong channel cannot remove unread highlights');
+        frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'admin',enabled:false},'${customerOrigin}');
+        await wait(async()=>await reportNotices()===0);
+        frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'admin',enabled:true},'${customerOrigin}');
+        await wait(async()=>await reportNotices()===1);
+        document.dispatchEvent(new CustomEvent('portal:notices',{detail:{services:[]}}));
+        await wait(async()=>await reportNotices()===0);
         command('resize',{height:196,light:true});
         await wait(()=>Math.abs(railHeight()-196)<1);
         check(getComputedStyle(rail).backgroundColor==='rgb(243, 229, 200)'
@@ -274,10 +286,10 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         await wait(async()=> (await metrics()).loads===initial.loads+1);
         await wait(()=>document.body.classList.contains('exp-is-ready') && document.getElementById('exp-preview-loading').hidden);
         check((await metrics()).tracked===0,'customer interaction and reload do not count');
-        command('report');
-        await wait(()=>window.testState);
-        check(testState.path.includes('/story?sort=new')&&testState.path.endsWith('#anchor'),'same path query hash');
-        check(Math.abs(testState.scroll-420)<20,'scroll restored');
+        window.testState=null;command('report');await wait(()=>!!window.testState);
+        const reloadedState=window.testState;
+        check(reloadedState.path.includes('/story?sort=new')&&reloadedState.path.endsWith('#anchor'),'same path query hash');
+        check(Math.abs(reloadedState.scroll-420)<20,'scroll restored');
         const selectionCount=selections.length;
         window.dispatchEvent(new MessageEvent('message',{origin:'https://evil.test',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'select',objectType:'events',id:'event-evil'}}));
         await new Promise(r=>setTimeout(r,100));
