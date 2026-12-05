@@ -14,6 +14,22 @@
     const editor = window.ExpPreviewInlineEditor?.(post);
     const header = () => document.querySelector('[data-exp-header],#site-header,header.site-header,body > header') || document.querySelector('header');
     const headerHeight = () => header()?.getBoundingClientRect().height || 0;
+    function headerLayout() {
+        const node = header();
+        if (!node) return {headerHeight:0};
+        const style = getComputedStyle(node);
+        let background = style.backgroundColor, parent = node.parentElement;
+        while (background === 'rgba(0, 0, 0, 0)' && parent) {
+            background = getComputedStyle(parent).backgroundColor;
+            parent = parent.parentElement;
+        }
+        const nav = node.querySelector('nav a,nav button,a,button');
+        const text = nav ? getComputedStyle(nav) : style;
+        return {headerHeight:headerHeight(),headerStyle:{
+            background:background === 'rgba(0, 0, 0, 0)' ? '#ffffff' : background,
+            color:text.color,fontFamily:text.fontFamily,borderRadius:style.borderBottomLeftRadius
+        }};
+    }
     const fieldButtons = new Map();
     function syncFields(){
         for(const card of document.querySelectorAll('[data-exp-type="staff"][data-exp-id]')){
@@ -279,8 +295,8 @@
                 requestAnimationFrame(()=>{queued=false;syncFields();reportStaffLayout();});
             }).observe(document.body,{childList:true,subtree:true});
         }
-        if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',{headerHeight:headerHeight()})).observe(header());
-        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,headerHeight:headerHeight()});
+        if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',headerLayout())).observe(header());
+        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,...headerLayout()});
     },{once:true});
     setTimeout(()=>{ post('error',{message:'Preview-tillatelsen er utløpt. Koble til på nytt fra portalen.'}); },Math.max(0,config.expiresAt*1000-Date.now()));
 })();

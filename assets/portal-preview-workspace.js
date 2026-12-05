@@ -194,7 +194,8 @@
     function mountAdminModule(key, title, host) {
         const element = activate(key);
         if (!element) return false;
-        const links = tabsFor(key);
+        const links = tabsFor(key).filter(link => key !== 'membership'
+            || link.getAttribute('href') !== '#membership-benefits');
         mount(element, host);
         const nav = document.createElement('nav');
         nav.className = 'pwp-surface-tabs';

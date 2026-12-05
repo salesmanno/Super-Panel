@@ -12,6 +12,15 @@
     if (!animation) return;
     const status = document.getElementById('company-render-status');
     const fallback = document.getElementById('company-render-fallback');
+    const startedAt = performance.now();
+    const progressFill = document.querySelector('.progress-bar-fill');
+    // The customer renderer, not optional module preloads, now owns readiness.
+    // Keep the indicator indeterminate rather than inventing a percentage.
+    if (progressFill) {
+        progressFill.style.width = '100%';
+        progressFill.style.opacity = '.45';
+        progressFill.parentElement?.setAttribute('aria-label', 'Åpner nettsiden');
+    }
     const frame = document.createElement('iframe');
     frame.id = 'company-render-frame';
     frame.title = 'Bedriftsportal';
@@ -34,7 +43,8 @@
         shown = true;
         clearTimeout(timeout);
         const progress = document.querySelector('.progress-bar-fill');
-        if (progress) progress.style.width = '100%';
+        if (progress) { progress.style.width = '100%'; progress.style.opacity = '1'; }
+        performance.measure?.('exp-preview:login-ready', {start:startedAt, end:performance.now()});
         const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const duration = reduced ? 0 : 420;
         animation.style.position = 'relative';

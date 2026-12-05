@@ -6,9 +6,13 @@ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',di
     '-days','1','-subj','/CN=127.0.0.1'],{stdio:'ignore'});
 const tls={key:fs.readFileSync(dir+'/key.pem'),cert:fs.readFileSync(dir+'/cert.pem')};
 const channel='a'.repeat(48), token='b'.repeat(64);
-let portalOrigin,customerOrigin,loads=0,tracked=0;
+let portalOrigin,customerOrigin,loads=0,tracked=0,slowPages=0;
 let profile={about_us:'Om klubben',address_street:'Testveien 1',address_zip:'4000',address_city:'Stavanger',address_country:'Norge'};
-const css=fs.readFileSync('assets/portal-website-preview.css','utf8')+fs.readFileSync('assets/portal-admin-header.css','utf8')+fs.readFileSync('assets/expwebpreview.css','utf8');
+const css=['portal-website-preview','portal-preview-settings','portal-admin-header','portal-admin-workspace','expwebpreview']
+    .map(name=>fs.readFileSync('assets/'+name+'.css','utf8')).join('\n');
+const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"company"=>["name"=>"Testbedrift"]]; include "includes/portal_preview_control_room.php";'],{encoding:'utf8'})
+    .replace('<a href="/auth/logout.php"', ['Memberships','Events','Rental','E-post','Økonomi','Sales','Services']
+        .map(name=>'<button type="button">'+name+'</button>').join('')+'<a href="/auth/logout.php"');
 const controller=fs.readFileSync('assets/expwebpreview.js','utf8');
 // The deployed customer bridge waits for layout frames before announcing ready.
 // A display:none iframe cannot finish that handshake reliably.
@@ -17,6 +21,9 @@ const bridge=fs.readFileSync('docs/expwebpreview-customer/bridge.js','utf8')
 const inlineEditor=fs.readFileSync('docs/expwebpreview-customer/inline-editor.js','utf8');
 const contentClient=fs.readFileSync('assets/portal-preview-content.js','utf8');
 const portal=https.createServer(tls,(req,res)=>{
+    if(req.url==='/api/test-slow-refresh'){
+        slowPages=2;res.setHeader('Content-Type','application/json');res.end('{"success":true}');return;
+    }
     if(req.url==='/api/portal_preview_content.php'){
         res.setHeader('Content-Type','application/json');
         if(req.method==='POST'){
@@ -47,11 +54,11 @@ const portal=https.createServer(tls,(req,res)=>{
     <div id="exp-preview-stage"><iframe id="exp-preview-frame" name="exp-preview-frame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" hidden></iframe>
     <section id="exp-preview-loading" role="status"><div class="exp-loader-mark"><span></span><span></span><span></span></div>
     <p class="exp-eyebrow">EKTE KUNDESIDE · FORHÅNDSVISNING</p><h1 id="exp-preview-heading"></h1><p id="exp-preview-status"></p><button id="exp-preview-retry" hidden>Prøv igjen</button><a id="exp-preview-legacy" href="/pages/company_dashboard.php?portal_view=legacy" target="_top" hidden>Åpne i legacy</a></section></div>
-    <div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">＋ Ny</button><button id="exp-preview-disable">Disable</button></div>
+    ${header}<div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">＋ Ny</button><button id="exp-preview-disable">Disable</button></div>
     <button id="exp-preview-enable">Enable ↗</button><div id="exp-preview-badge"><span></span><span id="exp-preview-state"></span></div>
     <button id="exp-preview-website-settings" hidden>Nettstedsinnstillinger</button><div id="exp-preview-staff-tools"></div>
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
-    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,can_manage_company:true,modules:[],company:{header_bg_color:'#294f87'}})}</script>
+    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,can_manage_company:true,modules:[],company:{header_bg_color:'#294f87',header_text_color:'#ffffff'}})}</script>
     </section><script>
     window.staffOpened=[];window.settingsOpened=[];window.PortalStaff={open:id=>staffOpened.push(id)};
     window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true,showTemporary:()=>true,settings:async(key)=>settingsOpened.push(key)};
@@ -86,7 +93,7 @@ const customer=https.createServer(tls,(req,res)=>{
     loads++;
     const config={channel,portalOrigin,expiresAt:Math.floor(Date.now()/1000)+1200,trackingSuppressed:true,writesBlocked:true};
     res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
-    res.end(`<!doctype html><html data-exp-page="${new URL(req.url,customerOrigin).searchParams.get('_exp_page')==='about'?'about':'services'}"><meta name="viewport" content="width=device-width">
+    const responseBody=`<!doctype html><html data-exp-page="${new URL(req.url,customerOrigin).searchParams.get('_exp_page')==='about'?'about':'services'}"><meta name="viewport" content="width=device-width">
     <script id="exp-customer-context" type="application/json">${JSON.stringify(config)}</script><script>${inlineEditor}</script><script>${bridge}</script>
     <style>body{margin:0;background:#dfedf9;color:#16364d;font-family:system-ui}header{background:#294f87;color:white;padding:45px 30px}nav{padding:20px;background:white}
     main{padding:35px;max-width:1000px;margin:auto}article{display:flex;gap:22px;padding:25px;border:1px solid #b4c8db;background:#ffffff6b;border-radius:12px;margin-bottom:18px}h1{font-size:30px}article strong{font-size:22px}article .image{width:100px;height:100px;background:#294f8720;border-radius:8px}button{border:0;padding:12px 18px;background:#294f87;color:white;border-radius:6px}a{color:#294f87}</style>
@@ -122,7 +129,16 @@ const customer=https.createServer(tls,(req,res)=>{
       if(event.data.testCommand==='staff')document.querySelector('[data-exp-type="staff"]').scrollIntoView({block:'center'});
       if(event.data.testCommand==='logo')document.querySelector('[data-exp-logo]').click();
       if(event.data.testCommand==='wheel'){scrollTo(0,0);dispatchEvent(new WheelEvent('wheel',{deltaY:-30}));}
-      if(event.data.testCommand==='resize')document.querySelector('header').style.height='128px';
+      if(event.data.testCommand==='resize'){
+        const header=document.querySelector('header');
+        header.style.height=(event.data.height||128)+'px';
+        if(event.data.light){
+          header.style.backgroundColor='#f3e5c8';
+          header.style.fontFamily='Georgia, serif';
+          header.querySelector('button').style.color='#182f2d';
+          header.querySelector('button').style.fontFamily='inherit';
+        }
+      }
       if(event.data.testCommand==='about')document.querySelector('[data-exp-edit="about"]').click();
       if(event.data.testCommand==='type-about'){const node=document.querySelector('[data-exp-edit="about"]');node.textContent=event.data.value;node.dispatchEvent(new Event('input',{bubbles:true}));}
       if(event.data.testCommand==='save-about')document.querySelector('[aria-label="Rediger Om oss"] button').click();
@@ -131,7 +147,9 @@ const customer=https.createServer(tls,(req,res)=>{
       if(event.data.testCommand==='save-address')document.querySelector('[aria-label="Adresse på kartet"] button').click();
       if(event.data.testCommand==='report')parent.postMessage({testState:{path:location.pathname+location.search+location.hash,scroll:scrollY,editing:document.querySelector('[data-exp-edit="about"]').hasAttribute('contenteditable'),addressFields:document.querySelectorAll('[aria-label="Adresse på kartet"] input').length,editStatus:document.querySelector('[aria-label="Adresse på kartet"] [role="status"]')?.textContent}},'${portalOrigin}');
     });
-    </script>`);
+    </script>`;
+    if(slowPages>0){slowPages--;setTimeout(()=>res.end(responseBody),350);}
+    else res.end(responseBody);
 });
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve('https://127.0.0.1:'+server.address().port)));
 (async()=>{
@@ -141,6 +159,14 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         const check=(ok,message)=>{if(!ok)throw Error(message);};
         const frame=document.getElementById('exp-preview-frame');
         await wait(()=>document.body.classList.contains('exp-is-ready'));
+        const rail=document.querySelector('#pwp-control-room > .pwp-control-inner');
+        const railHeight=()=>rail.getBoundingClientRect().height;
+        check(Math.abs(railHeight()-96)<1,'Admin rail inherits measured descendant header height, not a body-level fallback');
+        check(getComputedStyle(rail).backgroundColor==='rgb(41, 79, 135)','Admin rail uses actual customer background');
+        check(!getComputedStyle(rail).backgroundImage.includes('gradient'),'No unrelated blue gradient on themed admin rail');
+        const stats=PortalPreviewDiagnostics.snapshot();
+        check(stats.stages.some(s=>s.stage==='connection')&&stats.stages.some(s=>s.stage==='customer'),
+            'Connection and customer readiness timings are measured separately');
         check(window.layoutWaitCovered,'layout frames run behind the loader while interaction stays blocked');
         check(!frame.inert&&!frame.hasAttribute('aria-hidden'),'confirmed preview becomes accessible');
         check(previewTimeouts.includes(75000)&&!previewTimeouts.includes(20000),'portal allows the customer 50-second content gate to settle');
@@ -152,6 +178,19 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         frame.contentWindow.postMessage({scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'admin',enabled:true},'${customerOrigin}');
         // Drive the real bridge via a fixture-only command listener, not DOM access across origins.
         const command=(type,extra={})=>frame.contentWindow.postMessage({testCommand:type,...extra},'${customerOrigin}');
+        command('resize',{height:196,light:true});
+        await wait(()=>Math.abs(railHeight()-196)<1);
+        check(getComputedStyle(rail).backgroundColor==='rgb(243, 229, 200)'
+            &&getComputedStyle(rail).color==='rgb(24, 47, 45)'
+            &&getComputedStyle(rail).fontFamily.includes('Georgia'),'Live header style follows a light customer theme');
+        check(getComputedStyle(rail.querySelector('#pwp-admin-links button')).color==='rgb(24, 47, 45)',
+            'Actual admin buttons override older white-on-blue styling on light themes');
+        command('resize',{height:36});
+        await wait(()=>Math.abs(railHeight()-44)<1);
+        check([...rail.querySelectorAll('button,a')].every(node=>node.getBoundingClientRect().height>=44),
+            'Small customer header retains safe touch controls: '+JSON.stringify([...rail.querySelectorAll('button,a')]
+                .map(node=>({label:node.textContent,height:node.getBoundingClientRect().height,display:getComputedStyle(node).display}))));
+        command('resize',{height:96});await wait(()=>Math.abs(railHeight()-96)<1);
         // Re-assert the actual portal permissions after the fixture's generic message above.
         document.dispatchEvent(new CustomEvent('exp-preview:mode',{detail:{mode:'edit'}}));
         await wait(()=>!document.getElementById('exp-preview-website-settings').hidden);
@@ -273,10 +312,42 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         document.dispatchEvent(new CustomEvent('exp-preview:page',{detail:{page:'about'}}));
         await wait(async()=>{command('report');return window.testState?.path.includes('_exp_page=about')&&window.testState.path.endsWith('#map')});
         check(currentPage==='about','explicit about navigation remains on the real about page');
+        const beforeSlow=await metrics();
+        await fetch('/api/test-slow-refresh',{method:'POST'});
+        await fetch('/api/change',{method:'POST'});
+        await wait(()=>PortalPreviewDiagnostics.snapshot().refreshing);
+        const loading=document.getElementById('exp-preview-loading');
+        check(loading.classList.contains('is-refreshing')&&!frame.hidden&&frame.inert,
+            'Reload keeps real rendering visible but blocks stale customer interaction');
+        check(loading.getBoundingClientRect().height<100&&getComputedStyle(loading).pointerEvents==='none',
+            'Background update uses a compact status, never the full-page first-load cover');
+        await Promise.all([fetch('/api/change',{method:'POST'}),fetch('/api/change',{method:'POST'})]);
+        await wait(async()=> (await metrics()).loads===beforeSlow.loads+2&&!PortalPreviewDiagnostics.snapshot().refreshing);
+        check((await metrics()).loads===beforeSlow.loads+2,'Changes during an in-flight update coalesce into one follow-up reload');
+        check(loading.hidden&&document.getElementById('exp-preview-stage').getAttribute('aria-busy')==='false',
+            'Busy state clears after confirmed update');
+        check(PortalPreviewDiagnostics.snapshot().stages.some(s=>s.stage==='refresh'&&s.durationMs>=300),
+            'Measured refresh timings include the controlled slow customer response');
+        check((await metrics()).tracked===0,'Slow and queued reloads still suppress counting');
+        const previewRoot=document.getElementById('portal-website-preview');
+        const oldBackground=previewRoot.style.getPropertyValue('--exp-header-bg');
+        window.dispatchEvent(new MessageEvent('message',{origin:'https://evil.test',source:frame.contentWindow,
+            data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'layout',headerHeight:299,
+                headerStyle:{background:'red',fontFamily:'evil'}}}));
+        check(previewRoot.style.getPropertyValue('--exp-header-bg')===oldBackground,
+            'An untrusted origin cannot restyle the admin header');
+        window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,
+            data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'layout',headerHeight:-1,
+                headerStyle:{background:'url(https://evil.test/pixel)',fontFamily:'x; color:red'}}}));
+        check(previewRoot.style.getPropertyValue('--exp-header-bg')===oldBackground,
+            'Even trusted messages cannot inject arbitrary CSS values');
         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'error',message:'Fixture connection failed'}}));
         check(!document.getElementById('exp-preview-legacy').hidden,'connection failure offers legacy');
         check(document.getElementById('exp-preview-legacy').target==='_top','legacy opens outside loading wrapper');
-        return {passed:true,width:innerWidth,checks:'cross-origin renderer, logo/scroll header, dynamic height, inline text/address save and errors, Disable/Enable, reload/scroll preservation, no counting, forged origin'};
+        check(getComputedStyle(loading).backgroundColor==='rgb(41, 79, 135)'
+            &&getComputedStyle(document.getElementById('exp-preview-heading')).color==='rgb(255, 255, 255)',
+            'Error surface retains a readable themed background and foreground');
+        return {passed:true,width:innerWidth,timings:PortalPreviewDiagnostics.snapshot().stages,checks:'cross-origin renderer, themed measured header, inline editing, coalesced background reload, no counting, forged origin'};
     })()`;
-    await browser(portalOrigin,checks,[1280,390],{outputDir:dir,ignoreCertificateErrors:true});
+    await browser(portalOrigin,checks,[1280,390,320],{outputDir:dir,ignoreCertificateErrors:true});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{portal.close();customer.close();});

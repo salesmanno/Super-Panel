@@ -15,7 +15,52 @@
     let inlineDirty=false;
     const inlineRequests = new Map();
     let timeout, expiryTimer, reloadTimer, lastLocation = '/', lastPage = 'home', pendingRefresh = false;
+    let refreshing = false, everReady = false;
     let createdDestination = null;
+    const timings = [], startedAt = performance.now();
+    let stageStartedAt = startedAt, stageName = 'connection';
+    let reloads = 0;
+    function finishStage(outcome) {
+        if (!stageName) return;
+        const now = performance.now();
+        const entry = {stage:stageName, outcome, durationMs:Math.round(now-stageStartedAt)};
+        timings.push(entry);
+        if (timings.length > 20) timings.shift();
+        performance.measure?.(`exp-preview:${stageName}`, {start:stageStartedAt, end:now});
+        performance.clearMeasures?.(`exp-preview:${stageName}`);
+        stageStartedAt = now;
+        stageName = null;
+    }
+    // Local duration/count diagnostics only: no tokens, URLs or customer data.
+    window.PortalPreviewDiagnostics = {snapshot:() => ({
+        elapsedMs:Math.round(performance.now()-startedAt), ready, refreshing, reloads,
+        stages:timings.map(entry=>({...entry}))
+    })};
+    function applyHeaderTheme(theme = {}) {
+        const safeColor = value => typeof value === 'string' && value.length <= 80
+            && !/[;{}]|url|var\(|expression/i.test(value) && CSS.supports('color', value);
+        for (const [key, variable] of Object.entries({
+            background:'--exp-header-bg',color:'--exp-header-text',accent:'--exp-accent'
+        })) {
+            if (safeColor(theme[key])) root.style.setProperty(variable, theme[key]);
+        }
+        if (typeof theme.fontFamily === 'string' && /^[a-zA-Z0-9 ,'"_-]{1,150}$/.test(theme.fontFamily)) {
+            root.style.setProperty('--exp-header-font', theme.fontFamily);
+        }
+        if (typeof theme.borderRadius === 'string' && /^\d{1,2}(?:\.\d{1,2})?px$/.test(theme.borderRadius)) {
+            root.style.setProperty('--exp-header-radius', theme.borderRadius);
+        }
+    }
+    const company = data.company || {};
+    applyHeaderTheme({background:company.header_bg_color, color:company.header_text_color,
+        fontFamily:company.font_family, accent:company.primary_color, borderRadius:company.border_radius});
+    if (/^\d{2,3}(?:px)?$/.test(String(company.header_height || ''))) {
+        const height = parseFloat(company.header_height);
+        if (height >= 24 && height <= 480) root.style.setProperty('--pwp-preview-header-height', `${height}px`);
+    }
+    function busy(value) {
+        document.getElementById('exp-preview-stage')?.setAttribute('aria-busy', String(value));
+    }
     const nativeFetch = window.fetch.bind(window);
     root.querySelector('.pwp-account')?.remove();
     const brand = data.company?.header_bg_color;
@@ -73,12 +118,17 @@
         frame.contentWindow.postMessage({scope:'salesman-exp-preview', version:1, channel:connection.channel, type, ...detail}, connection.origin);
     }
     function fail(message) {
-        clearTimeout(timeout); ready = false;
+        clearTimeout(timeout); clearTimeout(reloadTimer);
+        finishStage('error');
+        ready = false; refreshing = false; pendingRefresh = false;
+        busy(false);
         staffAnchors=[];syncAdminTools();
         document.body.classList.remove('exp-is-ready');
         frame.hidden = true;
         loading.hidden = false;
+        loading.classList.remove('is-refreshing');
         loading.classList.add('is-error');
+        loading.dataset.expLoadStage = 'error';
         heading.textContent = 'Nettsiden er ikke klar for preview';
         status.textContent = message;
         retry.hidden = false;
@@ -86,7 +136,7 @@
         badge.textContent = disabled ? 'Kundevisning' : 'Admin';
         notifyLoginRender('error');
     }
-    function wait(message) {
+    function wait(message, background = false) {
         clearTimeout(timeout);
         staffAnchors=[];syncAdminTools();
         // Keep layout/animation frames running while the opaque loader covers
@@ -95,8 +145,11 @@
         frame.inert = true;
         frame.setAttribute('aria-hidden', 'true');
         loading.hidden = false; loading.classList.remove('is-error');
-        heading.textContent = 'Henter den faktiske nettsiden';
+        loading.classList.toggle('is-refreshing', background);
+        loading.dataset.expLoadStage = background ? 'refreshing' : connection ? 'loading' : 'connecting';
+        heading.textContent = background ? 'Oppdaterer nettsiden' : 'Åpner nettsiden';
         status.textContent = message;
+        busy(true);
         retry.hidden = true;
         if (legacy) legacy.hidden = true;
         // The customer's content gate may wait 50s, in addition to verification
@@ -106,6 +159,11 @@
     async function start() {
         if (starting) return;
         starting = true; ready = false;
+        refreshing = false; everReady = false;
+        clearTimeout(reloadTimer);
+        connection = null;
+        clearTimeout(expiryTimer);
+        stageName = 'connection'; stageStartedAt = performance.now();
         inlineRequests.clear();inlineDirty=false;
         wait('Bekrefter bedrift og oppretter en sikker forbindelse.');
         try {
@@ -121,6 +179,8 @@
                 throw new Error('Ugyldig kundesideadresse.');
             }
             connection = result;
+            finishStage('ready');
+            stageName = 'customer';
             clearTimeout(expiryTimer);
             expiryTimer = setTimeout(() => fail('Forhåndsvisningstillatelsen har utløpt. Trykk Prøv igjen for å fornye den.'), Math.max(0, result.expires_at * 1000 - Date.now()));
             const form = document.createElement('form');
@@ -132,7 +192,7 @@
             document.body.appendChild(form);
             form.submit(); form.remove();
             // Never navigate to the ordinary home page as a fallback.
-            wait('Venter på kundesidens bekreftelse. Ingen vanlig, tellende visning åpnes som reserve.');
+            wait('Laster innhold og bekrefter trygg forhåndsvisning.');
         } catch (error) { fail(error.message); }
         finally { starting = false; }
     }
@@ -154,9 +214,12 @@
         pendingRefresh = true;
         clearTimeout(reloadTimer);
         reloadTimer = setTimeout(() => {
-            if (!ready || !pendingRefresh) return;
+            if (!ready || refreshing || !pendingRefresh) return;
             pendingRefresh = false;
-            wait('Endringene er lagret. Oppdaterer samme side og beholder posisjonen din.');
+            refreshing = true;
+            reloads++;
+            stageName = 'refresh'; stageStartedAt = performance.now();
+            wait('Lagret · oppdaterer nettsiden …', everReady);
             tell('reload');
         }, 450);
     }
@@ -166,8 +229,12 @@
             || !m || m.scope !== 'salesman-exp-preview' || m.version !== 1 || m.channel !== connection.channel) return;
         if (m.type === 'ready') {
             if (m.trackingSuppressed !== true || m.writesBlocked !== true) { fail('Kundesiden bekreftet ikke nødvendige preview-sperrer.'); return; }
+            finishStage('ready');
+            refreshing = false; everReady = true;
             clearTimeout(timeout); ready = true;
             loading.hidden = true; frame.hidden = false;
+            loading.classList.remove('is-refreshing');
+            busy(false);
             frame.inert = false;
             frame.removeAttribute('aria-hidden');
             document.body.classList.add('exp-is-ready');
@@ -194,6 +261,13 @@
         if(m.type==='reload-deferred'&&ready){
             clearTimeout(timeout);
             loading.hidden=true;
+            refreshing=false;
+            frame.inert=false;
+            frame.removeAttribute('aria-hidden');
+            busy(false);
+            finishStage('deferred');
+            // The bridge requests a refresh again when its inline editor closes.
+            pendingRefresh=false;
         }
         if (['pull-top','displayAdminHeader'].includes(m.type) && !disabled) {
             if (window.PortalAdminHeader) window.PortalAdminHeader.open();
@@ -201,6 +275,9 @@
         }
         if (['ready','layout'].includes(m.type) && Number.isFinite(m.headerHeight) && m.headerHeight >= 24 && m.headerHeight <= 480) {
             root.style.setProperty('--pwp-preview-header-height', `${m.headerHeight}px`);
+        }
+        if (['ready','layout'].includes(m.type) && m.headerStyle && typeof m.headerStyle === 'object') {
+            applyHeaderTheme(m.headerStyle);
         }
         if (m.type==='staff-layout' && Array.isArray(m.anchors) && m.anchors.length<=100) {
             staffAnchors=m.anchors.filter(a=>a&&typeof a.id==='string'&&a.id.length<=100
@@ -303,7 +380,7 @@
             root.dataset.page = event.detail.page;
             const destination={page:event.detail.page};
             if (event.detail.objectId) destination.objectId=String(event.detail.objectId);
-            if (event.detail.objectId && (pendingRefresh || !ready)) createdDestination=destination;
+            if (pendingRefresh || refreshing || !ready) createdDestination=destination;
             else if (ready) tell('navigate',destination);
         }
     });

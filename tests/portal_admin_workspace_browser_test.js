@@ -103,6 +103,13 @@ const checks=`(async()=>{
  assert(membership.scrollTop===120,'Membership scroll lost');
  assert(lastSubtab==='#reservations-overview','Reopening module reset its selected subtab');
  const memberNav=membership.querySelector('.pwp-surface-tabs');
+ assert(!memberNav.querySelector('[data-pwp-subtab="membership-benefits"]'),
+   'Membership benefits must not appear in expwebpreview navigation');
+ showSubTabContent('membership','membership-benefits');
+ assert(getComputedStyle(document.getElementById('membership-members')).display!=='none'
+   &&getComputedStyle(document.getElementById('membership-benefits')).display==='none'
+   &&localStorage.getItem('salesman_active_subtab_membership')==='membership-members',
+   'Old programmatic benefits navigation must return to members, not a missing or hidden view');
  assert(getComputedStyle(memberNav).flexWrap==='nowrap','Subnavigation wraps into several rows above the content');
  if(innerWidth<=390)assert(memberNav.scrollWidth>memberNav.clientWidth,'Mobile overflow fixture does not exercise scrolling navigation');
  memberNav.querySelector('[data-pwp-subtab="membership-overview"]').click();await tick();

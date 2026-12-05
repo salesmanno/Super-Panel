@@ -59,3 +59,131 @@
 .exp-is-disabled #portal-website-preview > .pwp-account { display:none; }
 @keyframes exp-preview-pulse { 0%,100% { transform:scaleY(.6); } 50% { transform:scaleY(1); } }
 @media (prefers-reduced-motion:reduce) { .exp-loader-mark span { animation:none; } }
+
+/* Customer-themed loading states for the embedded exp preview only. */
+.portal-expwebpreview #exp-preview-stage {
+    background:var(--pwp-body-bg,#f1f4f2);
+}
+.portal-expwebpreview #exp-preview-frame { background:var(--pwp-body-bg,#f1f4f2); }
+.portal-expwebpreview #exp-preview-loading {
+    box-sizing:border-box;
+    background:var(--exp-header-bg,var(--pwp-header,#f1f4f2));
+    color:var(--exp-header-text,var(--pwp-ink,#263b45));
+    font-family:var(--exp-header-font,var(--pwp-font,system-ui,sans-serif));
+}
+.portal-expwebpreview #exp-preview-loading h1 {
+    color:var(--exp-header-text,var(--pwp-ink,#263b45));
+    font-family:var(--exp-header-font,var(--pwp-font,system-ui,sans-serif));
+    font-weight:650;
+    letter-spacing:-.025em;
+}
+.portal-expwebpreview #exp-preview-status {
+    color:color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 80%,var(--exp-header-bg,var(--pwp-header,#f1f4f2)));
+    font-family:var(--exp-header-font,var(--pwp-font,system-ui,sans-serif));
+}
+.portal-expwebpreview .exp-eyebrow {
+    color:color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 76%,var(--exp-header-bg,var(--pwp-header,#f1f4f2)));
+    font-family:var(--exp-header-font,var(--pwp-font,system-ui,sans-serif));
+}
+.portal-expwebpreview .exp-loader-mark { gap:6px; height:42px; }
+.portal-expwebpreview .exp-loader-mark span {
+    width:8px;
+    height:22px;
+    border-radius:var(--exp-header-radius,var(--pwp-radius,4px));
+    background:var(--exp-header-text,var(--pwp-ink,#263b45));
+    animation:exp-preview-pulse 1.5s ease-in-out infinite;
+}
+.portal-expwebpreview .exp-loader-mark span:nth-child(2) { height:34px; opacity:.68; }
+.portal-expwebpreview .exp-loader-mark span:nth-child(3) { opacity:.42; }
+.portal-expwebpreview #exp-preview-retry {
+    min-height:44px;
+    border:1px solid var(--exp-header-text,var(--pwp-ink,#263b45));
+    border-radius:var(--exp-header-radius,var(--pwp-radius,8px));
+    padding:11px 20px;
+    color:var(--exp-header-bg,var(--pwp-header,#f1f4f2));
+    background:var(--exp-header-text,var(--pwp-ink,#263b45));
+    font:700 13px/1.3 var(--exp-header-font,var(--pwp-font,system-ui,sans-serif));
+}
+.portal-expwebpreview #exp-preview-retry:hover {
+    background:color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 86%,var(--exp-accent,#547f72));
+}
+.portal-expwebpreview #exp-preview-legacy {
+    color:var(--exp-header-text,var(--pwp-ink,#263b45));
+    font-family:var(--exp-header-font,var(--pwp-font,system-ui,sans-serif));
+}
+.portal-expwebpreview #exp-preview-legacy:focus-visible,
+.portal-expwebpreview #exp-preview-retry:focus-visible {
+    outline:3px solid var(--exp-accent,#547f72);
+    outline-offset:3px;
+}
+.portal-expwebpreview #exp-preview-loading[data-exp-load-stage="connecting"] .exp-loader-mark span,
+.portal-expwebpreview #exp-preview-loading[data-exp-load-stage="loading"] .exp-loader-mark span {
+    animation-duration:1.5s;
+}
+.portal-expwebpreview #exp-preview-loading[data-exp-load-stage="error"] .exp-loader-mark span,
+.portal-expwebpreview #exp-preview-loading.is-error .exp-loader-mark span {
+    height:8px;
+    animation:none;
+    background:var(--exp-accent,#9a6841);
+}
+.portal-expwebpreview #exp-preview-loading.is-error {
+    pointer-events:auto;
+    background:var(--exp-header-bg,var(--pwp-header,#f1f4f2));
+}
+.portal-expwebpreview #exp-preview-loading.is-refreshing {
+    inset:calc(var(--portal-exp-header-height,max(44px,var(--pwp-preview-header-height,var(--pwp-header-height,80px)))) + 12px) auto auto 50%;
+    width:min(440px,calc(100vw - 28px));
+    min-height:0;
+    padding:11px 14px;
+    flex-direction:row;
+    justify-content:flex-start;
+    gap:11px;
+    transform:translateX(-50%);
+    border:1px solid color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 16%,transparent);
+    border-radius:var(--exp-header-radius,var(--pwp-radius,10px));
+    color:var(--exp-header-text,var(--pwp-ink,#263b45));
+    background:var(--exp-header-bg,var(--pwp-header,#f1f4f2));
+    box-shadow:0 8px 24px color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 14%,transparent);
+    text-align:left;
+    pointer-events:none;
+}
+.portal-expwebpreview #exp-preview-loading.is-refreshing .exp-loader-mark {
+    flex:0 0 auto;
+    height:24px;
+    gap:4px;
+}
+.portal-expwebpreview #exp-preview-loading.is-refreshing .exp-loader-mark span {
+    width:5px;
+    height:13px;
+}
+.portal-expwebpreview #exp-preview-loading.is-refreshing .exp-loader-mark span:nth-child(2) { height:21px; }
+.portal-expwebpreview #exp-preview-loading.is-refreshing .exp-eyebrow,
+.portal-expwebpreview #exp-preview-loading.is-refreshing h1,
+.portal-expwebpreview #exp-preview-loading.is-refreshing #exp-preview-retry,
+.portal-expwebpreview #exp-preview-loading.is-refreshing #exp-preview-legacy { display:none; }
+.portal-expwebpreview #exp-preview-loading.is-refreshing #exp-preview-status {
+    max-width:none;
+    margin:0;
+    color:var(--exp-header-text,var(--pwp-ink,#263b45));
+    font-size:13px;
+    line-height:1.4;
+}
+.portal-expwebpreview #exp-preview-loading.is-refreshing[data-exp-load-stage="refreshing"] { opacity:.98; }
+.portal-expwebpreview #exp-preview-notice {
+    border-color:color-mix(in srgb,var(--exp-accent,#9a6841) 45%,transparent);
+    border-radius:var(--exp-header-radius,var(--pwp-radius,8px));
+    color:var(--exp-header-text,var(--pwp-ink,#263b45));
+    background:var(--exp-header-bg,var(--pwp-header,#f1f4f2));
+    font-family:var(--exp-header-font,var(--pwp-font,system-ui,sans-serif));
+}
+@media(max-width:600px) {
+    .portal-expwebpreview #exp-preview-loading { padding:20px; }
+    .portal-expwebpreview #exp-preview-loading.is-refreshing {
+        top:calc(var(--portal-exp-header-height,max(44px,var(--pwp-preview-header-height,var(--pwp-header-height,80px)))) + 8px);
+        width:calc(100vw - 20px);
+        padding:10px 12px;
+    }
+}
+@media(prefers-reduced-motion:reduce) {
+    .portal-expwebpreview .exp-loader-mark span { animation:none; }
+}

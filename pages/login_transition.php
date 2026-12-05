@@ -348,9 +348,15 @@ try {
             doRedirect();
         }
 
-        const hardTimeout = setTimeout(doRedirect, 6000);
-
-        preloadData().then(() => clearTimeout(hardTimeout));
+        if (renderDuringTransition) {
+            // The live dashboard already loads its own authorized module data.
+            // Parallel preloading here fetched the same endpoints a second time
+            // and could hold the finished renderer behind optional module APIs.
+            doRedirect();
+        } else {
+            const hardTimeout = setTimeout(doRedirect, 6000);
+            preloadData().then(() => clearTimeout(hardTimeout));
+        }
     </script>
     <?php if ($renderDuringTransition): ?>
     <script src="/assets/expwebpreview-transition.js?v=<?= filemtime(__DIR__.'/../assets/expwebpreview-transition.js') ?>"></script>

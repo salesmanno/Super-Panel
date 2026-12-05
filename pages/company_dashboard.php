@@ -578,9 +578,11 @@ try {
                 <li class="nav-item">
                     <a class="nav-link active" href="#membership-plans">Dine medlemskapsplaner</a>
                 </li>
+                <?php if ($portalMode !== 'expwebpreview'): ?>
                 <li class="nav-item">
                     <a class="nav-link" href="#membership-benefits">Fordeler</a>
                 </li>
+                <?php endif; ?>
                 <li class="nav-item">
                     <a class="nav-link" href="#membership-members">Medlemmer</a>
                 </li>
@@ -1350,6 +1352,11 @@ try {
                 
                 // Sjekk om det finnes en lagret subtab for denne modulen
                 let savedSubtab = localStorage.getItem(STORAGE_KEY_SUBTAB + '_' + moduleSlug);
+                if (document.body.classList.contains('portal-expwebpreview') && moduleSlug === 'membership'
+                    && savedSubtab === 'membership-benefits') {
+                    savedSubtab = 'membership-members';
+                    localStorage.setItem(STORAGE_KEY_SUBTAB + '_membership', savedSubtab);
+                }
                 if (moduleSlug === 'events' && !['events-dashboard', 'events-results'].includes(savedSubtab)) {
                     savedSubtab = 'events-dashboard';
                     localStorage.setItem(STORAGE_KEY_SUBTAB + '_events', savedSubtab);
@@ -1380,6 +1387,11 @@ try {
         }
         
         function showSubTabContent(moduleSlug, targetId) {
+            if (document.body.classList.contains('portal-expwebpreview')
+                && moduleSlug === 'membership' && targetId === 'membership-benefits') {
+                targetId = 'membership-members';
+                localStorage.setItem('salesman_active_subtab_membership', targetId);
+            }
             const moduleContent = document.getElementById('content-' + moduleSlug);
             if (!moduleContent) return;
             

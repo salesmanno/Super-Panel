@@ -3,7 +3,12 @@ $controlName = trim((string)($adminName ?? 'Bruker')) ?: 'Bruker';
 ?>
 <section id="pwp-control-room" class="pwp-control-room" aria-label="Administrasjonsheader" aria-hidden="true" inert>
     <div class="pwp-control-inner">
-        <div class="pwp-control-eyebrow"><span aria-hidden="true"></span> KONTROLLROM <span>·</span> <span id="pwp-control-company"><?= htmlspecialchars((string)($previewData['company']['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+        <div class="pwp-control-eyebrow"><span aria-hidden="true"></span><?php if (empty($previewData['experimental'])): ?> KONTROLLROM <span>·</span><?php endif; ?>
+            <?php $controlLogo = (string)($previewData['company']['img_url'] ?? '');
+            if (!empty($previewData['experimental']) && preg_match('~^https?://~i', $controlLogo)): ?>
+                <img class="pwp-control-logo" src="<?= htmlspecialchars($controlLogo, ENT_QUOTES, 'UTF-8') ?>" alt="">
+            <?php endif; ?>
+            <span id="pwp-control-company"><?= htmlspecialchars((string)($previewData['company']['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
             <button type="button" data-pwp-admin-close aria-label="Lukk administrasjonsheader">×</button>
         </div>
         <nav id="pwp-admin-links" aria-label="Administrasjonsområder">
