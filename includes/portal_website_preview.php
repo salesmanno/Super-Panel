@@ -56,9 +56,6 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
         <button type="button" data-pwp-island-step="-1" aria-label="Forrige handlinger">‹</button>
         <button type="button" data-pwp-mode="read" aria-pressed="true">Se på</button>
         <button type="button" data-pwp-mode="edit" aria-pressed="false">Rediger</button>
-        <?php if ($previewData['experimental']): ?>
-        <button type="button" data-pwp-mode="notices" aria-pressed="false" hidden>Se mer</button>
-        <?php endif; ?>
         <?php if (in_array('membership', $previewKeys, true)): ?>
         <button type="button" data-pwp-mode="benefits" aria-pressed="false" hidden>Fordeler</button>
         <?php endif; ?>

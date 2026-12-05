@@ -52,7 +52,7 @@ window.TenantNotifications = (() => {
                 const card=node('article',undefined,'po-notice-card');
                 const open=button('','po-notice-open',()=>openService(service));
                 open.append(node('small',names[service.module_key]||service.module_key),
-                    node('strong',service.title),node('span',`${service.count} nye · Se mer →`));
+                    node('strong',service.title),node('span',`${service.count} nye · Se på →`));
                 const dismiss=button('×','po-notice-dismiss',()=>dismissService(service,dismiss));
                 dismiss.setAttribute('aria-label',`Kvitter ut nye registreringer for ${service.title}`);
                 card.append(open,dismiss);target.append(card);
@@ -74,7 +74,7 @@ window.TenantNotifications = (() => {
         if(visible&&count&&key!==toastKey&&!quietNext&&window.toast?.show){
             const service=services[0];
             let manuallyClosed=false;
-            const safe=String(`${service.title}: ${service.count} nye registreringer. ${document.body.classList.contains('portal-expwebpreview')?'Velg «Se mer» i øya og trykk på tjenesten.':'Åpne varslene for å se mer.'}`)
+            const safe=String(`${service.title}: ${service.count} nye registreringer. ${document.body.classList.contains('portal-expwebpreview')?'Velg «Se på» i øya og trykk på tjenesten.':'Åpne varslene for å se mer.'}`)
                 .replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             const id=window.toast.show('Nye registreringer',safe,'info',{duration:9000,onClose:()=>{
             if(manuallyClosed)dismissService(service,{disabled:false});
@@ -108,7 +108,7 @@ window.TenantNotifications = (() => {
         }catch(error){showError(error.message);}
         finally{delete card.dataset.busy;card.querySelectorAll('button').forEach(b=>b.disabled=false);}
     }
-    function makeDialog(service) {
+    function makeDialog(service, options = {}) {
         const dialog=node('dialog',undefined,'registration-notices');
         dialog.id='registration-notices';dialog.setAttribute('aria-labelledby','registration-notices-title');
         const header=node('header',undefined,'rn-header');
@@ -122,6 +122,16 @@ window.TenantNotifications = (() => {
         const footer=node('footer',undefined,'rn-footer');
         const ack=button('Jeg er oppdatert','rn-ack',()=>acknowledgeView(view));
         ack.disabled=true;
+        if (options.openAll) {
+            const all=button('Vis alle','rn-more',async()=>{
+                if(view.acting)return;
+                // Switching to the complete overview does not acknowledge unread entries.
+                dialog.close();
+                try { await options.openAll(); }
+                catch(error) { window.toast?.quickError?.('Kunne ikke åpne oversikten',error.message); }
+            });
+            footer.append(all);
+        }
         footer.append(error,ack);dialog.append(header,body,footer);document.body.append(dialog);
         const view={dialog,body,error,ack,close,service,receipts:[],offset:0,more:false,loading:false,acting:false};
         dialog.addEventListener('cancel',event=>{if(view.acting)event.preventDefault();});
@@ -231,13 +241,13 @@ window.TenantNotifications = (() => {
             }else view.error.textContent=error.message;
         }finally{lock(view,false);}
     }
-    async function openService(serviceOrModule,id) {
+    async function openService(serviceOrModule,id,options = {}) {
         const module=serviceOrModule==='reservations'?'reservation':serviceOrModule;
         const service=typeof serviceOrModule==='object'?serviceOrModule:services.find(s=>s.module_key===module&&String(s.service_id)===String(id));
         if(!service){window.toast?.quickInfo?.('Registreringer','Ingen nye registreringer for denne tjenesten.');return;}
         if(active?.acting&&active.dialog.open)return;
         active?.dialog.close();
-        const view=makeDialog(service);active=view;await loadPage(view);
+        const view=makeDialog(service,options);active=view;await loadPage(view);
     }
     async function dismissService(service,trigger) {
         trigger.disabled=true;

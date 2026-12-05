@@ -7,7 +7,7 @@
 - Uleste registreringer overlever sideoppdatering og ny innlogging. Lesestatus er per bruker, bedrift og tjeneste.
 - Eksisterende toast-system gir beskjed ved innlogging og nye registreringer underveis, med kontroll hvert 10. sekund. Toasten åpner ingen liste automatisk. Automatisk lukking av toast kvitterer ikke ut noe.
 - Andre eksisterende transportvarsler, som betaling mottatt og kansellering, beholdes med sin tidligere behandlingsflyt. Gamle registreringsflagg brukes ikke som ekstra kopier av den nye registreringsoversikten.
-- I expwebpreview: velg **Se mer** i øya, trykk på tjenesten i den faktiske previewen, og få listen for akkurat denne tjenesten. Berørte tjenestekort markeres diskret grønt i Admin-modus.
+- I expwebpreview: velg **Se på** i øya og trykk på tjenesten i den faktiske previewen. Nye registreringer vises først når de finnes, med **Vis alle** for hele tjenesteoversikten uten kvittering. Uten nye registreringer åpnes vanlig oversikt direkte. Det finnes ikke et eget «Se mer»-øyvalg. Berørte tjenestekort markeres diskret grønt i Admin-modus.
 - I legacy: åpne en tjeneste fra varseloversikten.
 - Betalte/godkjente registreringer vises uten godkjenningsknapper. Ventende arrangementspåmeldinger og utleieforespørsler bruker eksisterende godkjenning/avslag. Gratis timebestillinger bruker eksisterende svarflyt, inkludert dens e-postregler.
 - Vellykket behandling kvitterer **bare den behandlede registreringen** og lukker vinduet. Andre registreringer forblir uleste.

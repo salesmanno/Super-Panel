@@ -137,6 +137,16 @@ const checks=`(async()=>{
     check(TenantNotifications.snapshot().length===0,'Unread indicators clear after successful review');
     await test('review');await TenantNotifications.check();
     await until(()=>TenantNotifications.snapshot().find(s=>s.service_id==='event-1')?.count===32);
+    let allOpened=false;
+    const acksBeforeAll=(await test('state')).acks.length;
+    await TenantNotifications.openService('events','event-1',{openAll:()=>{allOpened=true;}});
+    const completeBounds=document.querySelector('dialog[open] .rn-footer .rn-more').getBoundingClientRect();
+    const acknowledgementBounds=document.querySelector('dialog[open] .rn-ack').getBoundingClientRect();
+    check(completeBounds.left>=0&&completeBounds.right<=innerWidth&&acknowledgementBounds.bottom<=innerHeight,'Vis alle and acknowledgement stay reachable on mobile');
+    document.querySelector('dialog[open] .rn-footer .rn-more').click();
+    await until(()=>allOpened&&!document.querySelector('dialog[open]'));
+    check((await test('state')).acks.length===acksBeforeAll,'Vis alle must not acknowledge unread registrations');
+    check(TenantNotifications.snapshot().find(s=>s.service_id==='event-1')?.count===32,'Vis alle preserves unread state');
     await TenantNotifications.openService('events','event-1');
     return {passed:true,width:innerWidth,legacy:!document.body.classList.contains('portal-expwebpreview'),checks:'toast, selected list, pending/paid, mobile scroll, fresh approvals, scoped acknowledgement, incoming preservation, errors'};
 })()`;

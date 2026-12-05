@@ -186,7 +186,7 @@
         workspace.showTemporary(article, `Se på · ${item.name}`);
     }
     let serviceView = null, serviceNavigating = false;
-    const serviceActionLabels = {read:'Se på',notices:'Se mer',edit:'Rediger',fields:'Skjemafelt',benefits:'Fordeler',payments:'Betalingsmetoder'};
+    const serviceActionLabels = {read:'Se på',edit:'Rediger',fields:'Skjemafelt',benefits:'Fordeler',payments:'Betalingsmetoder'};
     function serviceActions(item) {
         const actions = ['read','edit'];
         if (['events','rental','membership','sales','services','reservation','reservations'].includes(item.module) && window.EntityFormFields?.mount) actions.push('fields');
@@ -267,10 +267,21 @@
             navigate(actions[(index+Number(button.dataset.serviceStep)+actions.length)%actions.length]);
         });
     }
-    async function openService(item, action) {
+    async function openService(item, action, allRegistrations = false) {
         if (serviceNavigating) return;
         if (!item || !canOpen(item.module)) { say('Du har ikke tilgang til denne tjenesten.'); return; }
-        if(action==='notices')return window.TenantNotifications.openService(item.module,item.source_id);
+        const noticeModule = item.module === 'reservations' ? 'reservation' : item.module;
+        const hasNewRegistrations = data.experimental && action === 'read' && !allRegistrations
+            && window.TenantNotifications?.snapshot().some(service =>
+                service.module_key === noticeModule && String(service.service_id) === String(item.source_id));
+        if (hasNewRegistrations) {
+            if (!await closeServiceView()) return;
+            serviceView?.cleanup?.();
+            serviceView = null;
+            return window.TenantNotifications.openService(item.module,item.source_id,{
+                openAll:()=>openService(item,'read',true)
+            });
+        }
         serviceNavigating = true;
         const previous = serviceView;
         previous?.surface?.querySelectorAll('.pwp-service-navigation button,.pwp-service-navigation select')
@@ -737,7 +748,6 @@
                 }
                 const item = data.products.find(item => item.module === type && String(item.source_id) === String(id));
                 if (!item || !modules.has(item.module)) throw new Error('Tjenesten er ikke tilgjengelig med dine modultilganger.');
-                if(mode==='notices')return window.TenantNotifications.openService(type,id);
                 return openService(item, mode);
             },
             setPage(next) {

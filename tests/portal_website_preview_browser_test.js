@@ -249,6 +249,24 @@ const checks = `(async()=>{
   assert(document.querySelector('#pwp-dialog-body').textContent.includes('Fordeler offer-rental'),'Island Benefits must edit the selected live rental product');
   assert(document.querySelector('.pwp-service-navigation').textContent.includes('Fordeler'),'Selected service must allow navigation to Benefits');
   document.getElementById('pwp-dialog-close').click();
+  assert(!document.querySelector('[data-pwp-mode="notices"]'),'New registrations must not introduce a duplicate island mode');
+  let noticeOpening;
+  let unread=[{module_key:'rental',service_id:'rental-one',count:1}];
+  window.TenantNotifications={
+    snapshot:()=>unread,
+    openService:async(module,id,options)=>{noticeOpening={module,id,options};}
+  };
+  document.querySelector('[data-pwp-mode="read"]').click();
+  await PortalLivePreview.open('rental','rental-one');
+  assert(noticeOpening?.module==='rental'&&noticeOpening.id==='rental-one','Se på must open the selected service new registrations');
+  await noticeOpening.options.openAll();
+  assert(document.getElementById('pwp-dialog').open,'Vis alle must retain access to the complete service overview');
+  document.getElementById('pwp-dialog-close').click();
+  unread=[];
+  noticeOpening=null;
+  await PortalLivePreview.open('rental','rental-one');
+  assert(!noticeOpening&&document.getElementById('pwp-dialog').open,'Without unread registrations Se på must open the normal overview');
+  document.getElementById('pwp-dialog-close').click();
   document.querySelector('[data-pwp-page="about"]').click();
   assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','about navigation must stay on real customer page');
   PortalLivePreview.leaveSettings('about');
