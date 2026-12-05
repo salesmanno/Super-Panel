@@ -10,7 +10,7 @@ let portalOrigin,customerOrigin,loads=0,tracked=0,slowPages=0;
 let profile={about_us:'Om klubben',address_street:'Testveien 1',address_zip:'4000',address_city:'Stavanger',address_country:'Norge'};
 const css=['portal-website-preview','portal-preview-settings','portal-admin-header','portal-admin-workspace','expwebpreview']
     .map(name=>fs.readFileSync('assets/'+name+'.css','utf8')).join('\n');
-const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"company"=>["name"=>"Testbedrift"]]; include "includes/portal_preview_control_room.php";'],{encoding:'utf8'})
+const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"can_manage_company"=>true,"company"=>["name"=>"Testbedrift"]]; include "includes/portal_preview_control_room.php";'],{encoding:'utf8'})
     .replace('<a href="/auth/logout.php"', ['Memberships','Events','Rental','E-post','Økonomi','Sales','Services']
         .map(name=>'<button type="button">'+name+'</button>').join('')+'<a href="/auth/logout.php"');
 const controller=fs.readFileSync('assets/expwebpreview.js','utf8');
@@ -197,6 +197,9 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         await wait(async()=>await reportNotices()===0);
         command('resize',{height:196,light:true});
         await wait(()=>Math.abs(railHeight()-196)<1);
+        const logoutStyle=getComputedStyle(document.querySelector('#pwp-admin-links a'));
+        check(['flex','inline-flex'].includes(logoutStyle.display)&&logoutStyle.alignItems==='center'&&logoutStyle.justifyContent==='center','logout content centers horizontally and vertically');
+        check(parseFloat(logoutStyle.borderRadius)<=6,'header controls do not inherit oversized rounded customer buttons');
         check(getComputedStyle(rail).backgroundColor==='rgb(243, 229, 200)'
             &&getComputedStyle(rail).color==='rgb(24, 47, 45)'
             &&getComputedStyle(rail).fontFamily.includes('Georgia'),'Live header style follows a light customer theme');
@@ -213,6 +216,11 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         await wait(()=>!document.getElementById('exp-preview-website-settings').hidden);
         check(Math.abs(document.getElementById('exp-preview-website-settings').getBoundingClientRect().top-52)<2,'website gear follows preview header bottom, not admin header');
         document.getElementById('exp-preview-website-settings').click();
+        await wait(()=>settingsOpened.includes('website'));
+        const beforeLogo=settingsOpened.length;
+        document.querySelector('[data-pwp-design-settings]').click();
+        await wait(()=>settingsOpened.length===beforeLogo+1);
+        check(settingsOpened.at(-1)==='website','admin logo opens existing website design editor');
         await wait(()=>settingsOpened.includes('website'));
         command('staff');await wait(()=>document.querySelector('.exp-preview-staff-gear'));
         document.querySelector('.exp-preview-staff-gear').click();

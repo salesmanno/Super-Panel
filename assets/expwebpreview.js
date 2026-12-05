@@ -127,6 +127,11 @@
         await window.PortalWorkspace.settings(key,host,{persistent:true});
     }
     websiteGear?.addEventListener('click',()=>openCompanySettings('website'));
+    root.querySelector('[data-pwp-design-settings]')?.addEventListener('click',()=>{
+        openCompanySettings('website').catch(()=>{
+            window.toast?.quickError?.('Kunne ikke åpne designinnstillingene. Prøv igjen.');
+        });
+    });
     document.addEventListener('portal:company-settings',()=>openCompanySettings('company'));
     addEventListener('resize',syncAdminTools);
     document.addEventListener('scroll',syncAdminTools,true);

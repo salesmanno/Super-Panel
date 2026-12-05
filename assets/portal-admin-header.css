@@ -292,3 +292,92 @@
     .portal-expwebpreview #pwp-control-room .pwp-control-eyebrow > [data-pwp-admin-close],
     .portal-expwebpreview #pwp-admin-links :is(button,a) { transition:none; }
 }
+
+/* Compact admin controls stay visually native to the live customer header. */
+.portal-expwebpreview #pwp-control-room > .pwp-control-inner {
+    gap:8px;
+    padding-inline:12px;
+}
+.portal-expwebpreview #pwp-control-room .pwp-control-eyebrow {
+    gap:6px;
+}
+.portal-expwebpreview #portal-website-preview #pwp-admin-links {
+    gap:5px;
+    padding-inline:2px;
+}
+.portal-expwebpreview #portal-website-preview #pwp-admin-links :is(button,a) {
+    display:inline-flex;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    min-height:44px;
+    padding:8px 11px;
+    border-radius:6px;
+    line-height:1.2;
+}
+.portal-expwebpreview #portal-website-preview #pwp-admin-links :is(button,a)[aria-pressed="true"],
+.portal-expwebpreview #portal-website-preview #pwp-admin-links :is(button,a)[aria-current="page"] {
+    border-color:var(--exp-accent,var(--exp-header-text,var(--pwp-ink,#263b45)));
+    background:color-mix(in srgb,var(--exp-accent,#547f72) 18%,var(--exp-header-bg,var(--pwp-header,#f1f4f2)));
+}
+.portal-expwebpreview #pwp-control-room .pwp-control-eyebrow > [data-pwp-admin-close] {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 44px;
+    border-radius:6px;
+    line-height:1;
+}
+.portal-expwebpreview #pwp-control-room .pwp-control-design {
+    box-sizing:border-box;
+    display:inline-flex;
+    flex:0 0 44px;
+    width:44px;
+    height:44px;
+    align-items:center;
+    justify-content:center;
+    padding:4px;
+    border:1px solid color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 28%,transparent);
+    border-radius:6px;
+    color:inherit;
+    background:color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 5%,var(--exp-header-bg,var(--pwp-header,#f1f4f2)));
+    cursor:pointer;
+    transition:background .16s ease,border-color .16s ease;
+}
+.portal-expwebpreview #pwp-control-room .pwp-control-design:hover {
+    border-color:color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 48%,transparent);
+    background:color-mix(in srgb,var(--exp-header-text,var(--pwp-ink,#263b45)) 11%,var(--exp-header-bg,var(--pwp-header,#f1f4f2)));
+}
+.portal-expwebpreview #pwp-control-room .pwp-control-design > span {
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+.portal-expwebpreview #pwp-control-room .pwp-control-design .pwp-control-logo {
+    display:block;
+    flex:0 1 auto;
+    width:auto;
+    max-width:100%;
+    max-height:100%;
+}
+.portal-expwebpreview #pwp-control-room .pwp-control-design:focus-visible,
+.portal-expwebpreview #pwp-control-room .pwp-control-eyebrow > [data-pwp-admin-close]:focus-visible,
+.portal-expwebpreview #portal-website-preview #pwp-admin-links :is(button,a):focus-visible {
+    outline:2px solid var(--exp-accent,var(--exp-header-text,var(--pwp-ink,#263b45)));
+    outline-offset:2px;
+}
+
+@media(max-width:600px) {
+    .portal-expwebpreview #pwp-control-room > .pwp-control-inner { gap:5px; padding-inline:6px; }
+    .portal-expwebpreview #pwp-control-room .pwp-control-eyebrow { gap:4px; }
+    .portal-expwebpreview #portal-website-preview #pwp-admin-links { gap:4px; }
+    .portal-expwebpreview #portal-website-preview #pwp-admin-links :is(button,a) { padding-inline:9px; }
+}
+@media(max-width:360px) {
+    .portal-expwebpreview #pwp-control-room .pwp-control-design { flex-basis:40px; width:40px; }
+    .portal-expwebpreview #pwp-control-room .pwp-control-design .pwp-control-logo { max-width:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .portal-expwebpreview #pwp-control-room .pwp-control-design { transition:none; }
+}
