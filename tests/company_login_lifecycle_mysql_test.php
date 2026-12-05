@@ -24,7 +24,7 @@ foreach([['employee-account','firm','employee'],['chooser','firm',null]] as [$id
 foreach(['app','app/auth','app/api','app/includes','app/config','app/pages','app/assets'] as $dir)mkdir($temp.'/'.$dir);
 foreach(glob($root.'/includes/*.php') as $file)copy($file,$temp.'/app/includes/'.basename($file));
 foreach(['index.php','auth/company_auth.php','auth/logout.php','pages/login_transition.php','pages/company_login.php',
-    'api/company_choice.php','api/company_session.php','api/refresh_session.php',
+    'api/company_choice.php','api/company_session.php','api/refresh_session.php','api/check_database_status.php',
     'assets/company_context.js','assets/company_session.js'] as $file)copy($root.'/'.$file,$temp.'/app/'.$file);
 $dashboard=file_get_contents($root.'/pages/company_dashboard.php');
 $boundary=strpos($dashboard,'$auditVisible = false;');
@@ -98,6 +98,9 @@ try{
     expect($request('/pages/company_dashboard.php')[0]===200,'Old valid browser survives another browser storage failure');
     expect($login('two')[1]==='/pages/login_transition.php','New correct login replaces old');
     $new=$cookies['two'];
+    $health=$request('/api/check_database_status.php','one');
+    expect($health[0]===200 && $health[3]===['status'=>'connected'],'Public database probe accepts replaced session cookie');
+    expect($cookies['one']===$current && $active('employee-account')===1,'Public probe neither clears cookies nor changes the active login');
     $old=$request('/pages/login_transition.php','one');
     expect($old[1]==='/index.php?error=session_expired','Revoked browser is redirected');
     expect(!array_filter($old[4],fn($header)=>str_starts_with($header,'Set-Cookie:')),'Delayed OLD page cannot overwrite NEW shared cookie');
@@ -123,13 +126,15 @@ try{
     expect($active('employee-account')===0,'Orphan matching registry row is retired');
     expect($login('chooser-browser','chooser')[1]==='/pages/login_transition.php','Unlinked account enters company choice');
     expect(str_contains($request('/pages/login_transition.php','chooser-browser')[2],'Velg bedrift'),'Company choice remains rendered');
+    expect($request('/api/check_database_status.php','chooser-browser')[0]===200,'Public health probe accepts pending company selection');
+    expect($request('/api/probe.php','chooser-browser')[0]===401,'Pending company selection still cannot read protected data');
     $choice=$request('/api/company_choice.php','chooser-browser')[3];
     expect(count($choice['companies'])===2,'Active companies remain selectable');
     $chosen=$request('/api/company_choice.php','chooser-browser',['company_id'=>'other','csrf_token'=>$choice['csrf_token']]);
     expect($chosen[0]===200,'Company choice accepted');
     expect($request('/pages/company_dashboard.php','chooser-browser')[0]===200,'Selected company reaches dashboard');
     // Real Chromium posts the form, receives the cookie and follows the loader JS.
-    foreach(['check_database_status','get_news','get_terms_conditions','get_activity_summary'] as $name)
+    foreach(['get_news','get_terms_conditions','get_activity_summary'] as $name)
         file_put_contents($temp.'/app/api/'.$name.'.php','<?php header("Content-Type: application/json");echo \'{"status":"connected","success":true,"news":[]}\';');
     file_put_contents($temp.'/app/browser-login.php','<?php include __DIR__."/pages/company_login.php";?><script>document.getElementById("username").value="employee-account";document.getElementById("password").value="fixture-password";document.getElementById("login-form").submit();</script>');
     $chrome=trim((string)shell_exec('command -v chromium'));

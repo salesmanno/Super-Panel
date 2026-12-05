@@ -140,8 +140,11 @@ function companyLoginGuardConnection(PDO $db): void {
     if (PHP_SAPI==='cli' || empty($_SESSION['session_id'])
         || (empty($_SESSION['tenant_admin_id']) && !companyLoginIsPending())) return;
     $path=(string)(parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH)??'');
-    // Password login and logout manage the state themselves (including expired choice).
-    if (in_array($path,['/auth/company_auth.php','/auth/logout.php','/api/company_session.php'],true)) return;
+    // The public login-page health probe returns only connection status. An
+    // expired/replaced session cookie must not turn that probe into a 401.
+    // Password login and logout manage their own session state.
+    if (in_array($path,['/auth/company_auth.php','/auth/logout.php','/api/company_session.php',
+        '/api/check_database_status.php'],true)) return;
     $sessionValidated = false;
     $pending = companyLoginIsPending();
     try {
