@@ -254,19 +254,24 @@ const checks = `(async()=>{
   let unread=[{module_key:'rental',service_id:'rental-one',count:1}];
   window.TenantNotifications={
     snapshot:()=>unread,
-    openService:async(module,id,options)=>{noticeOpening={module,id,options};}
+    openIfNew:async(module,id,options)=>{if(!unread.length)return false;noticeOpening={module,id,options};return true;}
   };
+  const customerReads=[];
+  window.PortalCustomerRead={open:async(type,id)=>customerReads.push({type,id})};
   document.querySelector('[data-pwp-mode="read"]').click();
   await PortalLivePreview.open('rental','rental-one');
   assert(noticeOpening?.module==='rental'&&noticeOpening.id==='rental-one','Se på must open the selected service new registrations');
   await noticeOpening.options.openAll();
-  assert(document.getElementById('pwp-dialog').open,'Vis alle must retain access to the complete service overview');
-  document.getElementById('pwp-dialog-close').click();
+  assert(customerReads.length===1&&customerReads[0].id==='rental-one','Activity list must retain access to the real customer view');
+  assert(!document.getElementById('pwp-dialog').open,'Customer read must not show a partial portal copy');
   unread=[];
   noticeOpening=null;
   await PortalLivePreview.open('rental','rental-one');
-  assert(!noticeOpening&&document.getElementById('pwp-dialog').open,'Without unread registrations Se på must open the normal overview');
-  document.getElementById('pwp-dialog-close').click();
+  assert(!noticeOpening&&customerReads.length===2,'Without unread registrations Se på must open the customer view');
+  for(const [type,id] of [['events','event-one'],['membership','plan-member'],['sales','sale-one']]){
+    await PortalLivePreview.open(type,id);
+    assert(customerReads.at(-1).type===type&&customerReads.at(-1).id===id,'Every service type must use the actual customer renderer');
+  }
   document.querySelector('[data-pwp-page="about"]').click();
   assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','about navigation must stay on real customer page');
   PortalLivePreview.leaveSettings('about');

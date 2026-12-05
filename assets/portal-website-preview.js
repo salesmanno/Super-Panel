@@ -270,17 +270,28 @@
     async function openService(item, action, allRegistrations = false) {
         if (serviceNavigating) return;
         if (!item || !canOpen(item.module)) { say('Du har ikke tilgang til denne tjenesten.'); return; }
-        const noticeModule = item.module === 'reservations' ? 'reservation' : item.module;
-        const hasNewRegistrations = data.experimental && action === 'read' && !allRegistrations
-            && window.TenantNotifications?.snapshot().some(service =>
-                service.module_key === noticeModule && String(service.service_id) === String(item.source_id));
-        if (hasNewRegistrations) {
-            if (!await closeServiceView()) return;
-            serviceView?.cleanup?.();
-            serviceView = null;
-            return window.TenantNotifications.openService(item.module,item.source_id,{
-                openAll:()=>openService(item,'read',true)
-            });
+        if (data.experimental && action === 'read') {
+            serviceNavigating = true;
+            say('');
+            try {
+                if (!await closeServiceView()) return;
+                serviceView?.cleanup?.();
+                serviceView = null;
+                if (!allRegistrations) {
+                    if (!window.TenantNotifications?.openIfNew) throw new Error('Registreringslisten kunne ikke lastes. Last administrasjonen på nytt.');
+                    const opened = await window.TenantNotifications.openIfNew(item.module,item.source_id,{
+                        title:item.name,
+                        allLabel:'Se tjenesten',
+                        openAll:()=>openService(item,'read',true)
+                    });
+                    if (opened) return;
+                }
+                if (!window.PortalCustomerRead?.open) throw new Error('Kundesidens lesekobling er ikke klar. Last forhåndsvisningen på nytt.');
+                await window.PortalCustomerRead.open(item.module,String(item.source_id));
+                return;
+            } finally {
+                serviceNavigating = false;
+            }
         }
         serviceNavigating = true;
         const previous = serviceView;

@@ -12,6 +12,32 @@
     const legacy = document.getElementById('exp-preview-legacy');
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
+    let objectReadSupported = false;
+    const readRequests = new Map();
+    function clearReadRequests() {
+        for (const request of readRequests.values()) {
+            clearTimeout(request.timeout);
+            request.reject(new Error('Forhåndsvisningen ble lastet på nytt. Prøv å åpne tjenesten igjen.'));
+        }
+        readRequests.clear();
+    }
+    window.PortalCustomerRead = {
+        open(objectType,id) {
+            if (!ready || disabled) return Promise.reject(new Error('Aktiver og vent på forhåndsvisningen først.'));
+            if (!objectReadSupported) return Promise.reject(new Error('Kundesidekoblingen må oppdateres for å vise tjenester og produkter med «Se på».'));
+            if (!['events','rental','membership','sales','reservations'].includes(objectType)
+                || typeof id!=='string' || !id || id.length>100) return Promise.reject(new Error('Ugyldig tjeneste.'));
+            const requestId=crypto.randomUUID();
+            return new Promise((resolve,reject)=>{
+                const timeout=setTimeout(()=>{
+                    readRequests.delete(requestId);
+                    reject(new Error('Kundesiden bekreftet ikke åpning. Kontroller «Se på»-koblingen på kundesiden.'));
+                },8000);
+                readRequests.set(requestId,{resolve,reject,timeout,objectType,id});
+                tell('read',{objectType,id,requestId});
+            });
+        }
+    };
     let noticeServices=[];
     document.addEventListener('portal:notices',event=>{
         noticeServices=Array.isArray(event.detail?.services)?event.detail.services:[];
@@ -123,6 +149,8 @@
         frame.contentWindow.postMessage({scope:'salesman-exp-preview', version:1, channel:connection.channel, type, ...detail}, connection.origin);
     }
     function fail(message) {
+        clearReadRequests();
+        objectReadSupported = false;
         clearTimeout(timeout); clearTimeout(reloadTimer);
         finishStage('error');
         ready = false; refreshing = false; pendingRefresh = false;
@@ -162,6 +190,8 @@
         timeout = setTimeout(() => fail('Kundesiden bekreftet ikke ferdig, tellingsfri preview innen 75 sekunder. Prøv igjen, eller åpne i legacy. Hvis feilen fortsetter, må kundesidens preview-kobling kontrolleres.'), 75000);
     }
     async function start() {
+        clearReadRequests();
+        objectReadSupported = false;
         if (starting) return;
         starting = true; ready = false;
         refreshing = false; everReady = false;
@@ -237,6 +267,7 @@
             finishStage('ready');
             refreshing = false; everReady = true;
             clearTimeout(timeout); ready = true;
+            objectReadSupported = m.objectRead === true;
             loading.hidden = true; frame.hidden = false;
             loading.classList.remove('is-refreshing');
             busy(false);
@@ -252,6 +283,14 @@
                 const destination=createdDestination;
                 createdDestination=null;
                 tell('navigate',destination);
+            }
+        }
+        if (m.type === 'read-result' && typeof m.requestId==='string') {
+            const request=readRequests.get(m.requestId);
+            if (request && request.objectType===m.objectType && request.id===m.id) {
+                clearTimeout(request.timeout);readRequests.delete(m.requestId);
+                if (m.success===true) request.resolve();
+                else request.reject(new Error('Kundesiden kunne ikke åpne denne visningen. Koble tjenestens eksisterende detaljvisning til ExpPreviewReadObject eller data-exp-read.'));
             }
         }
         if (['location','ready','select'].includes(m.type) && typeof m.path === 'string' && m.path.length <= 8192) {

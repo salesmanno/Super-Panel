@@ -23,6 +23,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/test'){
         if(body.action==='review')reset();
         if(body.action==='incoming')rows.push({...rows[0],resource_id:'incoming'});
+        if(body.action==='unpolled')rows.push({...rows[0],resource_id:'unpolled-product',module:'sales',service:'sale-1',source_type:'sales_order',status:'paid',can_decide:false,payment_status:'paid'});
         if(body.action==='failAck')failAck=true;
         if(body.action==='failDecision')failDecision=true;
         json({success:true,acks,decisions});return;
@@ -88,6 +89,14 @@ const checks=`(async()=>{
     }
     check(!document.querySelector('#tenant-notifications img'),'Service names are text, not executable HTML');
     check(noticeBroadcasts.at(-1).services.find(s=>s.id==='event-1')?.count===32,'Unread services broadcast for highlight bridge');
+    check(!TenantNotifications.snapshot().some(s=>s.module_key==='sales'),'Product is absent from the cached poll');
+    await test('unpolled');
+    check(await TenantNotifications.openIfNew('sales','sale-1',{title:'Nettprodukt'}),'Fresh selected activity opens without waiting for the next poll');
+    check(document.querySelector('dialog[open] .rn-entry'),'New product activity opens a modal list, not just a toast');
+    document.querySelector('dialog[open] .rn-ack').click();
+    await until(()=>!document.querySelector('dialog[open]'));
+    check(await TenantNotifications.openIfNew('sales','sale-1',{title:'Nettprodukt'})===false,'Empty activity reports customer-view fallback');
+    check(!document.querySelector('dialog[open]'),'Empty activity does not leave an empty list');
     await TenantNotifications.openService('events','event-1');
     let dialog=document.querySelector('dialog[open]');
     check(dialog&&dialog.querySelectorAll('.rn-entry').length===32,'Only the selected service opens with every returned row');

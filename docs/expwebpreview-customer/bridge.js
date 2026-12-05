@@ -5,7 +5,7 @@
     if (!node || window.parent === window) return;
     const config = JSON.parse(node.textContent);
     let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
-    let readingNews = false, canManageStaff = false, staffToolsInParent = false;
+    let readingObject = null, canManageStaff = false, staffToolsInParent = false;
     let noticeServices=[];
     function syncNotices(){
         const keys=new Set(noticeServices.map(s=>(s.module==='reservation'?'reservations':s.module)+':'+s.id));
@@ -177,7 +177,7 @@
             event.preventDefault();event.stopImmediatePropagation();post('company-settings');return;
         }
         const promotion=event.target.closest('[data-exp-promotional-service]');
-        if(admin&&promotion){
+        if(admin&&promotion&&!readingObject){
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault();event.stopImmediatePropagation();
             post('select',{objectType:'promotional_service',id:'services-top'});return;
@@ -188,7 +188,7 @@
         }
         const card = event.target.closest('[data-exp-type][data-exp-id]');
         if(admin&&card&&['staff','about','company_address'].includes(card.dataset.expType)&&!canEdit)return;
-        if (admin && card && !readingNews) {
+        if (admin && card && card !== readingObject) {
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault(); event.stopImmediatePropagation();
             post('select',{objectType:card.dataset.expType,id:card.dataset.expId});
@@ -217,7 +217,7 @@
     document.addEventListener('submit', event => {
         event.preventDefault(); event.stopImmediatePropagation(); post('blocked');
     },true);
-    window.addEventListener('message', event => {
+    window.addEventListener('message', async event => {
         const m = event.data;
         if (event.source !== parent || event.origin !== config.portalOrigin || !m
             || m.scope !== 'salesman-exp-preview' || m.version !== 1 || m.channel !== config.channel) return;
@@ -235,16 +235,32 @@
                 &&['events','rental','membership','sales','reservation','reservations'].includes(s.module)).slice(0,5000);
             syncNotices();
         }
-        if (m.type === 'read' && admin && m.objectType === 'news' && typeof m.id === 'string' && m.id.length <= 100) {
-            const card = Array.from(document.querySelectorAll('[data-exp-type="news"][data-exp-id]'))
-                .find(node => node.dataset.expId === m.id);
-            if (card) {
-                // Replay the site's own action once, keeping link guards and
-                // all tracking/write suppression in force.
-                readingNews = true;
-                try { (card.querySelector('a[href],button') || card).click(); }
-                finally { readingNews = false; }
-            }
+        if (m.type === 'read' && admin && ['news','events','rental','membership','sales','reservations'].includes(m.objectType)
+            && typeof m.id === 'string' && m.id.length <= 100
+            && (m.requestId===undefined || (typeof m.requestId==='string' && m.requestId.length<=100))) {
+            const card = Array.from(document.querySelectorAll('[data-exp-type][data-exp-id]'))
+                .find(node => node.dataset.expType === m.objectType && node.dataset.expId === m.id);
+            let success=false;
+            try {
+                if (card && (!editor || editor.canLeave())) {
+                    if (m.objectType!=='news' && typeof window.ExpPreviewReadObject==='function') {
+                        // The customer app owns the complete modal/route and
+                        // confirms it opened; no parallel portal-rendered copy.
+                        success = await window.ExpPreviewReadObject({type:m.objectType,id:m.id,card}) === true;
+                    } else {
+                        // Explicit read action avoids accidentally replaying a
+                        // Buy/Book button. News retains its existing contract.
+                        const action = m.objectType==='news' ? (card.querySelector('a[href],button') || card)
+                            : card.matches('[data-exp-read]') ? card : card.querySelector('[data-exp-read]');
+                        if (action) {
+                            readingObject=card;
+                            try { action.click(); success=true; }
+                            finally { readingObject=null; }
+                        }
+                    }
+                }
+            } catch { success=false; }
+            if(m.requestId)post('read-result',{requestId:m.requestId,objectType:m.objectType,id:m.id,success});
         }
         if (typeof m.type==='string'&&m.type.startsWith('edit-')) editor?.receive(m);
         if (m.type === 'reload' && ready) {
@@ -318,7 +334,7 @@
             }).observe(document.body,{childList:true,subtree:true});
         }
         if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',headerLayout())).observe(header());
-        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,...headerLayout()});
+        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,objectRead:true,...headerLayout()});
     },{once:true});
     setTimeout(()=>{ post('error',{message:'Preview-tillatelsen er utløpt. Koble til på nytt fra portalen.'}); },Math.max(0,config.expiresAt*1000-Date.now()));
 })();

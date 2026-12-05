@@ -62,10 +62,11 @@ const portal=https.createServer(tls,(req,res)=>{
     </section><script>
     window.staffOpened=[];window.settingsOpened=[];window.PortalStaff={open:id=>staffOpened.push(id)};
     window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true,showTemporary:()=>true,settings:async(key)=>settingsOpened.push(key)};
-    window.currentMode='edit';window.nativeNewsOpened=0;
+    window.currentMode='edit';window.nativeNewsOpened=0;window.nativeServiceOpened=[];
     window.catalogueOpened=0;window.PortalServiceCatalogue={open:()=>catalogueOpened++};
     window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>currentMode,open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeNews)nativeNewsOpened++;});
+    window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeService)nativeServiceOpened.push(event.data.testNativeService);});
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data.testState)window.testState=event.data.testState;});
     window.addEventListener('message',event=>{
         if(event.origin!=='${customerOrigin}'||event.data.type!=='layout-waiting')return;
@@ -99,14 +100,18 @@ const customer=https.createServer(tls,(req,res)=>{
     main{padding:35px;max-width:1000px;margin:auto}article{display:flex;gap:22px;padding:25px;border:1px solid #b4c8db;background:#ffffff6b;border-radius:12px;margin-bottom:18px}h1{font-size:30px}article strong{font-size:22px}article .image{width:100px;height:100px;background:#294f8720;border-radius:8px}button{border:0;padding:12px 18px;background:#294f87;color:white;border-radius:6px}a{color:#294f87}</style>
     <header data-exp-header style="height:96px;box-sizing:border-box;padding:12px"><button data-exp-logo>Testbedrift · logo</button></header><nav><a data-exp-nav="home" href="/">Hjem</a> · <a data-exp-nav="services" href="/services">Tjenester</a> · <a data-exp-nav="about" href="/?_exp_page=about#map">Om oss</a></nav>
     <main><h1>Tjenester</h1><p>Original visning i en egen origin. Ingen rekonstruerte kundekort.</p>
-    <article data-exp-type="events" data-exp-id="event-1" tabindex="0"><div class="image"></div><div><strong>Et arrangement</strong><p>Fredag 27. november · 19:00</p><button id="ordinary">Se arrangement</button></div></article>
+    <article data-exp-type="events" data-exp-id="event-1" tabindex="0"><div class="image"></div><div><strong>Et arrangement</strong><p>Fredag 27. november · 19:00</p><button id="ordinary" data-exp-read>Se arrangement</button></div></article>
+    <article data-exp-type="sales" data-exp-id="product-1"><strong>Nettprodukt</strong><button id="native-product" data-exp-read>Se produktet</button></article>
+    <article data-exp-type="rental" data-exp-id="unwired-rental"><strong>Uten lesekobling</strong><button>Bestill</button></article>
     <article data-exp-type="news" data-exp-id="news-1"><h2>Original nyhet</h2><button id="native-news">Les saken</button></article>
     <article><div class="image"></div><div><strong>Utleie</strong><p>Lokaler og tjenester fra bedriften.</p></div></article>
     <p data-exp-edit="about">${profile.about_us}</p><div data-exp-edit="address" style="height:120px;background:#abc">Kart</div>
     <section data-exp-staff-section><article data-exp-type="staff" data-exp-id="staff-1"><strong>Testansatt</strong></article></section>
     <div style="height:1300px"></div><p id="anchor">Mer innhold</p></main>
     <script>
-    document.getElementById('ordinary').onclick=()=>{fetch('/api/count')};
+    const nativeDetail=type=>{const dialog=document.createElement('dialog');dialog.textContent='Kundesidens komplette '+type+'visning';document.body.append(dialog);dialog.showModal();parent.postMessage({testNativeService:type},'${portalOrigin}');dialog.close();dialog.remove();};
+    document.getElementById('ordinary').onclick=()=>{fetch('/api/count');nativeDetail('events');};
+    document.getElementById('native-product').onclick=()=>nativeDetail('sales');
     document.getElementById('native-news').onclick=()=>{const article=document.createElement('article');article.id='customer-news-reader';article.textContent='Kundesidens egen nyhetsvisning';document.body.appendChild(article);parent.postMessage({testNativeNews:true},'${portalOrigin}');};
     window.addEventListener('message',event=>{
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
@@ -224,6 +229,14 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select-news');
         await wait(()=>nativeNewsOpened===1);
         check(selections.length===beforeRead,'Se på uses the actual customer news action, not a portal modal');
+        await PortalCustomerRead.open('events','event-1');
+        await wait(()=>nativeServiceOpened.includes('events'));
+        await PortalCustomerRead.open('sales','product-1');
+        await wait(()=>nativeServiceOpened.includes('sales'));
+        check(selections.length===beforeRead,'Customer replay must not loop back into the admin selection handler');
+        let unwiredError='';
+        try { await PortalCustomerRead.open('rental','unwired-rental'); } catch(error) {unwiredError=error.message;}
+        check(unwiredError.includes('Kundesiden kunne ikke åpne'),'Unwired services fail explicitly, without a partial portal copy or replaying Buy/Book');
         window.currentMode='edit';
         command('select-news');await wait(()=>selections.length===beforeRead+1);
         check(selections.at(-1).type==='news'&&nativeNewsOpened===1,'Rediger still selects the portal editor without opening the reader');

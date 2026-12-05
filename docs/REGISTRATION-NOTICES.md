@@ -7,7 +7,7 @@
 - Uleste registreringer overlever sideoppdatering og ny innlogging. Lesestatus er per bruker, bedrift og tjeneste.
 - Eksisterende toast-system gir beskjed ved innlogging og nye registreringer underveis, med kontroll hvert 10. sekund. Toasten åpner ingen liste automatisk. Automatisk lukking av toast kvitterer ikke ut noe.
 - Andre eksisterende transportvarsler, som betaling mottatt og kansellering, beholdes med sin tidligere behandlingsflyt. Gamle registreringsflagg brukes ikke som ekstra kopier av den nye registreringsoversikten.
-- I expwebpreview: velg **Se på** i øya og trykk på tjenesten i den faktiske previewen. Nye registreringer vises først når de finnes, med **Vis alle** for hele tjenesteoversikten uten kvittering. Uten nye registreringer åpnes vanlig oversikt direkte. Det finnes ikke et eget «Se mer»-øyvalg. Berørte tjenestekort markeres diskret grønt i Admin-modus.
+- I expwebpreview: velg **Se på** i øya og trykk på tjenesten i den faktiske previewen. Et ferskt aktivitetsoppslag åpner modallisten når nye registreringer finnes. **Se tjenesten** åpner kundesidens egen detaljvisning uten kvittering. Uten nye registreringer åpnes kundesidens detaljvisning direkte, ikke en forenklet portalvisning. Det finnes ikke et eget «Se mer»-øyvalg. Berørte tjenestekort markeres diskret grønt i Admin-modus.
 - I legacy: åpne en tjeneste fra varseloversikten.
 - Betalte/godkjente registreringer vises uten godkjenningsknapper. Ventende arrangementspåmeldinger og utleieforespørsler bruker eksisterende godkjenning/avslag. Gratis timebestillinger bruker eksisterende svarflyt, inkludert dens e-postregler.
 - Vellykket behandling kvitterer **bare den behandlede registreringen** og lukker vinduet. Andre registreringer forblir uleste.
@@ -34,6 +34,8 @@ Serveren signerer oversikten som kvitteres, kontrollerer CSRF, bruker, bedrift o
 ## Kundesidekobling for grønn markering
 
 Portalens liste og toast fungerer uten ny kundesidelogikk. **Grønn markering i den faktiske iframe-visningen krever den oppdaterte koblingen på kundesiden.**
+
+**Ekte detaljvisning for tjenester og produkter krever også oppdatert kundesidekobling.** Se `docs/EXPWEBPREVIEW-CUSTOMER-READ.md` for produkt-ID-er, knappekobling, modal-kontrakt og kontrollpunkter.
 
 Oppdater kundesidens `__expwebpreview/bridge.js` fra `docs/expwebpreview-customer/bridge.js`, eller flett inn `syncNotices`, tilhørende stil og behandling av `notices`-meldinger. Behold kundesidens eksisterende klargjørings-, telle- og skrivevern.
 

@@ -123,7 +123,7 @@ window.TenantNotifications = (() => {
         const ack=button('Jeg er oppdatert','rn-ack',()=>acknowledgeView(view));
         ack.disabled=true;
         if (options.openAll) {
-            const all=button('Vis alle','rn-more',async()=>{
+            const all=button(options.allLabel||'Vis alle','rn-more',async()=>{
                 if(view.acting)return;
                 // Switching to the complete overview does not acknowledge unread entries.
                 dialog.close();
@@ -139,14 +139,14 @@ window.TenantNotifications = (() => {
         dialog.showModal();
         return view;
     }
-    async function loadPage(view) {
+    async function loadPage(view, initialResult = null) {
         if(view.loading)return;
         view.loading=true;
         view.error.textContent='';view.ack.disabled=true;
         view.moreButton?.remove();
         const loading=node('p','Henter nye registreringer …','rn-empty');view.body.append(loading);
         try {
-            const result=await request('/api/notice_feed.php?'+new URLSearchParams({
+            const result=initialResult || await request('/api/notice_feed.php?'+new URLSearchParams({
                 module:view.service.module_key,service_id:view.service.service_id,offset:view.offset,
                 ...(view.snapshot?{snapshot:view.snapshot}:{})
             }));
@@ -249,6 +249,20 @@ window.TenantNotifications = (() => {
         active?.dialog.close();
         const view=makeDialog(service,options);active=view;await loadPage(view);
     }
+    async function openIfNew(module,id,options = {}) {
+        module=module==='reservations'?'reservation':module;
+        if(active?.acting&&active.dialog.open)throw new Error('Vent til behandlingen er ferdig.');
+        // Check the selected service now, not the last background-poll snapshot.
+        // Errors must not be mistaken for an empty activity list.
+        const result=await request('/api/notice_feed.php?'+new URLSearchParams({module,service_id:id,offset:0}));
+        csrf=result.csrf_token;
+        if(!result.details?.rows?.length)return false;
+        const service={module_key:module,service_id:String(id),title:options.title||'Nye registreringer'};
+        active?.dialog.close();
+        const view=makeDialog(service,options);active=view;
+        await loadPage(view,result);
+        return true;
+    }
     async function dismissService(service,trigger) {
         trigger.disabled=true;
         try {
@@ -269,7 +283,7 @@ window.TenantNotifications = (() => {
     }
     function start(){check();if(!timer)timer=setInterval(check,10000);}
     document.addEventListener('exp-preview:ready',()=>render());
-    return {start,check,render,describe,openService,snapshot:()=>services.map(s=>({...s}))};
+    return {start,check,render,describe,openService,openIfNew,snapshot:()=>services.map(s=>({...s}))};
 })();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',TenantNotifications.start);
 else TenantNotifications.start();
