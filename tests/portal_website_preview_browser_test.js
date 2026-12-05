@@ -241,6 +241,14 @@ const checks = `(async()=>{
   assert(companyOpened===1&&selected.length===2&&selected[1].id==='staff-1','about opens company settings; address and staff use their own controllers');
   PortalLivePreview.setPage('services');
   assert(document.getElementById('portal-website-preview').dataset.page==='services','leaving customer about updates page context');
+  const benefitsButton=document.querySelector('[data-pwp-mode="benefits"]');
+  for(let step=0;benefitsButton.hidden&&step<4;step++)document.querySelector('[data-pwp-island-step="1"]').click();
+  assert(!benefitsButton.hidden,'Expwebpreview must retain Benefits in the island carousel');
+  benefitsButton.click();
+  await PortalLivePreview.open('rental','rental-one');
+  assert(document.querySelector('#pwp-dialog-body').textContent.includes('Fordeler offer-rental'),'Island Benefits must edit the selected live rental product');
+  assert(document.querySelector('.pwp-service-navigation').textContent.includes('Fordeler'),'Selected service must allow navigation to Benefits');
+  document.getElementById('pwp-dialog-close').click();
   document.querySelector('[data-pwp-page="about"]').click();
   assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','about navigation must stay on real customer page');
   PortalLivePreview.leaveSettings('about');

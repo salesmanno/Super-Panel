@@ -190,7 +190,7 @@
     function serviceActions(item) {
         const actions = ['read','edit'];
         if (['events','rental','membership','sales','services','reservation','reservations'].includes(item.module) && window.EntityFormFields?.mount) actions.push('fields');
-        if (!data.experimental && modules.has('membership') && window.MembershipBenefits?.openProduct
+        if (modules.has('membership') && window.MembershipBenefits?.openProduct
             && ['events','rental','sales'].includes(item.module) && item.benefit_eligible !== false) actions.push('benefits');
         if (['events','rental','membership'].includes(item.module)) actions.push('payments');
         return actions;
@@ -303,7 +303,6 @@
         if (action === 'payments') { await openServicePayments(item); return; }
         if (action === 'fields') { await openServiceFields(item); return; }
         if (action === 'benefits') {
-            if (data.experimental) throw new Error('Fordeler er ikke en del av denne visningen.');
             if (!modules.has('membership') || !window.MembershipBenefits) throw new Error('Medlemsfordeler er ikke tilgjengelig.');
             await window.MembershipBenefits.openProduct(item.id);
             return;

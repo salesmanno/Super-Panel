@@ -59,7 +59,7 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
         <?php if ($previewData['experimental']): ?>
         <button type="button" data-pwp-mode="notices" aria-pressed="false" hidden>Se mer</button>
         <?php endif; ?>
-        <?php if (empty($previewData['experimental']) && in_array('membership', $previewKeys, true)): ?>
+        <?php if (in_array('membership', $previewKeys, true)): ?>
         <button type="button" data-pwp-mode="benefits" aria-pressed="false" hidden>Fordeler</button>
         <?php endif; ?>
         <button type="button" data-pwp-mode="fields" aria-pressed="false" hidden>Skjemafelt</button>
