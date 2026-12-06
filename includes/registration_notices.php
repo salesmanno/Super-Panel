@@ -7,11 +7,12 @@ function tenantNoticeSources(): array {
     return [
         'event_registration'=>['events','event_registrations r JOIN events_eventdata s ON s.id=r.event_id AND s.company_id=r.company_id',
             'r.event_id','s.title','r.approval_status',
-            "(SELECT CASE WHEN SUM(ec.payment_status IN ('paid','completed','betalt'))>0 THEN 'paid' ELSE MAX(ec.payment_status) END FROM events_checkin ec WHERE ec.registration_id=r.id AND ec.event_id=r.event_id)",
-            'r.customer_id',"''",'s.ticket_price','COALESCE(r.number_of_attendees,1)',"''"],
-        // Direct ticket purchases have no registration; linked tickets are included above exactly once.
-        'event_ticket'=>['events','events_checkin r JOIN events_eventdata s ON s.id=r.event_id',
-            'r.event_id','s.title',"'approved'",'r.payment_status','r.customer_id',"''",'r.ticket_price','1','r.registration_id IS NULL'],
+            "COALESCE((SELECT CASE WHEN SUM(ec.payment_status IN ('paid','completed','betalt'))>0 THEN 'paid' ELSE MAX(ec.payment_status) END FROM events_checkin ec WHERE ec.registration_id=r.id AND ec.event_id=r.event_id),'unpaid')",
+            'r.customer_id',"''",'s.ticket_price','COALESCE(r.number_of_attendees,1)',
+            'NOT EXISTS (SELECT 1 FROM events_checkin ec WHERE ec.registration_id=r.id AND ec.event_id=r.event_id)'],
+        // Each issued ticket is a separate notice, even when payment/registration is shared.
+        'event_ticket'=>['events','events_checkin r JOIN events_eventdata s ON s.id=r.event_id LEFT JOIN event_registrations er ON er.id=r.registration_id AND er.event_id=r.event_id AND er.company_id=s.company_id',
+            'r.event_id','s.title',"COALESCE(er.approval_status,'approved')",'r.payment_status','COALESCE(r.customer_id,er.customer_id)',"''",'r.ticket_price','1',"''"],
         'rental_request'=>['rental','rental_schedule r JOIN rental_objects s ON s.id=r.rental_object_id AND s.company_id=r.company_id',
             'r.rental_object_id','s.object_name','r.status','r.payment_status','r.customer_id','r.customer_name','r.rental_fee','1',"r.status <> 'unavailable'"],
         'rental_contract'=>['rental','rental_contracts r JOIN rental_objects s ON s.id=r.rental_object_id AND s.company_id=r.company_id',
@@ -134,20 +135,25 @@ function tenantNoticeDetails(PDO $db, string $company, array $service, int $offs
         ORDER BY n.created_at DESC,n.source_type,n.resource_id LIMIT 101 OFFSET ".max(0,$offset));
     $q->execute($params);$rows=$q->fetchAll(PDO::FETCH_ASSOC);$more=count($rows)>100;
     $rows=array_slice($rows,0,100);
+    require_once __DIR__.'/registration_notice_details.php';
+    $rows=tenantNoticeEnrichDetails($db,$company,$rows);
     foreach ($rows as &$r) {
         $paid=in_array(strtolower((string)$r['payment_status']),['paid','completed','betalt'],true);
         $pending=in_array($r['status'],['pending','waiting'],true);
         $r['can_decide']=!$paid && $pending && (in_array($r['source_type'],['event_registration','rental_request'],true)
+            || ($r['source_type']==='event_ticket' && !empty($r['registration_id']))
             || ($r['source_type']==='service_booking' && (float)$r['amount']<=0));
-        $r['customer_name']=trim(($r['first_name']??'').' '.($r['last_name']??'')) ?: ($r['guest_name']?:'Kunde');
+        $r['customer_name']=$r['customer_name']??(trim(($r['first_name']??'').' '.($r['last_name']??'')) ?: ($r['guest_name']?:'Kunde'));
         $r['receipt']=tenantNoticeSign(['admin'=>(string)$_SESSION['tenant_admin_id'],'company'=>$company,
             'module'=>$service['module'],'service'=>$service['id'],'expires'=>time()+3600,
-            'rows'=>[[$r['source_type'],$r['resource_id'],$r['created_at']]]]);
+            'rows'=>[[$r['source_type'],$r['resource_id'],$r['_notice_created_at']]]]);
         unset($r['company_id'],$r['customer_id'],$r['guest_name'],$r['first_name'],$r['last_name']);
     }unset($r);
     $token=tenantNoticeSign(['admin'=>(string)$_SESSION['tenant_admin_id'],'company'=>$company,
         'module'=>$service['module'],'service'=>$service['id'],'expires'=>time()+3600,
-        'rows'=>array_map(static fn($r)=>[$r['source_type'],$r['resource_id'],$r['created_at']],$rows)]);
+        'rows'=>array_map(static fn($r)=>[$r['source_type'],$r['resource_id'],$r['_notice_created_at']],$rows)]);
+    foreach ($rows as &$row) unset($row['_notice_created_at']);
+    unset($row);
     $snapshot??=tenantNoticeSign(['admin'=>(string)$_SESSION['tenant_admin_id'],'company'=>$company,
         'module'=>$service['module'],'service'=>$service['id'],'expires'=>time()+3600,'rows'=>[],'before'=>$before]);
     return ['rows'=>$rows,'receipt'=>$token,'snapshot'=>$snapshot,'more'=>$more,'next_offset'=>$offset+count($rows)];

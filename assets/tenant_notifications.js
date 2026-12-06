@@ -7,6 +7,18 @@ window.TenantNotifications = (() => {
         rental_contract:'Leieavtale',membership:'Medlemskap',membership_renewal:'Fornyelse',service_booking:'Timebestilling',sales_order:'Kjøp'};
     const statuses={pending:'Venter',waiting:'Venter',approved:'Godkjent',confirmed:'Godkjent',active:'Aktiv',
         paid:'Betalt',completed:'Fullført',rejected:'Avslått',cancelled:'Avsluttet',refunded:'Refundert',payment_pending:'Avventer betaling',expired:'Utløpt'};
+    const paymentStatuses={paid:'Betalt',completed:'Betalt',betalt:'Betalt',unpaid:'Ubetalt',pending:'Avventer betaling',
+        payment_pending:'Avventer betaling',partial:'Delbetalt',authorized:'Reservert',failed:'Betaling feilet',
+        cancelled:'Kansellert',refunded:'Refundert',free:'Gratis',unknown:'Uavklart'};
+    const money=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))
+        ?new Intl.NumberFormat('nb-NO',{style:'currency',currency:'NOK'}).format(Number(value)):'Ikke oppgitt';
+    function dateText(value,withTime=false) {
+        if(typeof value!=='string')return 'Ikke oppgitt';
+        const match=value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+        if(!match)return 'Ikke oppgitt';
+        return `${match[3]}.${match[2]}.${match[1]}`+(withTime&&match[4]?` kl. ${match[4]}:${match[5]}`:'');
+    }
+    const timeText=value=>typeof value==='string'&&/^\d{2}:\d{2}/.test(value)?value.slice(0,5):'Ikke oppgitt';
     const previewModule=module=>module==='reservation'?'reservations':module;
     const node=(tag,text,cls)=>{
         const n=document.createElement(tag);
@@ -133,7 +145,7 @@ window.TenantNotifications = (() => {
             footer.append(all);
         }
         footer.append(error,ack);dialog.append(header,body,footer);document.body.append(dialog);
-        const view={dialog,body,error,ack,close,service,receipts:[],offset:0,more:false,loading:false,acting:false};
+        const view={dialog,body,error,ack,close,service,receipts:[],offset:0,more:false,loading:false,acting:false,paymentGroups:new Map()};
         dialog.addEventListener('cancel',event=>{if(view.acting)event.preventDefault();});
         dialog.addEventListener('close',()=>{if(active===view)active=null;dialog.remove();});
         dialog.showModal();
@@ -173,14 +185,48 @@ window.TenantNotifications = (() => {
         const top=node('div',undefined,'rn-entry-top');
         const paid=['paid','completed','betalt'].includes(String(row.payment_status).toLowerCase());
         top.append(node('span',kinds[row.source_type]||'Registrering','rn-kind'),
-            node('span',paid?'Betalt':(statuses[row.status]||row.status||'Registrert'),paid?'rn-status is-paid':'rn-status'));
+            node('span',paymentStatuses[String(row.payment_status).toLowerCase()]||'Uavklart betaling',paid?'rn-status is-paid':'rn-status is-unpaid'));
         card.append(top,node('h3',row.customer_name));
-        const date=new Date(row.created_at.replace(' ','T'));
-        card.append(node('p',Number.isNaN(date.getTime())?'':date.toLocaleString('nb-NO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}),'rn-date'));
+        const facts=node('dl',undefined,'rn-facts');
+        const fact=(label,value)=>{const pair=node('div');pair.append(node('dt',label),node('dd',value||'Ikke oppgitt'));facts.append(pair);};
+        fact('Bestilt',dateText(row.created_at,true));
+        fact('Status',statuses[row.status]||'Registrert');
+        if(row.source_type==='service_booking'){
+            fact('Avtalt time',`${dateText(row.booking_date)} · ${timeText(row.start_time)}–${timeText(row.end_time)}`);
+            if(row.show_address)fact('Kundens adresse',row.address);
+        }
+        if(['rental_request','rental_contract'].includes(row.source_type)){
+            fact('Fra',`${dateText(row.start_date)} kl. ${timeText(row.start_time)}`);
+            fact('Til',`${dateText(row.end_date)} kl. ${timeText(row.end_time)}`);
+        }
+        if(['event_registration','event_ticket'].includes(row.source_type)){
+            fact('Billettpris',money(row.ticket_price));
+            fact('Å betale',money(row.amount_due));
+        }
+        if(['membership','membership_renewal'].includes(row.source_type))fact('Medlemspris',money(row.amount));
+        if(row.source_type==='sales_order'){
+            fact('Adresse',row.address);
+            if(row.order_number)fact('Ordre',row.order_number);
+            fact('Denne varelinjen',money(row.amount));
+        }
+        if(row.payment_group){
+            if(!view.paymentGroups.has(row.payment_group))view.paymentGroups.set(row.payment_group,view.paymentGroups.size+1);
+            fact('Betalingskobling',`Bestilling ${view.paymentGroups.get(row.payment_group)} · samme nummer betyr felles betaling`);
+        }
+        card.append(facts);
+        if(row.source_type==='sales_order'&&Array.isArray(row.order_items)){
+            const list=node('ul',undefined,'rn-order-items');
+            for(const item of row.order_items)list.append(node('li',`${item.name} × ${Number(item.quantity).toLocaleString('nb-NO')} · ${money(item.amount)}`));
+            card.append(node('h4','Ordreinnhold'),list);
+        }
         const contact=node('div',undefined,'rn-contact');
-        for(const [value,scheme] of [[row.email,'mailto:'],[row.phone,'tel:']]){
-            if(!value)continue;
-            const link=node('a',value);link.href=scheme+encodeURIComponent(value);contact.append(link);
+        for(const [label,value,scheme] of [['E-post',row.email,'mailto:'],['Telefon',row.phone,'tel:']]){
+            const pair=node('div');
+            pair.append(node('small',label));
+            if(value){
+                const link=node('a',value);link.href=scheme+encodeURIComponent(value);pair.append(link);
+            }else pair.append(node('span','Ikke oppgitt'));
+            contact.append(pair);
         }
         card.append(contact);
         if(Number(row.quantity)>1)card.append(node('p',`${Number(row.quantity)} personer / enheter`,'rn-date'));
@@ -214,9 +260,9 @@ window.TenantNotifications = (() => {
         lock(view,true);view.error.textContent='';
         let decided=false;
         try {
-            if(row.source_type==='event_registration'){
+            if(['event_registration','event_ticket'].includes(row.source_type)){
                 await request(action==='approve'?'/api/approve_registration.php':'/api/reject_registration.php',{
-                    registration_id:row.resource_id,approval_reason:'manual approval',rejection_reason:'Avslått av administrator'
+                    registration_id:row.registration_id||row.resource_id,approval_reason:'manual approval',rejection_reason:'Avslått av administrator'
                 });
             } else if(row.source_type==='rental_request'){
                 const fresh=await request('/api/get_rental_schedule.php?request_id='+encodeURIComponent(row.resource_id));

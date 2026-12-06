@@ -6,12 +6,12 @@ const stamp='2026-03-01 15:30:00';
 function reset(){
     acks=[];decisions=[];failAck=false;failDecision=false;
     rows=[
-        {resource_id:'pending',source_type:'event_registration',status:'pending',can_decide:true,payment_status:'unpaid'},
-        {resource_id:'paid',source_type:'event_registration',status:'approved',can_decide:false,payment_status:'paid'},
+        {resource_id:'pending',source_type:'event_ticket',registration_id:'original-registration',status:'pending',can_decide:true,payment_status:'unpaid',ticket_price:150,amount_due:150,payment_group:'same-event-payment'},
+        {resource_id:'paid',source_type:'event_ticket',status:'approved',can_decide:false,payment_status:'paid',ticket_price:100,amount_due:0,payment_group:'same-event-payment'},
         ...Array.from({length:30},(_,i)=>({resource_id:'extra-'+i,source_type:'event_ticket',status:'approved',can_decide:false,payment_status:'paid'})),
-        {resource_id:'rental-row',module:'rental',service:'rental-1',source_type:'rental_request',status:'pending',can_decide:true,payment_status:'unpaid'},
-        {resource_id:'booking-row',module:'reservation',service:'service-1',source_type:'service_booking',status:'pending',can_decide:true,payment_status:'unpaid'},
-        {resource_id:'member',module:'membership',service:'plan-1',source_type:'membership',status:'active',can_decide:false,payment_status:'paid'}
+        {resource_id:'rental-row',module:'rental',service:'rental-1',source_type:'rental_request',status:'pending',can_decide:true,payment_status:'unpaid',start_date:'2026-12-12',start_time:'16:00:00',end_date:'2026-12-13',end_time:'11:00:00'},
+        {resource_id:'booking-row',module:'reservation',service:'service-1',source_type:'service_booking',status:'pending',can_decide:true,payment_status:'unpaid',booking_date:'2026-12-10',start_time:'13:00:00',end_time:'14:00:00',show_address:true,address:'Kundeveien 9, 4010 Stavanger'},
+        {resource_id:'member',module:'membership',service:'plan-1',source_type:'membership',status:'active',can_decide:false,payment_status:'paid',amount:300}
     ].map(row=>({module:'events',service:'event-1',customer_name:'Test Kunde',email:'test@example.invalid',phone:'12345678',created_at:stamp,quantity:1,...row}));
     receipts=new Map();
 }
@@ -23,7 +23,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/test'){
         if(body.action==='review')reset();
         if(body.action==='incoming')rows.push({...rows[0],resource_id:'incoming'});
-        if(body.action==='unpolled')rows.push({...rows[0],resource_id:'unpolled-product',module:'sales',service:'sale-1',source_type:'sales_order',status:'paid',can_decide:false,payment_status:'paid'});
+        if(body.action==='unpolled')rows.push({...rows[0],resource_id:'unpolled-product',module:'sales',service:'sale-1',source_type:'sales_order',status:'paid',can_decide:false,payment_status:'paid',address:'Nettveien 1, 4000 Stavanger',order_number:'NETT-12',amount:200,order_items:[{name:'Valgt produkt <img src=x>',quantity:2,amount:200},{name:'Annen vare',quantity:1,amount:50}]});
         if(body.action==='failAck')failAck=true;
         if(body.action==='failDecision')failDecision=true;
         json({success:true,acks,decisions});return;
@@ -93,6 +93,10 @@ const checks=`(async()=>{
     await test('unpolled');
     check(await TenantNotifications.openIfNew('sales','sale-1',{title:'Nettprodukt'}),'Fresh selected activity opens without waiting for the next poll');
     check(document.querySelector('dialog[open] .rn-entry'),'New product activity opens a modal list, not just a toast');
+    const product=document.querySelector('dialog[open] .rn-entry');
+    check(product.textContent.includes('Nettveien 1, 4000 Stavanger')&&product.textContent.includes('NETT-12'),'Online order displays full shipping address and order number');
+    check(product.querySelectorAll('.rn-order-items li').length===2&&product.textContent.includes('Valgt produkt <img src=x> × 2'),'Order contents preserve full product names and quantities as safe text');
+    check(!product.querySelector('img'),'Order contents cannot inject markup');
     document.querySelector('dialog[open] .rn-ack').click();
     await until(()=>!document.querySelector('dialog[open]'));
     check(await TenantNotifications.openIfNew('sales','sale-1',{title:'Nettprodukt'})===false,'Empty activity reports customer-view fallback');
@@ -102,6 +106,11 @@ const checks=`(async()=>{
     check(dialog&&dialog.querySelectorAll('.rn-entry').length===32,'Only the selected service opens with every returned row');
     check(dialog.querySelectorAll('.rn-actions').length===1,'Only pending unpaid row has approval/rejection');
     check(dialog.querySelector('[data-notice-resource="paid"] .is-paid'),'Payment status shown as read-only');
+    check(dialog.querySelector('[data-notice-resource="pending"] .rn-status').textContent==='Ubetalt','Payment status is not replaced by registration approval status');
+    const eventFacts=dialog.querySelector('[data-notice-resource="pending"] .rn-facts').textContent;
+    check(eventFacts.includes('Billettpris')&&eventFacts.includes('Å betale')&&eventFacts.includes('01.03.2026 kl. 15:30'),'Event displays ticket price, amount due and Norwegian booking date/time');
+    check([...dialog.querySelectorAll('[data-notice-resource="pending"] .rn-facts dd')].at(-1).textContent===[...dialog.querySelectorAll('[data-notice-resource="paid"] .rn-facts dd')].at(-1).textContent,'Separate participants retain the same visible payment group');
+    check(dialog.querySelector('[data-notice-resource="pending"] .rn-contact').textContent.includes('test@example.invalid')&&dialog.querySelector('[data-notice-resource="pending"] .rn-contact').textContent.includes('12345678'),'Participant email and telephone remain available');
     check(!dialog.querySelector('[data-notice-resource="member"]'),'No other service data in this window');
     let bounds=dialog.getBoundingClientRect(),save=dialog.querySelector('.rn-ack').getBoundingClientRect();
     check(bounds.left>=-1&&bounds.right<=innerWidth+1&&save.bottom<=innerHeight,'Modal and acknowledgement fit viewport');
@@ -125,19 +134,23 @@ const checks=`(async()=>{
     await until(()=>!document.querySelector('dialog[open]'));
     let state=await test('state');
     check(state.decisions.at(-1).path==='/api/reject_registration.php','Event rejection calls real domain endpoint contract');
+    check(state.decisions.at(-1).body.registration_id==='original-registration','Ticket action targets its original shared registration, never the ticket ID');
     await TenantNotifications.check();
     await TenantNotifications.openService('rental','rental-1');
+    check(document.querySelector('dialog[open] .rn-facts').textContent.includes('12.12.2026 kl. 16:00')&&document.querySelector('dialog[open] .rn-facts').textContent.includes('13.12.2026 kl. 11:00'),'Rental shows both dates and both times');
     document.querySelector('dialog[open] .rn-approve').click();
     await until(()=>!document.querySelector('dialog[open]'));
     state=await test('state');
     check(state.decisions.at(-1).body.expected_version==='version'&&state.decisions.at(-1).body.csrf_token==='rental-token','Rental uses fresh request version and existing CSRF');
     await TenantNotifications.check();
     await TenantNotifications.openService('reservations','service-1');
+    check(document.querySelector('dialog[open] .rn-facts').textContent.includes('10.12.2026 · 13:00–14:00')&&document.querySelector('dialog[open] .rn-facts').textContent.includes('Kundeveien 9, 4010 Stavanger'),'Service displays booked slot and customer work address');
     document.querySelector('dialog[open] .rn-approve').click();await until(()=>!document.querySelector('dialog[open]'));
     state=await test('state');
     check(state.decisions.at(-1).path==='/api/services/respond_booking.php'&&state.decisions.at(-1).body.action==='approve','Free booking uses existing response/email flow: '+JSON.stringify(state.decisions));
     await TenantNotifications.check();
     await TenantNotifications.openService('membership','plan-1');
+    check(document.querySelector('dialog[open] .rn-facts').textContent.includes('Medlemspris')&&document.querySelector('dialog[open] .rn-facts').textContent.includes('300'),'Membership notice displays the membership price');
     await test('failAck');document.querySelector('dialog[open] .rn-ack').click();
     await until(()=>document.querySelector('dialog[open] .rn-error')?.textContent.includes('Kvittering feilet'));
     check(document.querySelector('dialog[open]')&&!document.querySelector('dialog[open] .rn-ack').disabled,'Failed acknowledgement retains list and retry');

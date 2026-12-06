@@ -59,6 +59,26 @@ $db->exec("INSERT INTO event_registrations VALUES
     ('paid-booking','a','paid-service','customer','pending','paid','2026-03-01 16:11:00');
     INSERT INTO sales_orders VALUES('order','a','customer',NULL,'pending');
     INSERT INTO sales_orders_items VALUES('line','order','product',99,1,'2026-03-01 17:00:00')");
+// Extend only the disposable fixture with the application's existing detail columns.
+$db->exec("ALTER TABLE tenant_companies ADD address_street TEXT, ADD address_zip TEXT, ADD address_city TEXT;
+    ALTER TABLE tenant_customers ADD address_street TEXT, ADD address_zip TEXT, ADD address_city TEXT;
+    ALTER TABLE reservation_services ADD requires_address TINYINT DEFAULT 1;
+    ALTER TABLE service_bookings ADD booking_date DATE, ADD start_time TIME, ADD end_time TIME, ADD form_answers_json TEXT;
+    ALTER TABLE rental_schedule ADD start_date DATE, ADD start_time TIME, ADD end_date DATE, ADD end_time TIME, ADD customer_email TEXT, ADD customer_phone TEXT;
+    ALTER TABLE rental_contracts ADD start_date DATE, ADD start_time TIME, ADD end_date DATE, ADD end_time TIME;
+    ALTER TABLE events_checkin ADD payment_reference VARCHAR(100), ADD attendee_name TEXT, ADD attendee_email TEXT, ADD attendee_phone TEXT;
+    ALTER TABLE membership_members ADD member_code VARCHAR(50), ADD payment_reference VARCHAR(100);
+    ALTER TABLE sales_orders ADD total DECIMAL(12,2) DEFAULT 99, ADD created_at DATETIME, ADD order_number VARCHAR(50);
+    ALTER TABLE sales_orders_items ADD description TEXT;
+    CREATE TABLE dynamic_form_fields (id CHAR(36),company_id CHAR(36),entity_type VARCHAR(50),entity_id CHAR(36),field_name TEXT,field_label TEXT,field_type VARCHAR(30),sort_order INT);
+    CREATE TABLE unified_ledger (company_id CHAR(36),module_source VARCHAR(30),source_id CHAR(36),order_id VARCHAR(100),selling_price DECIMAL(12,2),payment_status VARCHAR(20),status VARCHAR(20),item_type VARCHAR(40) DEFAULT 'membership');
+    UPDATE tenant_customers SET address_street='Profilveien 1',address_zip='4000',address_city='Stavanger';
+    UPDATE reservation_services SET requires_address=0 WHERE id='service';
+    UPDATE service_bookings SET booking_date='2026-12-10',start_time='13:00',end_time='14:00',
+        form_answers_json='{\"first_name\":\"Hele\",\"last_name\":\"Kundenavnet\",\"street_address\":\"Kundeveien 9\",\"postal_code\":\"4010\",\"city\":\"Stavanger\",\"kvadratmeter\":\"90\"}';
+    UPDATE rental_schedule SET start_date='2026-12-12',start_time='16:00',end_date='2026-12-13',end_time='11:00',customer_email='snapshot@example.invalid',customer_phone='99999999';
+    UPDATE sales_orders SET created_at='2026-03-01 16:55:00',order_number='NETT-1';
+    UPDATE sales_orders_items SET description='Historisk produktnavn';");
 $_SESSION=['tenant_admin_id'=>'one','company_id'=>'a','notice_previous_login'=>'2026-02-28 12:40:00','notification_csrf'=>'fixture-csrf','notice_signing_key'=>'private-fixture-key'];
 require_once $root.'/includes/registration_notices.php';
 function expect($ok,$message){if(!$ok)throw new RuntimeException($message);echo "PASS $message\n";}
@@ -67,7 +87,8 @@ expect(array_sum(array_column($summary,'count'))===12,'Every real source, includ
 $details=tenantNoticeDetails($db,'a',['module'=>'events','id'=>'event']);
 expect(count($details['rows'])===4,'One selected service contains all its new registrations including boundary');
 $byId=array_column($details['rows'],null,'resource_id');
-expect($byId['pending']['can_decide']&&!$byId['paid']['can_decide']&&!$byId['direct']['can_decide'],'Paid/approved rows read-only; pending approval available');
+expect($byId['pending']['can_decide']&&!$byId['linked']['can_decide']&&!$byId['direct']['can_decide'],'Paid/approved rows read-only; pending approval available');
+expect($byId['linked']['ticket_price']==200 && $byId['linked']['amount_due']==0,'Individual issued ticket retains price and zero due when paid');
 expect($byId['pending']['customer_name']==='Test Kunde','Customer contact loaded with company scope');
 $savedToken=$details['receipt'];
 $db->exec("INSERT INTO event_registrations VALUES('later','a','event','customer','pending','2026-03-01 17:30:00',1)");
@@ -94,6 +115,17 @@ $db->exec("INSERT INTO tenant_admin_modules VALUES('one','events')");
 $book=tenantNoticeDetails($db,'a',['module'=>'reservation','id'=>'service']);
 $paidBook=tenantNoticeDetails($db,'a',['module'=>'reservation','id'=>'paid-service']);
 expect($book['rows'][0]['can_decide']&&!$paidBook['rows'][0]['can_decide'],'Free booking actionable and paid booking read-only');
+expect($book['rows'][0]['customer_name']==='Hele Kundenavnet' && $book['rows'][0]['address']==='Kundeveien 9, 4010 Stavanger','Booking snapshot supplies full name and customer work address before profile');
+expect($book['rows'][0]['booking_date']==='2026-12-10' && $book['rows'][0]['start_time']==='13:00:00' && $book['rows'][0]['end_time']==='14:00:00','Booked timeslot is separate from order creation time');
+expect(!$paidBook['rows'][0]['show_address'] && $paidBook['rows'][0]['address']===null,'Company-address services do not disclose customer address');
+$rental=tenantNoticeDetails($db,'a',['module'=>'rental','id'=>'rental']);
+$rentalRows=array_column($rental['rows'],null,'resource_id');
+expect($rentalRows['request']['start_date']==='2026-12-12' && $rentalRows['request']['end_time']==='11:00:00' && $rentalRows['request']['email']==='snapshot@example.invalid','Rental notice preserves period and submitted contact details');
+$sale=tenantNoticeDetails($db,'a',['module'=>'sales','id'=>'product']);
+expect($sale['rows'][0]['order_items'][0]['name']==='Historisk produktnavn' && $sale['rows'][0]['address']==='Profilveien 1, 4000 Stavanger','Sales notice contains full order contents and customer address');
+expect($sale['rows'][0]['created_at']==='2026-03-01 16:55:00','Order date comes from the order, not the item creation');
+tenantNoticeAcknowledge($db,'a',[$sale['receipt']]);
+expect(!tenantNoticeDetails($db,'a',['module'=>'sales','id'=>'product'])['rows'],'Display order date does not break signed acknowledgement of item source time');
 // A frozen page boundary cannot absorb new incoming records during pagination.
 $snapshot=$remaining['snapshot'];
 $db->exec("INSERT INTO event_registrations VALUES('live','a','event','customer','pending',NOW(),1)");
@@ -131,4 +163,29 @@ $db->exec("INSERT INTO tenant_admins VALUES('three','a',NULL,'three','admin',1,'
     INSERT INTO tenant_admin_sessions VALUES(1,'three','previous-session','2026-02-28 12:40:00'),(2,'three','current-session','2026-03-01 18:00:00')");
 $_SESSION=['tenant_admin_id'=>'three','company_id'=>'a','session_id'=>'current-session','notification_csrf'=>'fixture-csrf','notice_signing_key'=>'private-fixture-key'];
 expect(tenantNoticeBaseline($db,'a','events')==='2026-02-28 12:40:00','Already-signed-in sessions recover previous login from existing session history');
+// Group purchases keep their source relation but never merge individual people.
+$db->exec("INSERT INTO events_eventdata VALUES('group-event','a','Gruppebestilling',250);
+    INSERT INTO event_registrations VALUES('group-reg','a','group-event','customer','pending','2026-03-01 17:30:00',2);
+    INSERT INTO events_checkin(id,event_id,registration_id,customer_id,payment_status,ticket_price,created_at,payment_reference,attendee_name)
+        VALUES('ticket-a','group-event','group-reg','customer','unpaid',150,'2026-03-01 17:31:00','shared-payment','Deltaker En'),
+        ('ticket-b','group-event','group-reg','customer','paid',100,'2026-03-01 17:31:00','shared-payment','Deltaker To');
+    INSERT INTO membership_members(id,company_id,membership_plan_id,customer_id,status,payment_status,created_at,member_code)
+        VALUES('group-member-a','a','plan','customer','active','paid','2026-03-01 17:30:00','A'),
+        ('group-member-b','a','plan','customer','active','paid','2026-03-01 17:30:00','B');
+    INSERT INTO unified_ledger VALUES('a','membership','group-member-a','member-group',249,'completed','active','membership'),
+        ('a','membership','group-member-b','member-group',249,'completed','active','membership'),
+        ('a','membership','group-member-a','later-renewal',300,'completed','active','membership_renewal'),
+        ('b','membership','member','foreign-group',900,'completed','active','membership');");
+$group=tenantNoticeDetails($db,'a',['module'=>'events','id'=>'group-event']);
+$groupById=array_column($group['rows'],null,'resource_id');
+expect(count($group['rows'])===2 && $groupById['ticket-a']['customer_name']==='Deltaker En' && $groupById['ticket-b']['customer_name']==='Deltaker To','Shared registration expands to individual participants with their own full names');
+expect($groupById['ticket-a']['payment_group']===$groupById['ticket-b']['payment_group'] && strlen($groupById['ticket-a']['payment_group'])===64,'Individual tickets retain the same opaque shared payment reference');
+expect($groupById['ticket-a']['amount_due']==150 && $groupById['ticket-b']['amount_due']==0 && $groupById['ticket-a']['can_decide'] && !$groupById['ticket-b']['can_decide'],'Shared transaction does not make an unpaid participant paid or change individual ticket prices');
+expect($groupById['ticket-a']['registration_id']==='group-reg' && $groupById['ticket-a']['created_at']==='2026-03-01 17:30:00','Ticket approval targets original registration and displays booking time');
+tenantNoticeAcknowledge($db,'a',[$groupById['ticket-a']['receipt']]);
+expect(array_column(tenantNoticeDetails($db,'a',['module'=>'events','id'=>'group-event'])['rows'],'resource_id')===['ticket-b'],'Acknowledging one participant does not dismiss siblings in the same payment');
+$_SESSION['tenant_admin_id']='one';
+$memberRows=array_column(tenantNoticeDetails($db,'a',['module'=>'membership','id'=>'plan'])['rows'],null,'resource_id');
+expect($memberRows['group-member-a']['payment_group']===$memberRows['group-member-b']['payment_group'] && $memberRows['group-member-a']['amount']==249,'Each membership retains its purchase price and shared ledger order without including later renewals');
+expect($memberRows['member']['payment_group']===null,'A foreign company payment can never be attached to a local membership');
 echo "Registration notice MySQL tests passed; existing tables only.\n";
