@@ -1,5 +1,26 @@
 # Ekte «Se på» for tjenester og produkter
 
+## Klikkantall inne i nyhetssaken (kun Admin)
+
+Øya starter nå med «Se på». Portalen sender eksisterende
+`tenant_announcements.Clicks` som et valgfritt heltall `clicks` på nyhetens
+`read`-melding. Dette er et øyeblikksbilde fra innlasting av bedriftsdata;
+lesingen skal fortsatt ikke øke telleren.
+
+Oppdater den allerede installerte koblingen med håndteringen i `bridge.js`.
+Merk tittelen **inne i kundesidens faktiske nyhetsvindu** med nyhetens ID:
+
+```html
+<h2 data-exp-news-title="NYHETENS_ID">Nyhetens tittel</h2>
+```
+
+Bruk DOM-binding/escaping for ID-en. Koblingen legger til ` (clicks: X)` med
+`textContent`, også når leservinduet opprettes asynkront. Bare den valgte
+nyhetens tittel får teksten; null vises som 0 og manglende tall utelates.
+Teksten fjernes i Kundevisning/Disable. Ikke lagre teksten i nyhetstittelen,
+og ikke hent eller eksponer ekstra statistikk til vanlige besøkende.
+Ingen nye tabeller, kolonner eller skriv til telleren er nødvendig.
+
 ## Ansvarsdeling
 
 Portalen kontrollerer nye registreringer for valgt tjeneste ved hvert «Se på»-trykk på et kort. Dette er et ferskt oppslag, ikke bare resultatet av siste bakgrunnspolling:

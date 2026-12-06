@@ -6,6 +6,31 @@
     const config = JSON.parse(node.textContent);
     let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
     let readingObject = null, canManageStaff = false, staffToolsInParent = false;
+    let newsStats = null;
+    function syncNewsStats() {
+        document.querySelectorAll('[data-exp-news-clicks]').forEach(label => {
+            if (!admin || !newsStats || label.parentElement?.dataset.expNewsTitle !== newsStats.id) label.remove();
+        });
+        if (!admin || !newsStats) return;
+        // Mark the actual reader title, not the news card or a guessed heading.
+        document.querySelectorAll('[data-exp-news-title]').forEach(title => {
+            if (title.dataset.expNewsTitle !== newsStats.id) return;
+            let label = title.querySelector('[data-exp-news-clicks]');
+            const text = ` (clicks: ${newsStats.clicks})`;
+            if (!label) {
+                label = document.createElement('small');
+                label.dataset.expNewsClicks = '';
+                title.appendChild(label);
+            }
+            if (label.textContent !== text) label.textContent = text;
+        });
+    }
+    // Native readers may render asynchronously after their click handler returns.
+    const newsObserver = new MutationObserver(syncNewsStats);
+    document.addEventListener('DOMContentLoaded', () => {
+        newsObserver.observe(document.body, {childList:true,subtree:true});
+        syncNewsStats();
+    });
     let noticeServices=[];
     function syncNotices(){
         const keys=new Set(noticeServices.map(s=>(s.module==='reservation'?'reservations':s.module)+':'+s.id));
@@ -231,6 +256,7 @@
             if(!admin||!canEdit)editor?.cancel();
             syncFields();
             syncNotices();
+            syncNewsStats();
             reportStaffLayout();
         }
         if(m.type==='notices'&&Array.isArray(m.services)){
@@ -241,6 +267,9 @@
         if (m.type === 'read' && admin && ['news','events','rental','membership','sales','reservations'].includes(m.objectType)
             && typeof m.id === 'string' && m.id.length <= 100
             && (m.requestId===undefined || (typeof m.requestId==='string' && m.requestId.length<=100))) {
+            newsStats = m.objectType === 'news' && Number.isSafeInteger(m.clicks) && m.clicks >= 0
+                ? {id:m.id,clicks:m.clicks} : null;
+            syncNewsStats();
             const card = Array.from(document.querySelectorAll('[data-exp-type][data-exp-id]'))
                 .find(node => node.dataset.expType === m.objectType && node.dataset.expId === m.id);
             let success=false;

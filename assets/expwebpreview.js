@@ -27,10 +27,13 @@
             if (objectType !== 'news' && !objectReadSupported) return Promise.reject(new Error('Kundesidekoblingen må oppdateres for å vise tjenester og produkter med «Se på».'));
             if (!['news','events','rental','membership','sales','reservations'].includes(objectType)
                 || typeof id!=='string' || !id || id.length>100) return Promise.reject(new Error('Ugyldig tjeneste.'));
+            const news = objectType === 'news' ? data.news?.find(item => String(item.id) === id) : null;
+            const newsDetails = news && Number.isSafeInteger(Number(news.clicks)) && Number(news.clicks) >= 0
+                ? {clicks:Number(news.clicks)} : {};
             // Existing customer bridges read news without acknowledgements.
             // Preserve that contract until the bridge advertises read results.
             if (objectType === 'news' && !newsReadResultSupported) {
-                tell('read',{objectType,id});
+                tell('read',{objectType,id,...newsDetails});
                 return Promise.resolve();
             }
             const requestId=crypto.randomUUID();
@@ -40,7 +43,7 @@
                     reject(new Error('Kundesiden bekreftet ikke åpning. Kontroller «Se på»-koblingen på kundesiden.'));
                 },8000);
                 readRequests.set(requestId,{resolve,reject,timeout,objectType,id});
-                tell('read',{objectType,id,requestId});
+                tell('read',{objectType,id,requestId,...newsDetails});
             });
         }
     };

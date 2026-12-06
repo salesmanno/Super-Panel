@@ -22,7 +22,7 @@ function portalWebsitePreviewData(PDO $db, string $company, array $userModules, 
         }
         $data['errors'] = $branding['warnings'];
         $query = $db->prepare(
-            'SELECT id, title, content, image_url FROM tenant_announcements
+            'SELECT id, title, content, image_url, COALESCE(Clicks, 0) AS clicks FROM tenant_announcements
              WHERE company_id = ? AND is_published = 1
              AND COALESCE(publish_at, NOW()) <= NOW() AND (expire_at IS NULL OR expire_at > NOW())
              ORDER BY is_pinned DESC, CAST(priority AS UNSIGNED), publish_at DESC, id'

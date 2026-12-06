@@ -226,6 +226,8 @@ const checks = `(async()=>{
   .replace('</style>',fs.readFileSync('assets/expwebpreview.css','utf8')+'</style>'));
  await chromiumFixture(liveFixture,`(async()=>{
   const assert=(ok,message)=>{if(!ok)throw Error(message)};
+  assert(PortalLivePreview.editingMode()==='read','Se på must be the default island action');
+  document.querySelector('[data-pwp-mode="edit"]').click();
   let navigations=0,companyOpened=0;
   document.addEventListener('portal:company-settings',()=>companyOpened++);
   document.addEventListener('exp-preview:page',()=>navigations++);

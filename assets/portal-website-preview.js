@@ -12,7 +12,7 @@
     if (toastContainer) document.body.appendChild(toastContainer);
     const menu = document.getElementById('pwp-create-menu');
     const newButton = document.getElementById('pwp-new');
-    let page = 'home', mode = data.experimental ? 'edit' : 'read';
+    let page = 'home', mode = 'read';
     let settingsOpen = false;
     let islandPage = 0;
     function renderIsland() {

@@ -64,7 +64,7 @@ const portal=https.createServer(tls,(req,res)=>{
     <button id="exp-preview-enable">Enable ↗</button><div id="exp-preview-badge"><span></span><span id="exp-preview-state"></span></div>
     <button id="exp-preview-website-settings" hidden>Nettstedsinnstillinger</button><div id="exp-preview-staff-tools"></div>
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
-    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,can_manage_company:true,modules:[],company:{header_bg_color:'#294f87',header_text_color:'#ffffff'}})}</script>
+    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,can_manage_company:true,news:[{id:'news-1',clicks:0}],modules:[],company:{header_bg_color:'#294f87',header_text_color:'#ffffff'}})}</script>
      </section><div id="portal-legacy"><div id="firmaModalTabContent"></div></div>
      <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
      <script>${workspaceClient}
@@ -126,8 +126,9 @@ const customer=https.createServer(tls,(req,res)=>{
     const nativeDetail=type=>{const dialog=document.createElement('dialog');dialog.textContent='Kundesidens komplette '+type+'visning';document.body.append(dialog);dialog.showModal();parent.postMessage({testNativeService:type},'${portalOrigin}');dialog.close();dialog.remove();};
     document.getElementById('ordinary').onclick=()=>{fetch('/api/count');nativeDetail('events');};
     document.getElementById('native-product').onclick=()=>nativeDetail('sales');
-    document.getElementById('native-news').onclick=()=>{const article=document.createElement('article');article.id='customer-news-reader';article.textContent='Kundesidens egen nyhetsvisning';document.body.appendChild(article);parent.postMessage({testNativeNews:true},'${portalOrigin}');};
+    document.getElementById('native-news').onclick=()=>{document.getElementById('customer-news-reader')?.remove();const article=document.createElement('article');article.id='customer-news-reader';const title=document.createElement('h2');title.dataset.expNewsTitle='news-1';title.textContent='Kundesidens egen nyhetsvisning';article.append(title);document.body.appendChild(article);setTimeout(()=>parent.postMessage({testNativeNews:true,testClicks:title.textContent},'${portalOrigin}'),0);};
     window.addEventListener('message',event=>{
+      if(event.origin==='${portalOrigin}'&&event.source===parent&&event.data.testCommand==='news-stats')setTimeout(()=>parent.postMessage({testStats:document.querySelector('[data-exp-news-title]')?.textContent},'${portalOrigin}'),0);
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
       if(event.data.testCommand==='select')document.getElementById('ordinary').click();
       if(event.data.testCommand==='service-catalogue'){
@@ -266,6 +267,10 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         window.currentMode='read';
         command('select-news');
         await wait(()=>nativeNewsOpened===1);
+        window.statsResult=null;
+        window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===frame.contentWindow&&typeof event.data.testStats==='string')window.statsResult=event.data.testStats;});
+        command('news-stats');await wait(()=>window.statsResult!==null);
+        check(window.statsResult==='Kundesidens egen nyhetsvisning (clicks: 0)','Actual customer title shows zero clicks without changing the stored title');
         check(selections.length===beforeRead,'Se på uses the actual customer news action, not a portal modal');
         await PortalCustomerRead.open('news','news-1');
         await wait(()=>nativeNewsOpened===2);
@@ -296,6 +301,8 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select-news');await wait(()=>selections.length===beforeRead+1);
         check(selections.at(-1).type==='news'&&nativeNewsOpened===3,'Rediger still selects the portal editor without opening the reader');
         document.getElementById('exp-preview-disable').click();
+        window.statsResult=null;command('news-stats');await wait(()=>window.statsResult!==null);
+        check(!window.statsResult.includes('clicks:'),'Customer mode removes private news statistics');
         check(document.body.classList.contains('exp-is-disabled'),'Disable toggles mode');
         check(getComputedStyle(document.querySelector('.pwp-island')).display==='none','island hidden');
         const enable=document.getElementById('exp-preview-enable').getBoundingClientRect();
