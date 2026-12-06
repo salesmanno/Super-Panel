@@ -49,7 +49,7 @@ const checks=`(async()=>{
  const rental=writes.at(-1).values;
  assert(rental.daily_prices.saturday===null&&rental.daily_prices.sunday===null&&rental.price_groups[0].price==='3000.00','Grouped rental payload wrong');
  for(const visibility of ['kiosk','online','both']) {
-   await open('sales');set('name','Testvare');set('selling_price','50');set('visibility',visibility);
+   await open('sales');set('name','Testvare');await next();set('selling_price','50');set('visibility',visibility);
    assert(!q('[name=visibility] option[value="'+visibility+'"]').disabled,'Payment setup blocked catalog preparation');
    await next();await next();
    assert(!q('[data-entity-field]')&&!q('[data-add-custom-field]'),'Sales creation still edits form fields');
@@ -57,7 +57,8 @@ const checks=`(async()=>{
   assert(created.at(-1).kiosk===(visibility==='kiosk'),'Wrong kiosk redirect '+visibility);
    assert(writes.at(-1).values.form_fields.length===7,'Sales creation omitted default contacts');
  }
-  await open('reservations');set('service_name','Testtjeneste');set('requires_address','0');set('buffer_before_minutes','10');set('buffer_after_minutes','5');set('max_daily_bookings','4');click('[name=assigned_staff]');await next();
+  await open('reservations');set('service_name','Testtjeneste');await next();set('requires_address','0');
+  set('buffer_before_minutes','10');set('buffer_after_minutes','5');set('max_daily_bookings','4');await next();click('[name=assigned_staff]');await next();
   assert(!q('[data-entity-field]')&&!q('[data-add-custom-field]'),'Service creation still edits form fields');
   await complete('services');
  assert(writes.at(-1).values.assigned_staff[0]==='staff1','Staff missing');
@@ -71,4 +72,4 @@ const checks=`(async()=>{
  assert(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow');
  return{passed:true,width:innerWidth,wizards:5,salesModes:3,errorRetention:true,dirtyGuard:true,groupedWeekend:true};
 })()`;
-browser(fixture,checks,[1280,390]).catch(error=>{console.error(error);process.exitCode=1;});
+browser(fixture,checks,[1280,390,320]).catch(error=>{console.error(error);process.exitCode=1;});

@@ -54,29 +54,35 @@
             ]}
         ],
         sales:[
-            {title:'Produkt',fields:[field('name','Produktnavn','text',{required:true,maxlength:180}),field('selling_price','Salgspris (NOK)','number',{required:true,min:0,step:'.01'}),
-                field('cost_price','Kostpris (NOK)','number',{min:0,step:'.01'}),field('stock_quantity','Startbeholdning','number',{min:0,step:1}),
-                field('description','Beskrivelse','textarea',{wide:true}),field('img_product','Bildeadresse','url'),field('unit','Enhet','text'),
+            {title:'Produkt',intro:'Start med det kunden ser i nettbutikken og kassen.',fields:[
+                field('name','Produktnavn','text',{required:true,maxlength:180}),field('description','Beskrivelse','textarea',{wide:true}),
+                field('img_product','Bildeadresse','url',{wide:true}),field('unit','Enhet','text')]},
+            {title:'Pris og salg',intro:'Sett pris og velg hvor produktet skal kunne selges.',fields:[
+                field('selling_price','Salgspris (NOK)','number',{required:true,min:0,step:'.01'}),field('cost_price','Kostpris (NOK)','number',{min:0,step:'.01'}),
                 field('visibility','Synlighet','select',{required:true,options:[['kiosk','Kasse'],['online','Nett'],['both','Kasse og nett']]}),
                 field('is_active','Aktiv','checkbox',{checked:true})]},
-            {title:'Lager, rabatt og avgift',fields:[field('reorder_level','Varsel ved lav beholdning','number',{min:0,step:1}),
+            {title:'Lager og avgift',intro:'Lager og rabatt er valgfritt. Mva vises når virksomheten er registrert.',fields:[
+                field('stock_quantity','Startbeholdning','number',{min:0,step:1}),field('reorder_level','Varsel ved lav beholdning','number',{min:0,step:1}),
                 field('low_stock_threeshold','Lavlagergrense','number',{min:0,step:1}),field('discount_percent','Rabatt (%)','number',{min:0,max:100,step:'.01'}),
                 field('discount_starts_at','Rabatt starter','datetime-local'),field('discount_ends_at','Rabatt slutter','datetime-local'),
                 field('tax_class','Mva-klasse','select',{options:[['standard','Standard'],['food','Næringsmidler'],['transport','Transport'],['exempt','Unntatt'],['custom','Egen sats / nullsats']]}),
                 field('tax_rate','Mva-sats (%)','number',{min:0,max:100,step:'.01'}),field('item_taxable','Mva-pliktig','checkbox',{checked:true})]}
         ],
         services:[
-            {title:'Tjeneste',fields:[field('service_name','Navn','text',{required:true}),field('price','Pris (NOK)','number',{min:0,step:1}),
-                field('description','Beskrivelse','textarea',{wide:true}),field('duration','Varighet (min)','number',{required:true,min:1,step:1}),
-                field('service_type','Kategori'),
+            {title:'Tjeneste',intro:'Gi bestillingssiden et tydelig navn og en kort forklaring.',fields:[
+                field('service_name','Navn','text',{required:true}),field('service_type','Kategori'),
+                field('description','Beskrivelse','textarea',{wide:true}),field('img_url','Bildeadresse','url',{wide:true})]},
+            {title:'Pris og kapasitet',intro:'Bestem hvor lenge tjenesten varer, og hvor mange som kan bestille.',fields:[
+                field('price','Pris (NOK)','number',{min:0,step:1}),field('duration','Varighet (min)','number',{required:true,min:1,step:1}),
                 field('requires_address','Skal tjenesten utføres på bedriftens adresse?','select',{required:true,options:[['1','Ja'],['0','Nei']]}),
-                field('capacity','Kapasitet','number',{min:1,step:1}),
+                field('capacity','Kapasitet','number',{min:1,step:1}),field('max_daily_bookings','Maks. bestillinger per dag','number',{min:1,step:1}),
                 field('buffer_before_minutes','Pause før (min)','number',{min:0,step:1}),field('buffer_after_minutes','Pause etter (min)','number',{min:0,step:1}),
-                field('max_daily_bookings','Maks. bestillinger per dag','number',{min:1,step:1}),
-                field('img_url','Bildeadresse','url'),
+            ]},
+            {title:'Tilgjengelighet',intro:'Velg tidspunkt, betalingsmåter og hvem som utfører tjenesten.',fields:[
                 field('available_from','Tilgjengelig fra','time'),field('available_to','Tilgjengelig til','time'),
                 field('payment_methods','Betalingsmåter','checks',{optionsFrom:'payment_methods'}),
-                field('is_active','Aktiv','checkbox',{checked:true}),field('assigned_staff','Tilknytt ansatte','checks',{optionsFrom:'staff'})]}
+                field('assigned_staff','Tilknytt ansatte','checks',{optionsFrom:'staff'}),
+                field('is_active','Aktiv','checkbox',{checked:true})]}
         ]
     };
     let dialog = null, active = null, opener = null, state = null, hostElement = null, hostWasHidden = false, hiddenSiblings = [], requestRevision = 0;
@@ -124,7 +130,7 @@
         if (state.module === 'rental' && !state.values.deposit_enabled) steps[1].fields=steps[1].fields.filter(item=>item.name!=='deposit_amount');
         const options = state.options || {};
         if (state.module === 'sales') {
-            steps[1].fields = steps[1].fields.filter(item => options.tax_registered || !['tax_class','tax_rate','item_taxable'].includes(item.name));
+            steps[2].fields = steps[2].fields.filter(item => options.tax_registered || !['tax_class','tax_rate','item_taxable'].includes(item.name));
         }
         return steps;
     }
@@ -425,7 +431,7 @@
                 const selected=(state.values.form_fields||[]).filter(item=>Number(item.is_visible)).map(item=>item.field_name);
                 if(!selected.includes('email')&&!selected.includes('phone')) {notice('Vis minst ett kontaktfelt: e-post eller telefon.');return false;}
             }
-            if(state.module==='services' && !(state.values.assigned_staff||[]).length) {notice('Velg minst én ansatt som kan utføre tjenesten.');return false;}
+            if(state.module==='services' && fields.some(field=>field.name==='assigned_staff') && !(state.values.assigned_staff||[]).length) {notice('Velg minst én ansatt som kan utføre tjenesten.');return false;}
             if (fields.length) return true;
             return true;
         }
@@ -563,7 +569,7 @@
         hiddenSiblings=[...host.parentElement.children].filter(node=>node!==host).map(node=>({node,hidden:node.hidden}));
         hiddenSiblings.forEach(({node})=>{node.hidden=true;});
         state={module:key,step:0,values:{},options:{},csrfToken:'',baseline:'',busy:false};
-        dialog=document.createElement('section'); dialog.className='pcw-root'; dialog.setAttribute('aria-label',titles[key]);
+        dialog=document.createElement('section'); dialog.className='pcw-root'; dialog.setAttribute('aria-label',titles[key]); dialog.dataset.module=key;
         host.append(dialog);
         dialog.innerHTML='<div class="pcw-shell"><header class="pcw-head"><div class="pcw-headline"><div><span class="pcw-kicker">Henter skjema</span><h2>Opprettelse</h2></div><button class="pcw-close" type="button" aria-label="Lukk veiviseren">&times;</button></div><div class="pcw-loading"><span class="pcw-skeleton"></span><span class="pcw-skeleton"></span><span class="pcw-skeleton"></span></div></header></div>';
         dialog.querySelector('.pcw-close').addEventListener('click',()=>close());

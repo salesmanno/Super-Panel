@@ -16,6 +16,8 @@ foreach([
     'tenant_admin_modules(tenant_admin_id CHAR(36),module_id CHAR(36))',
     'tenant_company_modules(company_id CHAR(36),module_id CHAR(36),is_active INT)',
 ] as $table)$db->exec('CREATE TABLE '.$table.' ENGINE=InnoDB');
+require_once $root.'/tests/company_session_cleanup_cases.php';
+companySessionCleanupCases($db,$root,$temp);
 $db->exec("INSERT INTO tenant_companies VALUES('firm','Testbedrift','fixture',NULL,1),('other','Annen bedrift','other',NULL,1)");
 $db->exec("INSERT INTO tenant_staff VALUES('employee','firm','Test','Ansatt',NULL,1)");
 $insert=$db->prepare('INSERT INTO tenant_admins VALUES(?,?,?,?,?,?,?,NULL)');

@@ -7,6 +7,10 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[char]));
     const copy = value => JSON.parse(JSON.stringify(value));
+    // Preserve stored keys: historical answers can still reference them.
+    const postalNames = new Set(['zip','postal_code','address_zip','postnr','postnummer']);
+    const isPostal = field => postalNames.has(field.field_name);
+    const displayLabel = field => isPostal(field) ? 'Postnummer' : field.field_label || field.field_name;
 
     async function load(entityType, entityId, csrfOnly = false) {
         const params = new URLSearchParams({entity_type: entityType});
@@ -57,6 +61,7 @@
         let selectedName = null;
         let serverRevision = '';
         let presets = [];
+        let contactFields = [];
         let busy = false;
         let dirty = false;
         let loading = false;
@@ -76,20 +81,20 @@
 
         host.innerHTML = `<section class="entity-fields-editor${options.rentalLayout === true ? ' entity-fields-editor-rental' : ''}${options.eventLayout === true ? ' entity-fields-editor-event' : ''}" aria-label="Skjemafelt">
             <div class="entity-fields-head">
-                <div><span class="entity-fields-kicker">Deltakerinformasjon</span><h6 class="mb-1">Skjemafelt</h6>
-                <p class="small text-muted mb-0">Feltene følger ${options.entityType === 'reservation_service' ? 'denne timebestillingstjenesten' : `dette ${options.entityType === 'event' ? 'arrangementet' : options.entityType === 'sales_product' ? 'produktet' : options.entityType === 'membership_plan' ? 'medlemskapet' : 'utleieobjektet'}`}. Gjør flere feltendringer og lagre dem samlet.</p></div>
+                <div><span class="entity-fields-kicker">Kundeopplysninger</span><h6 class="mb-1">Skjemafelt</h6>
+                <p class="small text-muted mb-0">Velg felt, rediger ved behov og lagre samlet.</p></div>
                 <div class="entity-fields-presets"><label class="visually-hidden" for="${host.id}-preset">Forhåndsoppsett</label>
                     <select class="form-select form-select-sm" id="${host.id}-preset" data-preset disabled><option value="">Forhåndsoppsett</option></select>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-apply-preset disabled>Bruk</button>
                 </div>
             </div>
             <div data-fields-notice class="alert alert-info py-2 small mb-3" hidden></div>
-            <fieldset data-common-fields class="mb-3" hidden><legend class="fs-6">Velg vanlige felt</legend>
-                 <p class="small text-muted">Kryss av feltene kunden skal fylle ut. Trykk på feltnavnet for å redigere ett felt.</p>
+            <fieldset data-common-fields class="mb-3" hidden><legend class="fs-6">Felt kunden fyller ut</legend>
+                 <p class="small text-muted">Kryss av for å bruke. Trykk på navnet for å redigere.</p>
                 <div data-common-list class="d-flex flex-wrap gap-3"></div>
             </fieldset>
             <div data-fields-list aria-live="polite"><div class="entity-fields-loading"><span class="entity-skeleton"></span><span class="entity-skeleton"></span></div></div>
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <div class="entity-fields-actions d-flex flex-wrap align-items-center gap-2 mt-3">
                 <button type="button" class="btn btn-sm btn-outline-primary" data-add disabled>Legg til felt</button>
                   <button type="button" class="btn btn-sm btn-primary ms-auto" data-save disabled>${options.createMode ? 'Behold feltendringer' : 'Lagre alle feltendringer'}</button>
                   <button type="button" class="btn btn-sm btn-outline-secondary" data-close-field hidden>Tilbake til feltlisten</button>
@@ -109,7 +114,7 @@
         const openField = name => {
             if (busy || loading || selectedName === name) return;
             if (!fields.some(field => field.field_name === name)) {
-                const definition = presets[0]?.fields.find(field => field.field_name === name);
+                const definition = [...contactFields,...(presets[0]?.fields || [])].find(field => field.field_name === name);
                 if (!definition) return;
                 // Opening a hidden/absent field is not a visibility toggle.
                 fields.push(normalize({...definition,is_visible:false,is_required:false}, fields.length));
@@ -133,7 +138,15 @@
             });
             const common = host.querySelector('[data-common-list]');
             common.replaceChildren();
-            const definitions = new Map((presets[0]?.fields || []).map(field => [field.field_name,field]));
+            const definitions = new Map([...contactFields,...(presets[0]?.fields || []),...fields].map(field => [field.field_name,field]));
+            const postalFields = fields.filter(isPostal);
+            const canonicalPostal = options.entityType === 'event' ? 'zip' : 'postal_code';
+            const primaryPostal = postalFields.find(field=>field.is_visible&&field.field_name===canonicalPostal)
+                || postalFields.find(field=>field.is_visible) || postalFields.find(field=>field.field_name===canonicalPostal)
+                || postalFields[0];
+            if (primaryPostal) for (const name of definitions.keys()) {
+                if (postalNames.has(name) && name!==primaryPostal.field_name) definitions.delete(name);
+            }
             const rental = options.entityType === 'rental_object';
             const brokenEmail = rental && fields.find(field => field._invalid_validation_rules_hash);
             if (rental) {
@@ -148,6 +161,9 @@
                 for (const entry of definitions) if (!fields.some(field => field.field_name === entry[0])) ordered.push(entry);
                 definitions.clear();
                 ordered.forEach(([name,field]) => definitions.set(name,field));
+                if (primaryPostal) for (const name of definitions.keys()) {
+                    if (postalNames.has(name) && name!==primaryPostal.field_name) definitions.delete(name);
+                }
             }
             host.querySelector('[data-common-fields]').hidden = !definitions.size || registrationType === 'none';
             for (const [name,definition] of definitions) {
@@ -158,7 +174,7 @@
                 checkbox.disabled=!!field?.is_visible && options.entityType==='event' && ['first_name','last_name'].includes(name);
                 checkbox.setAttribute('aria-label', `Bruk ${definition.field_label}`);
                 const text=document.createElement('button');text.type='button';
-                text.className='btn btn-link p-0 text-start';text.textContent=field?.field_label || definition.field_label;
+                text.className='btn btn-link p-0 text-start';text.textContent=displayLabel(field || definition);
                 text.dataset.editField=name;text.setAttribute('aria-expanded',String(selectedName===name));
                 text.addEventListener('click',()=>openField(name));
                 checkbox.addEventListener('change',()=>{
@@ -167,6 +183,13 @@
                     if (!selected) {selected=normalize(definition,fields.length);fields.push(selected);}
                     selected.is_visible=checkbox.checked;
                     if (!checkbox.checked) selected.is_required=false;
+                    // The compact postal row represents all its legacy aliases.
+                    // Turning it off must not reveal another still-enabled alias.
+                    if (isPostal(selected)) {
+                        for (const sibling of fields) if (isPostal(sibling) && sibling !== selected) {
+                            sibling.is_visible=false;sibling.is_required=false;
+                        }
+                    }
                     dirty=true;render();
                 });
                 const requiredLabel=document.createElement('label');
@@ -185,8 +208,13 @@
                     dirty=true;render();
                 });
                 requiredLabel.append(required,document.createTextNode('Påkrevd'));
-                if (options.entityType === 'rental_object') label.append(checkbox,text,requiredLabel);
-                else label.append(checkbox,text);
+                label.append(checkbox,text,requiredLabel);
+                label.classList.toggle('is-selected',!!field?.is_visible);
+                if (field && isPostal(field) && postalFields.filter(item=>item.is_visible).length>1) {
+                    const hint=document.createElement('small');hint.className='entity-postal-hint';
+                    hint.textContent='Flere postnummerfelt · velg ett';
+                    label.append(hint);
+                }
                 if (rental && field) {
                     const order = document.createElement('div');
                     order.className = 'entity-common-order';
@@ -217,7 +245,7 @@
                 common.append(label);
             }
             for(const field of fields) {
-                if(definitions.has(field.field_name)) continue;
+                if(definitions.has(field.field_name) || isPostal(field)) continue;
                 const button=document.createElement('button');button.type='button';
                 button.className='btn btn-sm btn-outline-secondary';button.textContent=field.field_label || field.field_name;
                 button.dataset.editField=field.field_name;
@@ -232,6 +260,10 @@
             }
             list.replaceChildren();
             if (options.eventLayout === true) {
+                const orderDetails=document.createElement('details');
+                orderDetails.className='entity-fields-reorder';
+                const summary=document.createElement('summary');summary.textContent='Endre feltrekkefølge';
+                orderDetails.append(summary);
                 const orderList = document.createElement('div');
                 orderList.className = 'event-fields-order-list';
                 const heading = document.createElement('div');
@@ -276,7 +308,7 @@
                     line.append(open,visibility,controls);
                     orderList.append(line);
                 });
-                list.append(orderList);
+                orderDetails.append(orderList);list.append(orderDetails);
             }
             fields.forEach((field, index) => {
                 if (field.field_name !== selectedName) return;
@@ -333,6 +365,33 @@
                         dirty = true;
                     });
                 });
+                if (isPostal(field) && (postalFields.length>1 || field.field_label.toLowerCase()==='postboks')) {
+                    const cleanup=document.createElement('aside');cleanup.className='entity-postal-cleanup';
+                    const help=document.createElement('p');
+                    help.textContent='Velg ett postnummerfelt. Andre varianter skjules ved lagring; tidligere svar beholdes. Postboks er ikke det samme som postnummer.';
+                    const choice=document.createElement('select');choice.className='form-select form-select-sm';
+                    choice.setAttribute('aria-label','Postnummerfelt som skal brukes');
+                    for (const candidate of postalFields) {
+                        const option=document.createElement('option');option.value=candidate.field_name;
+                        option.textContent=`${candidate.field_label} (${candidate.field_name})`;
+                        option.selected=candidate.field_name===field.field_name;choice.append(option);
+                    }
+                    const use=document.createElement('button');use.type='button';use.className='btn btn-sm btn-outline-primary';
+                    use.dataset.postalCleanup='';use.textContent='Bruk bare dette postnummerfeltet';
+                    use.addEventListener('click',()=>{
+                        if(busy||loading)return;
+                        const chosen=postalFields.find(candidate=>candidate.field_name===choice.value);
+                        const required=postalFields.some(candidate=>candidate.is_visible&&candidate.is_required);
+                        postalFields.forEach(candidate=>{
+                            candidate.is_visible=candidate===chosen;
+                            candidate.is_required=candidate===chosen&&required;
+                        });
+                        chosen.field_label='Postnummer';selectedName=chosen.field_name;dirty=true;render();
+                        setStatus('Postnummerfelt valgt. Lagre feltendringene for å ta det i bruk.',false);
+                    });
+                    cleanup.append(help,choice,use);
+                    row.querySelector('.entity-field-controls').after(cleanup);
+                }
                 row.querySelector('[data-options]').addEventListener('input', event => {
                     if (busy) return;
                     field.options = event.currentTarget.value.split('\n').map(item => item.trim()).filter(Boolean);
@@ -421,6 +480,7 @@
                 if (!options.createMode && result.registration_type) registrationType = result.registration_type;
                 fields = (result.fields || []).map((field,index) => normalize(field,index,!!(options.strictRentalValidation || options.strictEventValidation))).sort((a, b) => a.sort_order - b.sort_order);
                 presets = result.presets || [];
+                contactFields = result.contact_fields || [];
                 host.querySelector('.entity-fields-presets').hidden = presets.length === 0;
                 presetSelect.innerHTML = '<option value="">Forhåndsoppsett</option>' + presets.map(item => `<option value="${esc(item.key)}">${esc(item.label)}</option>`).join('');
                 const notice = host.querySelector('[data-fields-notice]');

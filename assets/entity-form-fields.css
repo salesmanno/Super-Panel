@@ -17,6 +17,38 @@
 .entity-field-advanced{display:grid;grid-template-columns:minmax(100px,1fr) minmax(180px,2fr) repeat(4,minmax(76px,.55fr)) minmax(120px,1fr);gap:.6rem;margin-top:.65rem;padding-top:.6rem;border-top:1px solid #edf1f3}
 .entity-field-advanced textarea{resize:vertical}
 .entity-fields-editor button:disabled{opacity:.55}
+.entity-fields-editor [data-common-fields]{min-width:0;border:0;padding:0;margin:0 0 .75rem}
+.entity-fields-editor [data-common-fields] legend{float:none;width:auto;margin:0 0 .25rem;font-size:.84rem!important;font-weight:700}
+.entity-fields-editor [data-common-fields]>p{font-size:.75rem;margin:0 0 .5rem}
+.entity-fields-editor [data-common-list]{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.35rem!important}
+.entity-fields-editor [data-common-list]>.form-check{display:grid!important;grid-template-columns:18px minmax(0,1fr) auto;gap:.45rem!important;align-items:center;min-width:0;padding:.5rem .6rem;margin:0;background:var(--pwp-surface,#fff);border:1px solid #dce5e9;border-radius:8px}
+.entity-fields-editor [data-common-list]>.is-selected{border-color:#b8cbd4;background:#f5f9fa}
+.entity-fields-editor [data-common-list]>.form-check>.form-check-input{margin:0;float:none}
+.entity-fields-editor [data-common-list]>.form-check>.btn{font-size:.8rem;color:var(--pwp-ink,#183c59);overflow-wrap:anywhere;text-decoration:none;min-height:30px;text-align:left}
+.entity-fields-editor [data-common-list]>.form-check>label{margin:0!important;font-size:.68rem}
+.entity-fields-editor .entity-postal-hint{grid-column:2/-1;font-size:.68rem;color:#86580f}
+.entity-fields-reorder{margin:.65rem 0;font-size:.8rem}
+.entity-fields-reorder>summary{cursor:pointer;padding:.45rem 0;font-weight:650;color:var(--pwp-ink,#183c59)}
+.entity-postal-cleanup{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.65rem;margin:.65rem 0;background:#fff8e9;border:1px solid #ecd6a6;border-radius:8px}
+.entity-postal-cleanup p{flex:1 1 100%;font-size:.75rem;margin:0;color:#674d23}
+.entity-postal-cleanup select{flex:1 1 150px;min-width:0}
+.entity-postal-cleanup button{white-space:normal;text-align:left}
+.entity-fields-actions{position:sticky;bottom:0;z-index:2;padding:.65rem 0;background:var(--pwp-surface,#f4f7f9);border-top:1px solid #dce5e9}
+.entity-fields-actions [data-fields-status]{flex:1 1 100%;margin:0!important;font-size:.75rem}
+@media(max-width:480px){
+ .entity-fields-editor{padding:.65rem;min-width:0}
+ .entity-fields-editor .entity-fields-head{gap:.5rem;margin-bottom:.65rem}
+ .entity-fields-editor [data-common-list]{grid-template-columns:minmax(0,1fr)}
+ .entity-fields-editor .entity-field-controls{grid-template-columns:auto minmax(0,1fr);gap:.45rem}
+ .entity-fields-editor .entity-field-order{grid-column:1;grid-row:1/3;flex-direction:column}
+ .entity-fields-editor .entity-field-label,.entity-fields-editor .entity-field-type{grid-column:2}
+ .entity-fields-editor .entity-field-toggle{white-space:normal}
+ .entity-fields-editor .entity-field-remove{grid-column:2;justify-self:start}
+ .entity-fields-editor .entity-field-advanced{grid-template-columns:minmax(0,1fr)}
+ .entity-fields-editor .entity-field-advanced>*{grid-column:1!important;min-width:0}
+ .entity-fields-actions button{min-height:38px;white-space:normal}
+ .entity-fields-actions [data-save]{margin-left:0!important;flex:1}
+}
 @media(max-width:767.98px){.entity-fields-head{display:block}.entity-fields-presets{min-width:0;margin-top:.8rem}.entity-field-controls{grid-template-columns:auto 1fr 1fr}.entity-field-toggle{padding:.25rem 0}.entity-field-remove{grid-column:3}.entity-field-advanced{grid-template-columns:1fr 1fr}.entity-field-advanced .entity-options,.entity-field-advanced label:last-child{grid-column:1/-1}}
 
 /* The rental card editor is a compact, full-width continuation of its object. */

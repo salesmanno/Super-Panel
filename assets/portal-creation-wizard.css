@@ -74,6 +74,34 @@
 .pcw-loading { min-height:190px; display:grid; align-content:center; gap:12px; }
 .pcw-skeleton { height:14px; border-radius:8px; background:#e2eaf0; animation:pcw-sheen 1.2s ease-in-out infinite alternate; }
 @keyframes pcw-sheen { from{opacity:.55} to{opacity:1} }
+
+/* Sales and service forms use a compact, scan-first rhythm without changing
+   the shared workspace palette or the other creation flows. */
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-head { padding-bottom:11px; }
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-content { padding-top:16px; padding-bottom:16px; }
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-intro {
+    max-width:62ch; margin:0 0 14px; color:#58728b; font-size:13px; line-height:1.45;
+}
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-grid { gap:12px 16px; }
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-field { gap:5px; font-size:12px; }
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-field input,
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-field select,
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-field textarea {
+    min-height:40px; padding:8px 10px; border-radius:7px;
+}
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-field textarea { min-height:76px; }
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-check {
+    min-height:40px; align-self:end; padding:8px 11px; border:1px solid #c5d5e2;
+    border-radius:7px; background:#fff;
+}
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-check:has(input:checked) {
+    border-color:#9ab5c8; background:#edf4f8;
+}
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-step-label {
+    display:flex; align-items:center; min-height:18px; font-weight:600;
+}
+.pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-foot { padding-top:10px; padding-bottom:10px; }
+
 @media(prefers-reduced-motion:reduce) { .pcw-root * { animation:none !important; transition:none !important; } }
 @media(max-width:600px) {
     .pcw-root { border-radius:10px; }
@@ -85,6 +113,10 @@
     .pcw-content { padding:14px 14px; }
     .pcw-grid { grid-template-columns:1fr; gap:13px; }
     .pcw-field--wide { grid-column:auto; }
+    .pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-content { padding:12px 14px; }
+    .pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-grid { gap:10px; }
+    .pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-field textarea { min-height:68px; }
+    .pcw-root:is([data-module="sales"],[data-module="services"]) .pcw-intro { margin-bottom:11px; font-size:12px; }
     .pcw-foot { gap:7px; padding:9px 10px; }
     .pcw-foot-side { gap:6px; }
     .pcw-button { min-height:42px; padding:8px 11px; }
