@@ -53,6 +53,7 @@ const checks=`(async()=>{
  const form=document.getElementById('websideForm');
  assert(form.closest('#pwp-settings-main'),'Website did not open on About for supervisor without module');
  assert(form.querySelector('.pwp-website-grid'),'Website still uses the old form layout');
+ assert(!form.elements.general_primary_color&&!form.elements.general_secondary_color,'Duplicate primary/secondary colors are still exposed');
  assert(document.querySelector('#firma-webside > .card > .card-body > .card-title').hidden,'Legacy website heading was duplicated');
  const removed=['is_active','maintenance_mode','logo_url','favicon_url','homepage_module','navigation_style','header_layout','footer_layout','hero_title','hero_image_url','hero_description','hero_button_text','hero_button_url','contact_email','contact_phone','contact_address','footer_text','footer_links','custom_css','custom_js','spacing_unit'];
  for(const key of removed)assert(!form.elements['general_'+key],'Removed setting still rendered: '+key);
@@ -101,6 +102,7 @@ const checks=`(async()=>{
  }
  assert(payload.company_name==='Oppdatert bedrift'&&payload.general.header_bg_color==='#b04455','Wrong settings save payload');
  assert(payload.general.footer_mode==='static','Footer mode not included in save');
+ assert(!('primary_color' in payload.general)&&!('secondary_color' in payload.general),'Duplicate colors were submitted');
  assert(payload.general.seo_title==='Eksisterende søketittel' && !('seo_title' in payload.config),'SEO must be saved to general rather than module config');
  for(const key of removed)assert(!(key in payload.general),'Removed field submitted: '+key);
  assert(form.querySelector('[role="status"]').textContent.includes('er lagret'),'Save success missing');

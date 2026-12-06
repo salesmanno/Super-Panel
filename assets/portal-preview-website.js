@@ -77,8 +77,6 @@
 
             move('general_header_bg_color','colors','Headerfarge');
             move('general_body_bg_color','colors','Sidebakgrunn');
-            move('general_primary_color','colors','Primærfarge');
-            move('general_secondary_color','colors','Sekundærfarge');
             move('general_header_text_color','colors','Tekstfarge i header');
             move('general_hero_text_color','colors','Tekstfarge i toppsak');
             move('general_reservation_form_bg_color','colors','Bakgrunn i reservasjonskjema');
@@ -141,7 +139,7 @@
                 const values = Object.fromEntries(new FormData(form));
                 const result = {...company,name:nameInput.value};
                 for (const key of [
-                    'header_bg_color','body_bg_color','primary_color','secondary_color',
+                    'header_bg_color','body_bg_color',
                     'header_text_color','hero_text_color','reservation_form_bg_color',
                     'font_family','company_header_font_size','backdrop_image_url',
                     'header_height','logo_height','logo_position','nav_position',
