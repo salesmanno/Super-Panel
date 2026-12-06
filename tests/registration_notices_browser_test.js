@@ -22,6 +22,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/favicon.ico'){res.writeHead(204);res.end();return;}
     if(url.pathname==='/test'){
         if(body.action==='review')reset();
+        if(body.action==='empty')rows=[];
         if(body.action==='incoming')rows.push({...rows[0],resource_id:'incoming'});
         if(body.action==='unpolled')rows.push({...rows[0],resource_id:'unpolled-product',module:'sales',service:'sale-1',source_type:'sales_order',status:'paid',can_decide:false,payment_status:'paid',address:'Nettveien 1, 4000 Stavanger',order_number:'NETT-12',amount:200,order_items:[{name:'Valgt produkt <img src=x>',quantity:2,amount:200},{name:'Annen vare',quantity:1,amount:50}]});
         if(body.action==='failAck')failAck=true;
@@ -54,7 +55,8 @@ const server=http.createServer(async(req,res)=>{
                 title:row.module==='events'?'Arrangement <img src=x onerror=alert(1)>':row.module,count:0,newest:stamp});
             groups.get(key).count++;
         }
-        json({success:true,csrf_token:'fixture-csrf',services:[...groups.values()]});return;
+        json({success:true,csrf_token:'fixture-csrf',services:[...groups.values(),
+            {module_key:'events',service_id:'empty-event',title:'Ingen nye',count:'0',newest:stamp}]});return;
     }
     if(url.pathname==='/api/get_rental_schedule.php'){json({success:true,requests:[{id:'rental-row',decision_version:'version'}]});return;}
     if(['/api/approve_registration.php','/api/reject_registration.php','/api/update_rental_schedule.php','/api/services/respond_booking.php'].includes(url.pathname)){
@@ -66,6 +68,7 @@ const server=http.createServer(async(req,res)=>{
         res.end(fs.readFileSync('.'+url.pathname));return;
     }
     reset();
+    if(url.searchParams.has('empty'))rows=[];
     res.setHeader('Content-Type','text/html; charset=utf-8');
     res.end(`<!doctype html><html lang="no"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <link rel="stylesheet" href="/assets/registration-notices.css"><style>body{font-family:system-ui;background:#edf2ee;margin:16px}.module-tabs{display:none}#tenant-notifications{max-width:600px}.po-notice-card{position:relative;padding:12px;margin:8px 0}.po-notice-dismiss{position:absolute;right:0;top:0}</style>
@@ -83,6 +86,12 @@ const checks=`(async()=>{
     const test=async action=>(await fetch('/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})).json();
     check(!document.querySelector('dialog[open]'),'Notifications must not automatically open a list');
     check(document.querySelectorAll('.toast-notification').length>0,'Existing toast system announces registrations');
+    await test('empty');await TenantNotifications.check();
+    await until(()=>!document.querySelector('.toast-notification'));
+    await TenantNotifications.check();
+    check(!document.querySelector('.toast-notification'),'An empty feed never announces activity and removes stale toast');
+    await test('review');await TenantNotifications.check();
+    check(document.querySelector('.toast-notification'),'Genuinely new activity still announces after an empty feed');
     if(document.body.classList.contains('portal-expwebpreview')){
         const toastBounds=document.querySelector('.toast-notification-container').getBoundingClientRect();
         check(toastBounds.left>=0&&toastBounds.right<=innerWidth,'Toast stays within mobile viewport above island');
@@ -178,4 +187,10 @@ const checks=`(async()=>{
     const origin='http://127.0.0.1:'+server.address().port;
     await browser(origin,checks,[1280,390,320],{height:700});
     await browser(origin+'/?mode=legacy',checks,[390],{height:700});
+    await browser(origin+'/?empty=1',`(async()=>{
+        await TenantNotifications.check();
+        if(TenantNotifications.snapshot().length || document.querySelector('.toast-notification'))
+            throw new Error('Login with no new activity must not show a toast, including string zero counts');
+        return {passed:true,checks:'empty login stays silent'};
+    })()`,[390],{height:700});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
