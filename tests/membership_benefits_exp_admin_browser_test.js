@@ -1,6 +1,12 @@
 // Real benefits markup and script; isolated fixture server, never live customer APIs.
 const browser=require('./chromium_fixture');
 const {createFixtureServer}=require('./membership_benefits_fixture_server');
+const fs=require('node:fs'),assert=require('node:assert/strict');
+// The isolated fixture supplies the component directly. Also guard the production
+// module include: hiding the header subtab must not remove the island's editor.
+const membershipTemplate=fs.readFileSync('modules/membership_content.php','utf8');
+assert.match(membershipTemplate, /^include_once __DIR__ \. '\/membership_benefits\.php';$/m,
+ 'Membership must load the benefits editor in expwebpreview as well as legacy');
 const checks=`(async()=>{
  const check=(v,m)=>{if(!v)throw Error(m)};
  const wait=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20));}throw Error('Timed out');};
@@ -37,6 +43,13 @@ const checks=`(async()=>{
  await wait(()=>!document.getElementById('mb-save-feedback').hidden&&overview.textContent.includes('20 %'));
  check(overview.textContent.includes('20 %'),'Saved benefit updates administrative list');
  document.querySelector('#mb-dialog [data-mb-close]').click();
+ document.getElementById('membership-benefits').style.display='none';
+ await window.MembershipBenefits.openProduct('event-1');
+ check(!document.getElementById('mb-dialog').hidden,'Island can open benefits while the membership section stays hidden');
+ check(document.getElementById('membership-benefits').style.display==='none','Opening benefits does not expose a header subtab or simulator');
+ check(document.getElementById('mb-editor-title').textContent.length>0,'Selected product editor is populated');
+ document.querySelector('#mb-dialog [data-mb-close]').click();
+ document.getElementById('membership-benefits').style.display='';
  check(document.documentElement.scrollWidth<=innerWidth+1,'No horizontal page overflow');
  for(const button of overview.querySelectorAll('[data-mb-admin-item]')){
    const b=button.getBoundingClientRect();
