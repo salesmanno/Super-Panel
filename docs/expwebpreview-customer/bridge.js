@@ -188,7 +188,10 @@
         }
         const card = event.target.closest('[data-exp-type][data-exp-id]');
         if(admin&&card&&['staff','about','company_address'].includes(card.dataset.expType)&&!canEdit)return;
-        if (admin && card && card !== readingObject) {
+        const replaying = readingObject && card
+            && card.dataset.expType === readingObject.dataset.expType
+            && card.dataset.expId === readingObject.dataset.expId;
+        if (admin && card && !replaying) {
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault(); event.stopImmediatePropagation();
             post('select',{objectType:card.dataset.expType,id:card.dataset.expId});
@@ -250,7 +253,7 @@
                     } else {
                         // Explicit read action avoids accidentally replaying a
                         // Buy/Book button. News retains its existing contract.
-                        const action = m.objectType==='news' ? (card.querySelector('a[href],button') || card)
+                        const action = m.objectType==='news' ? (card.querySelector('[data-exp-read]') || card.querySelector('a[href],button') || card)
                             : card.matches('[data-exp-read]') ? card : card.querySelector('[data-exp-read]');
                         if (action) {
                             readingObject=card;
@@ -334,7 +337,7 @@
             }).observe(document.body,{childList:true,subtree:true});
         }
         if(header()&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>post('layout',headerLayout())).observe(header());
-        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,objectRead:true,...headerLayout()});
+        post('ready',{trackingSuppressed:config.trackingSuppressed,writesBlocked:config.writesBlocked,objectRead:true,newsReadResult:true,...headerLayout()});
     },{once:true});
     setTimeout(()=>{ post('error',{message:'Preview-tillatelsen er utløpt. Koble til på nytt fra portalen.'}); },Math.max(0,config.expiresAt*1000-Date.now()));
 })();

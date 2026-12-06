@@ -12,7 +12,7 @@
     const legacy = document.getElementById('exp-preview-legacy');
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
-    let objectReadSupported = false;
+    let objectReadSupported = false, newsReadResultSupported = false;
     const readRequests = new Map();
     function clearReadRequests() {
         for (const request of readRequests.values()) {
@@ -24,9 +24,15 @@
     window.PortalCustomerRead = {
         open(objectType,id) {
             if (!ready || disabled) return Promise.reject(new Error('Aktiver og vent på forhåndsvisningen først.'));
-            if (!objectReadSupported) return Promise.reject(new Error('Kundesidekoblingen må oppdateres for å vise tjenester og produkter med «Se på».'));
-            if (!['events','rental','membership','sales','reservations'].includes(objectType)
+            if (objectType !== 'news' && !objectReadSupported) return Promise.reject(new Error('Kundesidekoblingen må oppdateres for å vise tjenester og produkter med «Se på».'));
+            if (!['news','events','rental','membership','sales','reservations'].includes(objectType)
                 || typeof id!=='string' || !id || id.length>100) return Promise.reject(new Error('Ugyldig tjeneste.'));
+            // Existing customer bridges read news without acknowledgements.
+            // Preserve that contract until the bridge advertises read results.
+            if (objectType === 'news' && !newsReadResultSupported) {
+                tell('read',{objectType,id});
+                return Promise.resolve();
+            }
             const requestId=crypto.randomUUID();
             return new Promise((resolve,reject)=>{
                 const timeout=setTimeout(()=>{
@@ -118,7 +124,11 @@
         }
     }
     async function openCompanySettings(key) {
-        if(!contentEditingAllowed||disabled)return;
+        if(!contentEditingAllowed)throw new Error('Du trenger firmaveiledertilgang og modulene Website og Ditt Nettsted for å endre designet.');
+        if(disabled)throw new Error('Trykk Enable for å aktivere administrasjon før du endrer innstillingene.');
+        if(!window.PortalWorkspace?.showTemporary || !window.PortalWorkspace?.settings) {
+            throw new Error('Innstillingsvinduet er ikke klart. Last administrasjonen på nytt.');
+        }
         const host=document.createElement('section');
         if(!window.PortalWorkspace.showTemporary(host,key==='website'?'Nettstedsinnstillinger':'Bedriften',{
             beforeClose:()=>!host.portalEditor||host.portalEditor.canClose(),
@@ -126,13 +136,11 @@
         }))return;
         await window.PortalWorkspace.settings(key,host,{persistent:true});
     }
-    websiteGear?.addEventListener('click',()=>openCompanySettings('website'));
-    root.querySelector('[data-pwp-design-settings]')?.addEventListener('click',()=>{
-        openCompanySettings('website').catch(()=>{
-            window.toast?.quickError?.('Kunne ikke åpne designinnstillingene. Prøv igjen.');
-        });
-    });
-    document.addEventListener('portal:company-settings',()=>openCompanySettings('company'));
+    const showSettings = key => openCompanySettings(key).catch(error=>
+        notify(error.message || 'Kunne ikke åpne innstillingene. Prøv igjen.'));
+    websiteGear?.addEventListener('click',()=>showSettings('website'));
+    root.querySelector('[data-pwp-design-settings]')?.addEventListener('click',()=>showSettings('website'));
+    document.addEventListener('portal:company-settings',()=>showSettings('company'));
     addEventListener('resize',syncAdminTools);
     document.addEventListener('scroll',syncAdminTools,true);
     if (brand && CSS.supports('color', brand)) document.documentElement.style.setProperty('--exp-brand', brand);
@@ -156,6 +164,7 @@
     function fail(message) {
         clearReadRequests();
         objectReadSupported = false;
+        newsReadResultSupported = false;
         clearTimeout(timeout); clearTimeout(reloadTimer);
         finishStage('error');
         ready = false; refreshing = false; pendingRefresh = false;
@@ -197,6 +206,7 @@
     async function start() {
         clearReadRequests();
         objectReadSupported = false;
+        newsReadResultSupported = false;
         if (starting) return;
         starting = true; ready = false;
         refreshing = false; everReady = false;
@@ -273,6 +283,7 @@
             refreshing = false; everReady = true;
             clearTimeout(timeout); ready = true;
             objectReadSupported = m.objectRead === true;
+            newsReadResultSupported = m.newsReadResult === true;
             loading.hidden = true; frame.hidden = false;
             loading.classList.remove('is-refreshing');
             busy(false);
@@ -295,7 +306,9 @@
             if (request && request.objectType===m.objectType && request.id===m.id) {
                 clearTimeout(request.timeout);readRequests.delete(m.requestId);
                 if (m.success===true) request.resolve();
-                else request.reject(new Error('Kundesiden kunne ikke åpne denne visningen. Koble tjenestens eksisterende detaljvisning til ExpPreviewReadObject eller data-exp-read.'));
+                else request.reject(new Error(request.objectType === 'news'
+                    ? 'Kundesiden kunne ikke åpne nyhetssaken. Den eksisterende leseknappen på kundesiden må svare på preview-klikket.'
+                    : 'Kundesiden kunne ikke åpne denne visningen. Koble tjenestens eksisterende detaljvisning til ExpPreviewReadObject eller data-exp-read.'));
             }
         }
         if (['location','ready','select'].includes(m.type) && typeof m.path === 'string' && m.path.length <= 8192) {
@@ -383,7 +396,8 @@
             }
             // Reading belongs to the actual customer renderer, never a portal copy.
             if (m.objectType === 'news' && window.PortalLivePreview?.editingMode?.() === 'read') {
-                tell('read', {objectType:'news', id:m.id});
+                try { await window.PortalCustomerRead.open('news',m.id); }
+                catch(error) { notify(error.message || 'Nyhetssaken kunne ikke åpnes.'); }
                 return;
             }
             try {

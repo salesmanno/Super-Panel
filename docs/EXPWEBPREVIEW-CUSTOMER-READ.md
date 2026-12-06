@@ -63,6 +63,21 @@ Dette er kontrakten, ikke en ferdig modalimplementasjon. En installert funksjon 
 
 Uten denne funksjonen bruker koblingen kortets eksplisitte `data-exp-read`-handling. Nyheter beholder sin eksisterende lesekobling.
 
+### Nyheter: behold kundesidens lesing
+
+Nyheter skal fortsatt åpne kundesidens egen nyhetsvisning. Merk gjerne den
+eksisterende leseknappen med `data-exp-read`, slik at ikke en annen knapp i
+nyhetskortet velges først. Kortet og eventuelle nestede kort med samme nyhets-ID
+må ikke fange opp det gjentatte leseklikket som et nytt adminvalg. Referansebroen
+unntar derfor samme kombinasjon av `data-exp-type` og `data-exp-id` under replay,
+ikke bare nøyaktig samme DOM-element.
+
+Den oppdaterte broen annonserer valgfritt `newsReadResult: true` i `ready` og
+sender `read-result` også for nyheter med `requestId`. Da viser portalen en
+forklaring dersom åpningen feiler eller ikke besvares. Eldre installerte broer
+kan fortsatt bruke `read` for nyheter uten dette feltet og uten kvittering;
+produktkoblingen må ikke gjøres til et nytt krav for å lese nyheter.
+
 ## Andre tjenester
 
 | Korttype | `data-exp-type` | `data-exp-id` |

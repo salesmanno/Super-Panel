@@ -5,16 +5,14 @@ $controlName = trim((string)($adminName ?? 'Bruker')) ?: 'Bruker';
     <div class="pwp-control-inner">
         <div class="pwp-control-eyebrow"><span aria-hidden="true"></span><?php if (empty($previewData['experimental'])): ?> KONTROLLROM <span>·</span><?php endif; ?>
             <?php $controlLogo = (string)($previewData['company']['img_url'] ?? '');
-            if (!empty($previewData['experimental']) && !empty($previewData['can_manage_company'])): ?>
-                <button type="button" class="pwp-control-design" data-pwp-design-settings aria-label="Rediger nettsidens design" title="Designinnstillinger">
+            if (!empty($previewData['experimental'])): ?>
+                <button type="button" class="pwp-control-design" data-pwp-design-settings aria-label="Rediger nettsidens design" title="Designinnstillinger"<?= empty($previewData['can_manage_company']) ? ' aria-disabled="true"' : '' ?>>
                     <?php if (preg_match('~^https?://~i', $controlLogo)): ?>
                     <img class="pwp-control-logo" src="<?= htmlspecialchars($controlLogo, ENT_QUOTES, 'UTF-8') ?>" alt="">
                     <?php else: ?>
                     <span><?= htmlspecialchars((string)($previewData['company']['name'] ?? 'Design'), ENT_QUOTES, 'UTF-8') ?></span>
                     <?php endif; ?>
                 </button>
-            <?php elseif (!empty($previewData['experimental']) && preg_match('~^https?://~i', $controlLogo)): ?>
-                <img class="pwp-control-logo" src="<?= htmlspecialchars($controlLogo, ENT_QUOTES, 'UTF-8') ?>" alt="">
             <?php endif; ?>
             <span id="pwp-control-company"><?= htmlspecialchars((string)($previewData['company']['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
             <button type="button" data-pwp-admin-close aria-label="Lukk administrasjonsheader">×</button>

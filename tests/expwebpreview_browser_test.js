@@ -14,6 +14,9 @@ const header=execFileSync('php',['-r','$previewData=["experimental"=>true,"can_m
     .replace('<a href="/auth/logout.php"', ['Memberships','Events','Rental','E-post','Økonomi','Sales','Services']
         .map(name=>'<button type="button">'+name+'</button>').join('')+'<a href="/auth/logout.php"');
 const controller=fs.readFileSync('assets/expwebpreview.js','utf8');
+const settingsHtml=JSON.parse(execFileSync('php',['tests/fixtures/portal_website_settings.php'],{encoding:'utf8'})).module;
+const workspaceClient=fs.readFileSync('assets/portal-preview-workspace.js','utf8');
+const headerClient=fs.readFileSync('assets/portal-preview-control-room.js','utf8');
 // The deployed customer bridge waits for layout frames before announcing ready.
 // A display:none iframe cannot finish that handshake reliably.
 const bridge=fs.readFileSync('docs/expwebpreview-customer/bridge.js','utf8')
@@ -21,6 +24,9 @@ const bridge=fs.readFileSync('docs/expwebpreview-customer/bridge.js','utf8')
 const inlineEditor=fs.readFileSync('docs/expwebpreview-customer/inline-editor.js','utf8');
 const contentClient=fs.readFileSync('assets/portal-preview-content.js','utf8');
 const portal=https.createServer(tls,(req,res)=>{
+    if(req.url==='/api/load_ditt_nettsted_content.php'){
+        res.setHeader('Content-Type','text/html; charset=utf-8');res.end(settingsHtml);return;
+    }
     if(req.url==='/api/test-slow-refresh'){
         slowPages=2;res.setHeader('Content-Type','application/json');res.end('{"success":true}');return;
     }
@@ -59,12 +65,20 @@ const portal=https.createServer(tls,(req,res)=>{
     <button id="exp-preview-website-settings" hidden>Nettstedsinnstillinger</button><div id="exp-preview-staff-tools"></div>
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
     <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,can_manage_company:true,modules:[],company:{header_bg_color:'#294f87',header_text_color:'#ffffff'}})}</script>
-    </section><script>
+     </section><div id="portal-legacy"><div id="firmaModalTabContent"></div></div>
+     <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
+     <script>${workspaceClient}
+     ${headerClient}
     window.staffOpened=[];window.settingsOpened=[];window.PortalStaff={open:id=>staffOpened.push(id)};
-    window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};window.PortalWorkspace={canLeaveSettings:()=>true,close:()=>true,showTemporary:()=>true,settings:async(key)=>settingsOpened.push(key)};
+     const realSettings=window.PortalWorkspace.settings;
+     window.PortalWorkspace.settings=async(...args)=>{settingsOpened.push(args[0]);return realSettings(...args);};
+     window.selections=[];window.promotions=0;window.PortalPromotion={open:()=>{promotions++;}};
     window.currentMode='edit';window.nativeNewsOpened=0;window.nativeServiceOpened=[];
     window.catalogueOpened=0;window.PortalServiceCatalogue={open:()=>catalogueOpened++};
-    window.currentPage='home';window.adminOpened=0;window.PortalAdminHeader={open:()=>adminOpened++};window.PortalLivePreview={editingMode:()=>currentMode,open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
+     window.currentPage='home';window.adminOpened=0;
+     const realHeaderOpen=window.PortalAdminHeader.open;
+     window.PortalAdminHeader.open=()=>{adminOpened++;realHeaderOpen();};
+     window.PortalLivePreview={editingMode:()=>currentMode,open:(type,id)=>selections.push({type,id}),setPage:page=>{currentPage=page},leaveSettings:page=>{currentPage=page}};
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeNews)nativeNewsOpened++;});
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.source===document.getElementById('exp-preview-frame').contentWindow&&event.data.testNativeService)nativeServiceOpened.push(event.data.testNativeService);});
     window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data.testState)window.testState=event.data.testState;});
@@ -103,7 +117,7 @@ const customer=https.createServer(tls,(req,res)=>{
     <article data-exp-type="events" data-exp-id="event-1" tabindex="0"><div class="image"></div><div><strong>Et arrangement</strong><p>Fredag 27. november · 19:00</p><button id="ordinary" data-exp-read>Se arrangement</button></div></article>
     <article data-exp-type="sales" data-exp-id="product-1"><strong>Nettprodukt</strong><button id="native-product" data-exp-read>Se produktet</button></article>
     <article data-exp-type="rental" data-exp-id="unwired-rental"><strong>Uten lesekobling</strong><button>Bestill</button></article>
-    <article data-exp-type="news" data-exp-id="news-1"><h2>Original nyhet</h2><button id="native-news">Les saken</button></article>
+     <article data-exp-type="news" data-exp-id="news-1"><h2>Original nyhet</h2><div data-exp-type="news" data-exp-id="news-1"><button id="native-news" data-exp-read>Les saken</button></div></article>
     <article><div class="image"></div><div><strong>Utleie</strong><p>Lokaler og tjenester fra bedriften.</p></div></article>
     <p data-exp-edit="about">${profile.about_us}</p><div data-exp-edit="address" style="height:120px;background:#abc">Kart</div>
     <section data-exp-staff-section><article data-exp-type="staff" data-exp-id="staff-1"><strong>Testansatt</strong></article></section>
@@ -217,11 +231,27 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(Math.abs(document.getElementById('exp-preview-website-settings').getBoundingClientRect().top-52)<2,'website gear follows preview header bottom, not admin header');
         document.getElementById('exp-preview-website-settings').click();
         await wait(()=>settingsOpened.includes('website'));
+        await wait(()=>document.querySelector('#pwp-dialog[open] #firma-webside'));
+        window.PortalWorkspace.close(true);
+        realHeaderOpen();
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
         const beforeLogo=settingsOpened.length;
-        document.querySelector('[data-pwp-design-settings]').click();
+        const designLogo=document.querySelector('[data-pwp-design-settings]');
+        const logoBounds=designLogo.getBoundingClientRect();
+        const hit=document.elementFromPoint(logoBounds.x+logoBounds.width/2,logoBounds.y+logoBounds.height/2);
+        check(hit===designLogo||designLogo.contains(hit),'Admin logo is reachable by a real pointer, not only programmatic clicks');
+        hit.click();
         await wait(()=>settingsOpened.length===beforeLogo+1);
         check(settingsOpened.at(-1)==='website','admin logo opens existing website design editor');
-        await wait(()=>settingsOpened.includes('website'));
+        await wait(()=>document.querySelector('#pwp-dialog[open] #firma-webside'));
+        window.PortalWorkspace.close(true);
+        const savedSettings=window.PortalWorkspace.settings;
+        window.PortalWorkspace.settings=()=>{throw Error('Test: innstillinger kunne ikke lastes');};
+        designLogo.click();
+        await wait(()=>document.getElementById('exp-preview-notice')?.textContent==='Test: innstillinger kunne ikke lastes');
+        check(!document.getElementById('exp-preview-notice').hidden,'Logo failures are visible without a toast library');
+        window.PortalWorkspace.settings=savedSettings;
+        window.PortalWorkspace.close(true);
         command('staff');await wait(()=>document.querySelector('.exp-preview-staff-gear'));
         document.querySelector('.exp-preview-staff-gear').click();
         await wait(()=>staffOpened.length>0);
@@ -237,6 +267,23 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select-news');
         await wait(()=>nativeNewsOpened===1);
         check(selections.length===beforeRead,'Se på uses the actual customer news action, not a portal modal');
+        await PortalCustomerRead.open('news','news-1');
+        await wait(()=>nativeNewsOpened===2);
+        check(selections.length===beforeRead,'Nested news card replays the actual reader without another admin selection');
+        let missingNews='';
+        try {await PortalCustomerRead.open('news','missing-news');}catch(error){missingNews=error.message;}
+        check(missingNews.includes('nyhetssaken'),'Failed news reads return a visible, specific error instead of silently succeeding');
+         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{
+             scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'ready',
+             trackingSuppressed:true,writesBlocked:true,objectRead:false
+         }}));
+         await PortalCustomerRead.open('news','news-1');
+         await wait(()=>nativeNewsOpened===3);
+         check(selections.length===beforeRead,'Existing news-only customer bridges need no product capability or new acknowledgement');
+         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{
+             scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'ready',
+             trackingSuppressed:true,writesBlocked:true,objectRead:true,newsReadResult:true
+         }}));
         await PortalCustomerRead.open('events','event-1');
         await wait(()=>nativeServiceOpened.includes('events'));
         await PortalCustomerRead.open('sales','product-1');
@@ -247,7 +294,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(unwiredError.includes('Kundesiden kunne ikke åpne'),'Unwired services fail explicitly, without a partial portal copy or replaying Buy/Book');
         window.currentMode='edit';
         command('select-news');await wait(()=>selections.length===beforeRead+1);
-        check(selections.at(-1).type==='news'&&nativeNewsOpened===1,'Rediger still selects the portal editor without opening the reader');
+        check(selections.at(-1).type==='news'&&nativeNewsOpened===3,'Rediger still selects the portal editor without opening the reader');
         document.getElementById('exp-preview-disable').click();
         check(document.body.classList.contains('exp-is-disabled'),'Disable toggles mode');
         check(getComputedStyle(document.querySelector('.pwp-island')).display==='none','island hidden');
@@ -260,6 +307,9 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         await new Promise(r=>setTimeout(r,100));
         check(catalogueOpened===1,'disabled customer mode must not open admin service list');
         check(document.getElementById('exp-preview-state').textContent==='Kundevisning','customer mode label is capitalized');
+        designLogo.click();
+        await wait(()=>document.getElementById('exp-preview-notice')?.textContent.includes('Enable'));
+        check(!document.getElementById('pwp-dialog').open,'Customer mode cannot open a design editor');
         check(getComputedStyle(document.getElementById('exp-preview-badge')).borderTopColor==='rgb(182, 77, 80)','customer mode uses a red outline');
         check(enable.height<36,'Enable is compact');
         document.getElementById('exp-preview-enable').click();
