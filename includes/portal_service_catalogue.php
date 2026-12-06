@@ -44,24 +44,45 @@ function portalCatalogueItem(array $catalog, array $source, string $module): arr
 function portalServiceCatalogue(PDO $db, string $company): array {
     $keys = portalModuleKeys($db,$company);
     if (in_array('reservation',$keys,true)) $keys[] = 'reservations';
-    $sources = [];
+    $items = []; $hasAccess = false;
+    $now = (new DateTimeImmutable('now',new DateTimeZone('Europe/Oslo')))->format('Y-m-d H:i:s');
     foreach (portalCatalogueTargets() as $module=>[$table]) {
         if (!in_array($module,$keys,true)) continue;
-        $q = $db->prepare("SELECT * FROM {$table} WHERE company_id=?");
-        $q->execute([$company]);
-        $sources[$module] = array_column($q->fetchAll(PDO::FETCH_ASSOC),null,'id');
+        $hasAccess = true;
+        $types = array_keys(array_filter([
+            'events'=>'events','rental'=>'rental','membership'=>'membership',
+            'product'=>'sales','sales_item'=>'sales','service'=>'reservations',
+        ],static fn($mapped)=>$mapped===$module));
+        $marks = implode(',',array_fill(0,count($types),'?'));
+        // Filter before fetching: no orphaned, cross-company, expired, sold-out
+        // or unavailable objects enter PHP or the response. Hidden is not invalid.
+        $valid = match ($module) {
+            'events'=>"AND COALESCE(s.end_date,s.start_date) IS NOT NULL
+                AND TIMESTAMP(COALESCE(s.end_date,s.start_date),COALESCE(s.end_time,'23:59:59')) >= ?",
+            'sales'=>"AND s.visibility IN ('online','both') AND s.stock_quantity > 0",
+            'rental'=>"AND COALESCE(s.is_available,1)=1",
+            default=>'',
+        };
+        $q = $db->prepare("SELECT s.*,op.id AS catalogue_id,op.product_type AS catalogue_type,
+            op.name AS catalogue_name,op.is_visible AS catalogue_visible,op.is_public AS catalogue_public,
+            op.created_at AS catalogue_created_at
+            FROM output_products op
+            JOIN {$table} s ON s.id=op.product_id AND s.company_id=op.company_id
+            WHERE op.company_id=? AND op.product_type IN ($marks) $valid");
+        $params = array_merge([$company],$types);
+        if ($module==='events') $params[]=$now;
+        $q->execute($params);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $source) {
+            $catalog = [
+                'id'=>$source['catalogue_id'],'product_id'=>$source['id'],
+                'product_type'=>$source['catalogue_type'],'name'=>$source['catalogue_name'],
+                'is_visible'=>$source['catalogue_visible'],'is_public'=>$source['catalogue_public'],
+                'created_at'=>$source['catalogue_created_at'],
+            ];
+            $items[] = portalCatalogueItem($catalog,$source,$module);
+        }
     }
-    if (!$sources) throw new DomainException('Du har ikke tilgang til tjenester.');
-    $q = $db->prepare('SELECT id,product_type,product_id,name,is_visible,is_public,created_at FROM output_products WHERE company_id=?');
-    $q->execute([$company]);
-    $items = [];
-    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $catalog) {
-        $module = portalPreviewModuleForType((string)$catalog['product_type']);
-        $source = $sources[$module ?? ''][(string)$catalog['product_id']] ?? null;
-        if (!$source) continue;
-        if ($module === 'sales' && !in_array($source['visibility'] ?? 'kiosk',['online','both'],true)) continue;
-        $items[] = portalCatalogueItem($catalog,$source,$module);
-    }
+    if (!$hasAccess) throw new DomainException('Du har ikke tilgang til tjenester.');
     usort($items, static fn($a,$b)=>strcmp($b['created_at'],$a['created_at']) ?: strcmp($b['id'],$a['id']));
     return $items;
 }

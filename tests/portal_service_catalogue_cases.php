@@ -37,6 +37,9 @@ function portalServiceCatalogueCases(PDO $setup,string $root,string $serverDir,s
         ['cat-stock','a','cat-stock','product','På lager','2026-04-01'],
         ['cat-empty','a','cat-empty','product','Utsolgt','2026-05-01'],
         ['cat-kasse','a','cat-kasse','product','Bare kasse','2026-06-01'],
+        ['cat-orphan','a','missing-source','events','Mangler kilde','2026-06-01'],
+        ['cat-cross','a','cat-foreign','events','Feil kildefirma','2026-06-01'],
+        ['cat-unknown','a','cat-stock','unknown','Ukjent type','2026-06-01'],
     ] as $row) $insert->execute($row);
     $source=file_get_contents($root.'/api/portal_service_catalogue.php');
     $source=str_replace("'Tjenestelisten kunne ikke lastes eller lagres.'",'$e->getMessage()',$source);
@@ -48,17 +51,18 @@ function portalServiceCatalogueCases(PDO $setup,string $root,string $serverDir,s
     $result=$get();
     formsAssert(!empty($result['success']),'Catalogue GET succeeds: '.json_encode($result));
     $items=array_column($result['items'],null,'id');
-    formsAssert(isset($items['cat-past'],$items['cat-empty'],$items['cat-stock']),'Hidden and blocked services listed');
+    formsAssert(isset($items['cat-stock'],$items['cat-future']),'Valid hidden services remain available');
+    formsAssert(!isset($items['cat-past'],$items['cat-empty']),'Expired events and sold-out products excluded before response');
     formsAssert(!isset($items['cat-foreign'],$items['cat-kasse']),'Foreign and cash-only products excluded');
-    formsAssert(!$items['cat-past']['can_show'] && !$items['cat-empty']['can_show'],'Expiry and stock guards projected');
+    formsAssert(!isset($items['cat-orphan'],$items['cat-cross'],$items['cat-unknown']),'Orphaned, cross-company and unknown catalogue links excluded');
     formsAssert($items['cat-stock']['can_show'] && !$items['cat-stock']['visible'],'Stocked hidden product can be shown');
     $dates=array_column($result['items'],'created_at');$sorted=$dates;rsort($sorted,SORT_STRING);
     formsAssert($dates===$sorted,'Catalogue newest first');
     $csrf=$result['csrf_token'];
     $post=static fn($id,$visible,$version,$token=null)=>formsHttp('portal_service_catalogue.php',
         ['id'=>$id,'visible'=>$visible,'version'=>$version,'csrf_token'=>$token??$csrf]);
-    formsAssert(!$post('cat-past',true,$items['cat-past']['version'])['success'],'Expired event cannot be shown');
-    formsAssert(!$post('cat-empty',true,$items['cat-empty']['version'])['success'],'Empty stock cannot be shown');
+    formsAssert(!$post('cat-past',true,'stale-version')['success'],'Expired event cannot be shown');
+    formsAssert(!$post('cat-empty',true,'stale-version')['success'],'Empty stock cannot be shown');
     formsAssert(!$post('cat-stock',true,$items['cat-stock']['version'],'forged')['success'],'CSRF required');
     formsAssert(!$post('cat-foreign',true,'anything')['success'],'Foreign mutation blocked');
     $shown=$post('cat-stock',true,$items['cat-stock']['version']);
@@ -70,8 +74,10 @@ function portalServiceCatalogueCases(PDO $setup,string $root,string $serverDir,s
     $setup->exec("UPDATE sales_products SET stock_quantity=0 WHERE id='cat-stock'");
     formsAssert(!$post('cat-stock',true,$newItems['cat-stock']['version'])['success'],'Concurrent stock loss cannot be bypassed');
     $result=$get();$current=array_column($result['items'],null,'id');
-    formsAssert(!$current['cat-stock']['visible'],'Out-of-stock listing not highlighted as visible');
-    formsAssert($post('cat-stock',false,$current['cat-stock']['version'])['success'],'Blocked item can still be hidden');
+    formsAssert(!isset($current['cat-stock']),'Stock loss removes the product entirely on next load');
+    $setup->exec("UPDATE sales_products SET stock_quantity=3 WHERE id='cat-stock'");
+    $result=$get();$current=array_column($result['items'],null,'id');
+    formsAssert($post('cat-stock',false,$current['cat-stock']['version'])['success'],'Restocked valid item can be hidden');
     // Use current version after revoking just the Sales module.
     $setup->exec("DELETE FROM tenant_admin_modules WHERE tenant_admin_id='catalog-admin' AND module_id='cat-sales'");
     $result=$get();$current=array_column($result['items'],null,'id');
