@@ -192,6 +192,7 @@ window.TenantNotifications = (() => {
         fact('Bestilt',dateText(row.created_at,true));
         fact('Status',statuses[row.status]||'Registrert');
         if(row.source_type==='service_booking'){
+            fact('Utføres av',row.staff_name||'Ikke tildelt');
             fact('Avtalt time',`${dateText(row.booking_date)} · ${timeText(row.start_time)}–${timeText(row.end_time)}`);
             if(row.show_address)fact('Kundens adresse',row.address);
         }

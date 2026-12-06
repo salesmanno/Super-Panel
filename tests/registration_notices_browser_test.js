@@ -10,7 +10,7 @@ function reset(){
         {resource_id:'paid',source_type:'event_ticket',status:'approved',can_decide:false,payment_status:'paid',ticket_price:100,amount_due:0,payment_group:'same-event-payment'},
         ...Array.from({length:30},(_,i)=>({resource_id:'extra-'+i,source_type:'event_ticket',status:'approved',can_decide:false,payment_status:'paid'})),
         {resource_id:'rental-row',module:'rental',service:'rental-1',source_type:'rental_request',status:'pending',can_decide:true,payment_status:'unpaid',start_date:'2026-12-12',start_time:'16:00:00',end_date:'2026-12-13',end_time:'11:00:00'},
-        {resource_id:'booking-row',module:'reservation',service:'service-1',source_type:'service_booking',status:'pending',can_decide:true,payment_status:'unpaid',booking_date:'2026-12-10',start_time:'13:00:00',end_time:'14:00:00',show_address:true,address:'Kundeveien 9, 4010 Stavanger'},
+        {resource_id:'booking-row',module:'reservation',service:'service-1',source_type:'service_booking',status:'pending',can_decide:true,payment_status:'unpaid',staff_name:'Anne Utfører',booking_date:'2026-12-10',start_time:'13:00:00',end_time:'14:00:00',show_address:true,address:'Kundeveien 9, 4010 Stavanger'},
         {resource_id:'member',module:'membership',service:'plan-1',source_type:'membership',status:'active',can_decide:false,payment_status:'paid',amount:300}
     ].map(row=>({module:'events',service:'event-1',customer_name:'Test Kunde',email:'test@example.invalid',phone:'12345678',created_at:stamp,quantity:1,...row}));
     receipts=new Map();
@@ -145,6 +145,7 @@ const checks=`(async()=>{
     await TenantNotifications.check();
     await TenantNotifications.openService('reservations','service-1');
     check(document.querySelector('dialog[open] .rn-facts').textContent.includes('10.12.2026 · 13:00–14:00')&&document.querySelector('dialog[open] .rn-facts').textContent.includes('Kundeveien 9, 4010 Stavanger'),'Service displays booked slot and customer work address');
+    check(document.querySelector('dialog[open] .rn-facts').textContent.includes('Utføres avAnne Utfører'),'Service notice displays assigned employee');
     document.querySelector('dialog[open] .rn-approve').click();await until(()=>!document.querySelector('dialog[open]'));
     state=await test('state');
     check(state.decisions.at(-1).path==='/api/services/respond_booking.php'&&state.decisions.at(-1).body.action==='approve','Free booking uses existing response/email flow: '+JSON.stringify(state.decisions));

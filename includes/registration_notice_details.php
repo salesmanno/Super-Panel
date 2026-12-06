@@ -42,7 +42,15 @@ function tenantNoticeEnrichDetails(PDO $db,string $company,array $rows): array {
         $customers=array_column($q->fetchAll(PDO::FETCH_ASSOC),null,'id');
     }
     $bookings=array_values($sources['service_booking']??[]);
+    $staff=[];
     if ($bookings) {
+        $staffIds=array_values(array_unique(array_filter(array_column($bookings,'staff_id'))));
+        if ($staffIds) {
+            $marks=implode(',',array_fill(0,count($staffIds),'?'));
+            $q=$db->prepare("SELECT id,first_name,last_name FROM tenant_staff WHERE company_id=? AND id IN ($marks)");
+            $q->execute(array_merge([$company],$staffIds));
+            $staff=array_column($q->fetchAll(PDO::FETCH_ASSOC),null,'id');
+        }
         $bookings=attachBookingFormAnswers($db,$company,$bookings);
         $bookings=enrichServiceBookings($db,$company,$bookings);
         $sources['service_booking']=array_column($bookings,null,'id');
@@ -92,6 +100,8 @@ function tenantNoticeEnrichDetails(PDO $db,string $company,array $rows): array {
             $row['created_at']=$registrations[$source['registration_id']??'']['created_at']??$row['created_at'];
         }
         if ($row['source_type']==='service_booking') {
+            $performer=$staff[$source['staff_id']??'']??[];
+            $row['staff_name']=trim(($performer['first_name']??'').' '.($performer['last_name']??''))?:null;
             $row['customer_name']=($source['customer_name']??'')?:$row['customer_name'];
             foreach (['email','phone'] as $key) if (!empty($source['customer_'.$key])) $row[$key]=$source['customer_'.$key];
             $row['booking_date']=$source['booking_date']??null;

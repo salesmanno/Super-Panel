@@ -63,7 +63,7 @@ $db->exec("INSERT INTO event_registrations VALUES
 $db->exec("ALTER TABLE tenant_companies ADD address_street TEXT, ADD address_zip TEXT, ADD address_city TEXT;
     ALTER TABLE tenant_customers ADD address_street TEXT, ADD address_zip TEXT, ADD address_city TEXT;
     ALTER TABLE reservation_services ADD requires_address TINYINT DEFAULT 1;
-    ALTER TABLE service_bookings ADD booking_date DATE, ADD start_time TIME, ADD end_time TIME, ADD form_answers_json TEXT;
+    ALTER TABLE service_bookings ADD booking_date DATE, ADD start_time TIME, ADD end_time TIME, ADD form_answers_json TEXT, ADD staff_id CHAR(36);
     ALTER TABLE rental_schedule ADD start_date DATE, ADD start_time TIME, ADD end_date DATE, ADD end_time TIME, ADD customer_email TEXT, ADD customer_phone TEXT;
     ALTER TABLE rental_contracts ADD start_date DATE, ADD start_time TIME, ADD end_date DATE, ADD end_time TIME;
     ALTER TABLE events_checkin ADD payment_reference VARCHAR(100), ADD attendee_name TEXT, ADD attendee_email TEXT, ADD attendee_phone TEXT;
@@ -74,6 +74,9 @@ $db->exec("ALTER TABLE tenant_companies ADD address_street TEXT, ADD address_zip
     CREATE TABLE unified_ledger (company_id CHAR(36),module_source VARCHAR(30),source_id CHAR(36),order_id VARCHAR(100),selling_price DECIMAL(12,2),payment_status VARCHAR(20),status VARCHAR(20),item_type VARCHAR(40) DEFAULT 'membership');
     UPDATE tenant_customers SET address_street='Profilveien 1',address_zip='4000',address_city='Stavanger';
     UPDATE reservation_services SET requires_address=0 WHERE id='service';
+    INSERT INTO tenant_staff VALUES('performer','a','Anne','Utfører'),('foreign-staff','b','Skjult','Ansatt');
+    UPDATE service_bookings SET staff_id='performer' WHERE id='booking';
+    UPDATE service_bookings SET staff_id='foreign-staff' WHERE id='paid-booking';
     UPDATE service_bookings SET booking_date='2026-12-10',start_time='13:00',end_time='14:00',
         form_answers_json='{\"first_name\":\"Hele\",\"last_name\":\"Kundenavnet\",\"street_address\":\"Kundeveien 9\",\"postal_code\":\"4010\",\"city\":\"Stavanger\",\"kvadratmeter\":\"90\"}';
     UPDATE rental_schedule SET start_date='2026-12-12',start_time='16:00',end_date='2026-12-13',end_time='11:00',customer_email='snapshot@example.invalid',customer_phone='99999999';
@@ -118,6 +121,8 @@ expect($book['rows'][0]['can_decide']&&!$paidBook['rows'][0]['can_decide'],'Free
 expect($book['rows'][0]['customer_name']==='Hele Kundenavnet' && $book['rows'][0]['address']==='Kundeveien 9, 4010 Stavanger','Booking snapshot supplies full name and customer work address before profile');
 expect($book['rows'][0]['booking_date']==='2026-12-10' && $book['rows'][0]['start_time']==='13:00:00' && $book['rows'][0]['end_time']==='14:00:00','Booked timeslot is separate from order creation time');
 expect(!$paidBook['rows'][0]['show_address'] && $paidBook['rows'][0]['address']===null,'Company-address services do not disclose customer address');
+expect($book['rows'][0]['staff_name']==='Anne Utfører','Booking notice identifies the assigned employee by full name');
+expect($paidBook['rows'][0]['staff_name']===null,'Booking notice never exposes an employee from another company');
 $rental=tenantNoticeDetails($db,'a',['module'=>'rental','id'=>'rental']);
 $rentalRows=array_column($rental['rows'],null,'resource_id');
 expect($rentalRows['request']['start_date']==='2026-12-12' && $rentalRows['request']['end_time']==='11:00:00' && $rentalRows['request']['email']==='snapshot@example.invalid','Rental notice preserves period and submitted contact details');
