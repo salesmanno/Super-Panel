@@ -41,6 +41,11 @@ function announcement_preview_company(PDO $db, string $companyId): array {
             'body_bg_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($theme['body_bg_color'] ?? '')) ? $theme['body_bg_color'] : '#e0f0fc',
             'primary_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($theme['primary_color'] ?? '')) ? $theme['primary_color'] : '#315c91',
             'secondary_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($theme['secondary_color'] ?? '')) ? $theme['secondary_color'] : '#666666',
+            'hero_text_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($theme['hero_text_color'] ?? '')) ? $theme['hero_text_color'] : '',
+            'reservation_form_bg_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($theme['reservation_form_bg_color'] ?? '')) ? $theme['reservation_form_bg_color'] : '',
+            'backdrop_image_url' => filter_var($theme['backdrop_image_url'] ?? '',FILTER_VALIDATE_URL)
+                && in_array(strtolower((string)parse_url($theme['backdrop_image_url'],PHP_URL_SCHEME)),['http','https'],true)
+                ? $theme['backdrop_image_url'] : '',
             'hero_enabled' => (int)($theme['hero_enabled'] ?? 1),
             'header_mode' => ($theme['header_mode'] ?? 'static') === 'dynamic' ? 'dynamic' : 'static',
             'footer_mode' => ($theme['footer_mode'] ?? 'static') === 'dynamic' ? 'dynamic' : 'static',

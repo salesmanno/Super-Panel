@@ -11,7 +11,8 @@ if (isset($argv[1])) {
             'logo_url'=>'legacy-relative-logo.png','favicon_url'=>'favicon.ico','hero_title'=>'Keep this title',
             'hero_description'=>'Keep this text','contact_email'=>'preserve@example.test',
             'footer_text'=>'Existing footer','footer_links'=>'[]','maintenance_mode'=>1,'is_active'=>0,
-            'header_bg_color'=>'#3366CC','seo_title'=>'Keep SEO'
+            'header_bg_color'=>'#3366CC','seo_title'=>'Keep SEO','header_text_color'=>'#112233',
+            'hero_text_color'=>'#445566','company_header_font_size'=>'16px','seo_keywords'=>'keep'
         ];
         public array $config = ['id'=>'config','module_id'=>'website-module','is_enabled'=>1,'is_published'=>1];
         public function beginTransaction(): void {$this->transaction=true;}
@@ -62,6 +63,15 @@ if (isset($argv[1])) {
         'insert'=>['general'=>['footer_mode'=>'dynamic','seo_title'=>'New SEO'],'config'=>['is_enabled'=>1]],
         'full-save'=>['general'=>['footer_mode'=>'dynamic','header_mode'=>'dynamic','header_bg_color'=>'#445566','seo_title'=>'New SEO'],'config'=>['is_enabled'=>'1','is_published'=>'1']],
         'old-editor'=>['general'=>['footer_mode'=>'dynamic'],'config'=>['seo_title'=>'Old editor SEO','seo_description'=>'Older cached form']],
+        'design'=>['general'=>['header_text_color'=>'#abcdef','hero_text_color'=>'','reservation_form_bg_color'=>'#fedcba',
+            'company_header_font_size'=>'1.25rem','backdrop_image_url'=>'https://example.test/bg.webp',
+            'seo_keywords'=>'tjenester, bestilling','canonical_url'=>'https://example.test/',
+            'font_family'=>'Palatino Linotype, Book Antiqua, Palatino, serif']],
+        'bad-color'=>['general'=>['header_text_color'=>'red;display:none']],
+        'bad-url'=>['general'=>['canonical_url'=>'javascript:alert(1)']],
+        'bad-size'=>['general'=>['company_header_font_size'=>'-20px']],
+        'bad-type'=>['general'=>['hero_text_color'=>['#ffffff']]],
+        'design-unchanged'=>['general'=>['header_text_color'=>'#112233','company_header_font_size'=>'16px']],
         default=>['general'=>['footer_mode'=>'dynamic'],'config'=>[]]
     };
     if ($argv[1]==='insert') {$db->general=[];$db->config=[];}
@@ -78,17 +88,18 @@ if (isset($argv[1])) {
 function websiteAssert(bool $passed,string $message): void {
     if (!$passed) throw new RuntimeException($message);
 }
-foreach (['change','unchanged','invalid','denied','insert','create','full-save','old-editor'] as $case) {
+foreach (['change','unchanged','invalid','denied','insert','create','full-save','old-editor',
+    'design','bad-color','bad-url','bad-size','bad-type','design-unchanged'] as $case) {
     $command=escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($case);
     exec($command,$lines,$status);
     websiteAssert($status===0,'Endpoint fixture failed: '.$case);
     $result=json_decode(implode("\n",$lines),true,512,JSON_THROW_ON_ERROR);$lines=[];
-    if (in_array($case,['invalid','denied'])) {
+    if (in_array($case,['invalid','denied','bad-color','bad-url','bad-size','bad-type'])) {
         websiteAssert(!$result['response']['success']&&!$result['writes'],'Invalid/unauthorized write accepted');
     } else {
         websiteAssert($result['response']['success'],'Save failed: '.$case);
         $writes=$result['writes'];
-        websiteAssert(count($writes)===match($case){'unchanged'=>0,'change','full-save','old-editor'=>1,default=>2},'Unexpected number of writes: '.$case);
+        websiteAssert(count($writes)===match($case){'unchanged','design-unchanged'=>0,'change','full-save','old-editor','design'=>1,default=>2},'Unexpected number of writes: '.$case);
         if ($case==='change') {
             websiteAssert(str_contains($writes[0]['sql'],'`footer_mode` = ?'),'Footer mode not saved');
             websiteAssert($writes[0]['params']===['dynamic','company'],'Wrong update or tenant scope');
@@ -104,6 +115,14 @@ foreach (['change','unchanged','invalid','denied','insert','create','full-save',
         }
         if ($case==='old-editor') {
             websiteAssert($result['persisted_general']['seo_title']==='Old editor SEO','Cached editor compatibility failed');
+        }
+        if ($case==='design') {
+            $stored=$result['persisted_general'];
+            websiteAssert($stored['header_text_color']==='#ABCDEF' && $stored['hero_text_color']===null,'Colors not normalized or cleared');
+            websiteAssert($stored['reservation_form_bg_color']==='#FEDCBA' && $stored['company_header_font_size']==='1.25rem','Form background or font size lost');
+            websiteAssert($stored['canonical_url']==='https://example.test/' && $stored['backdrop_image_url']==='https://example.test/bg.webp','URLs not persisted');
+            websiteAssert($stored['seo_keywords']==='tjenester, bestilling' && $stored['font_family']==='Palatino Linotype, Book Antiqua, Palatino, serif','Keywords or new font lost');
+            websiteAssert($stored['logo_url']==='legacy-relative-logo.png' && $stored['maintenance_mode']===1,'Removed settings overwritten');
         }
     }
 }

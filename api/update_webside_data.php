@@ -8,6 +8,7 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 }
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/website_design_fields.php';
 
 try {
     $data = json_decode(file_get_contents('php://input'), true);
@@ -128,6 +129,7 @@ try {
         
         // Check if general settings exist
         if (!is_array($general)) throw new InvalidArgumentException('Ugyldige websideinnstillinger.');
+        $designValues = websiteDesignNormalize($general);
         $stmt = $db->prepare("SELECT * FROM tenant_website_general WHERE company_id = ? FOR UPDATE");
         $stmt->execute([$companyId]);
         $existingGeneral = $stmt->fetch();
@@ -193,6 +195,7 @@ try {
                 !empty($general['seo_title']) ? trim($general['seo_title']) : null,
                 !empty($general['seo_description']) ? trim($general['seo_description']) : null
             ]);
+            $normalized = array_merge($normalized,$designValues);
             $changes = [];
             foreach (array_intersect_key($normalized, $data['general']) as $column => $value) {
                 $before = $existingGeneral[$column] ?? null;
@@ -219,8 +222,10 @@ try {
                  google_analytics_id, is_active, maintenance_mode, maintenance_message,
                  header_bg_color, body_bg_color, logo_height, header_height, logo_position,
                  nav_position, font_family, button_style, border_radius,
-                 seo_title, seo_description, created_at, updated_at)
-                VALUES (" . implode(',', array_fill(0, 41, '?')) . ", NOW(), NOW())
+                  seo_title, seo_description,
+                  header_text_color,hero_text_color,reservation_form_bg_color,company_header_font_size,
+                  backdrop_image_url,seo_keywords,canonical_url,created_at,updated_at)
+                 VALUES (" . implode(',', array_fill(0, 48, '?')) . ", NOW(), NOW())
             ");
             $stmt->execute([
                 $generalId,
@@ -263,7 +268,14 @@ try {
                 in_array($general['button_style'] ?? 'rounded', ['rounded', 'square', 'pill']) ? $general['button_style'] : 'rounded',
                 validateCssSize($general['border_radius'] ?? '16px', '16px'),
                 !empty($general['seo_title']) ? trim($general['seo_title']) : null,
-                !empty($general['seo_description']) ? trim($general['seo_description']) : null
+                !empty($general['seo_description']) ? trim($general['seo_description']) : null,
+                $designValues['header_text_color']??null,
+                $designValues['hero_text_color']??null,
+                $designValues['reservation_form_bg_color']??null,
+                $designValues['company_header_font_size']??'20px',
+                $designValues['backdrop_image_url']??null,
+                $designValues['seo_keywords']??null,
+                $designValues['canonical_url']??null
             ]);
         }
     }

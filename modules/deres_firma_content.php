@@ -466,6 +466,7 @@
                     </div>
                     
                     <!-- Layout & Styling -->
+                     <?php require_once __DIR__.'/../includes/website_design_fields.php'; ?>
                     <h6 class="mb-3 mt-4"><i class="bi bi-layout-text-window-reverse me-2"></i>Layout & Styling</h6>
                     <div class="row mb-4">
                         <div class="col-md-3 mb-3">
@@ -520,7 +521,21 @@
                     <div class="row mb-4">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Font familie</label>
-                            <input type="text" name="general_font_family" class="form-control" value="<?= htmlspecialchars($websiteGeneral['font_family'] ?? 'Inter, sans-serif') ?>" placeholder="Inter, sans-serif">
+                            <select name="general_font_family" class="form-select">
+                                <?php
+                                $selectedFont=(string)($websiteGeneral['font_family']??'Inter, sans-serif');
+                                $fontGroups=websiteFontChoices();
+                                $knownFonts=array_merge(...array_values($fontGroups));
+                                if (!array_key_exists($selectedFont,$knownFonts)): ?>
+                                <option value="<?= htmlspecialchars($selectedFont) ?>" selected><?= htmlspecialchars($selectedFont) ?> (lagret)</option>
+                                <?php endif; foreach ($fontGroups as $fontGroup=>$fontChoices): ?>
+                                <optgroup label="<?= htmlspecialchars($fontGroup) ?>">
+                                    <?php foreach ($fontChoices as $fontValue=>$fontLabel): ?>
+                                    <option value="<?= htmlspecialchars($fontValue) ?>" <?= $selectedFont===$fontValue?'selected':'' ?>><?= htmlspecialchars($fontLabel) ?></option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                     </div>
                     
@@ -530,6 +545,43 @@
                             <option value="0" <?= !($websiteGeneral['hero_enabled'] ?? 1) ? 'selected' : '' ?>>Av</option>
                             <option value="1" <?= ($websiteGeneral['hero_enabled'] ?? 1) ? 'selected' : '' ?>>På</option>
                         </select>
+                    </div>
+                    <?php
+                    require_once __DIR__.'/../includes/website_design_fields.php';
+                    ?>
+                    <h6 class="mb-3 mt-4">Tekst, farger og typografi</h6>
+                    <div class="row mb-4">
+                    <?php foreach (websiteDesignFields() as $settingKey=>$setting):
+                        // Older installations must not submit columns they do not have.
+                        if (!array_key_exists($settingKey,$websiteGeneral)) continue;
+                        $settingId='website-'.$settingKey;
+                        $settingValue=(string)($websiteGeneral[$settingKey]??'');
+                    ?>
+                        <?php if (in_array($settingKey,['backdrop_image_url','seo_keywords'],true)): ?>
+                    </div>
+                    <h6 class="mb-3 mt-4"><?= $settingKey==='backdrop_image_url'?'Bakgrunn':'Søkemotorer · avansert' ?></h6>
+                    <div class="row mb-4">
+                        <?php endif; ?>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="<?= $settingId ?>"><?= htmlspecialchars($setting['label']) ?></label>
+                            <?php if ($setting['type']==='keywords'): ?>
+                            <textarea id="<?= $settingId ?>" name="general_<?= $settingKey ?>" class="form-control" rows="2" maxlength="2000" placeholder="Søkeord atskilt med komma"><?= htmlspecialchars($settingValue) ?></textarea>
+                            <?php else: ?>
+                            <input id="<?= $settingId ?>" name="general_<?= $settingKey ?>"
+                                class="form-control<?= $setting['type']==='color'?' optional-color':'' ?>"
+                                type="<?= $setting['type']==='url'?'url':'text' ?>"
+                                value="<?= htmlspecialchars($settingValue) ?>"
+                                <?php if ($setting['type']==='color'): ?>pattern="#[0-9A-Fa-f]{6}" maxlength="7" placeholder="Automatisk · #RRGGBB"<?php endif; ?>
+                                <?php if ($setting['type']==='size'): ?>maxlength="10" placeholder="20px"<?php endif; ?>
+                                <?php if ($setting['type']==='url'): ?>maxlength="<?= $settingKey==='canonical_url'?500:2048 ?>" placeholder="https://…"<?php endif; ?>>
+                            <?php endif; ?>
+                            <?php if ($settingKey==='backdrop_image_url'): ?>
+                            <small class="form-text text-muted">Tomt felt bruker sidens bakgrunnsfarge.</small>
+                            <?php elseif ($settingKey==='canonical_url'): ?>
+                            <small class="form-text text-muted">Sidens foretrukne offentlige URL. La stå tomt for automatisk adresse.</small>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
                     </div>
                     <div class="mb-4">
                         <label class="form-label">Sosiale medier lenker (JSON format)</label>

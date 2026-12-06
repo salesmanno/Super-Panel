@@ -569,6 +569,11 @@
             '--pwp-body':color(theme.body_bg_color,'#e0f0fc'),'--pwp-primary':color(theme.primary_color,'#315c91'),
             '--pwp-logo-position':positions[theme.logo_position] || 'center'
         })) root.style.setProperty(property,value);
+        root.style.backgroundImage = url(theme.backdrop_image_url) ? `url(${JSON.stringify(url(theme.backdrop_image_url))})` : '';
+        root.style.backgroundSize = 'cover';
+        root.style.backgroundPosition = 'center';
+        root.style.setProperty('--pwp-hero-text',color(theme.hero_text_color,'inherit'));
+        root.dataset.heroTextCustom = /^#[\da-f]{6}$/i.test(theme.hero_text_color || '') ? 'true' : 'false';
         root.dataset.headerMode = theme.header_mode === 'dynamic' ? 'dynamic' : 'static';
         root.dataset.footerMode = theme.footer_mode === 'dynamic' ? 'dynamic' : 'static';
         root.querySelector('.pwp-site-nav').style.justifyContent = positions[theme.nav_position] || 'center';

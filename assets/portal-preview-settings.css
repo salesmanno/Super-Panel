@@ -18,6 +18,7 @@ html.pwp-overscroll-guard { overscroll-behavior-y:contain; }
 #portal-website-preview[data-header-mode="static"] .pwp-brand { position:sticky;top:0;z-index:1005; }
 #portal-website-preview[data-header-mode="static"] .pwp-site-nav { position:sticky;top:max(62px,var(--pwp-height,80px));z-index:1004; }
 #portal-website-preview .pwp-hero[hidden] { display:none; }
+#portal-website-preview[data-hero-text-custom="true"] .pwp-hero :is(h1,h2,p) { color:var(--pwp-hero-text); }
 .portal-wpreview #portal-website-preview .pwp-about > header { display:flex;align-items:center;justify-content:space-between;gap:16px; }
 .pwp-about-kicker,.pwp-settings-heading small { color:#547496;font:800 9px/1.4 "DM Sans","Segoe UI",sans-serif;letter-spacing:.13em; }
 .portal-wpreview #portal-website-preview .pwp-settings-nav { align-items:stretch;margin-bottom:20px;padding-bottom:12px; }
@@ -38,10 +39,13 @@ html.pwp-overscroll-guard { overscroll-behavior-y:contain; }
 .pwp-settings-card { min-width:0;padding:16px;border:1px solid #d2dfeb;border-radius:9px;background:#ffffffb3; }
 .pwp-settings-card h3 { margin:0 0 16px;font-size:14px;letter-spacing:-.01em;color:#2b4967; }
 .pwp-settings-card > p { font-size:12px;color:#7c8da0;line-height:1.6; }
+.pwp-website-identity { margin-bottom:14px; }
 .pwp-website-field { display:flex;flex-direction:column;gap:7px;margin:0 0 13px;color:#526b85;font-size:11px;font-weight:650; }
 .pwp-website-field > label { margin:0;font-size:11px; }
 .pwp-website-field :is(input:not([type="checkbox"]),select,textarea) { box-sizing:border-box;width:100%;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #cbd9e6;border-radius:6px;background:#fff;color:#2e4861;font:400 12px/1.5 "DM Sans","Segoe UI",sans-serif;box-shadow:none; }
 .pwp-website-field :is(input,select,textarea):focus { outline:2px solid #8aafd3;outline-offset:1px; }
+.pwp-website-field input.optional-color::placeholder { color:#9aa9b7;opacity:1; }
+.pwp-website-field :is(input,select,textarea):focus-visible { outline:2px solid #648eb8;outline-offset:2px; }
 .pwp-color-control { display:flex;align-items:center;gap:10px;padding:6px 9px;border:1px solid #cbd9e6;border-radius:6px;background:white; }
 .pwp-website-field .pwp-color-control input { flex:0 0 30px;width:30px;height:26px;min-height:26px;padding:0;border:0;border-radius:4px;cursor:pointer; }
 .pwp-color-control output { color:#617993;font:11px/1.4 ui-monospace,monospace; }
