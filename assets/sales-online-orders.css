@@ -67,6 +67,18 @@
 .sales-online-facts dt,.sales-online-answers dt {margin:0 0 .12rem;color:#748783;font-size:.66rem;font-weight:700;letter-spacing:.035em;text-transform:uppercase}
 .sales-online-facts dd,.sales-online-answers dd {margin:0;color:#26484d;font-size:.8rem;overflow-wrap:anywhere}
 .sales-online-source {display:block;margin-top:.55rem;color:#738783;font-size:.67rem}
+.sales-online-customer-actions {display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.8rem}
+.sales-online-customer-actions .btn {display:inline-flex;align-items:center;gap:.38rem;font-size:.74rem;font-weight:650}
+.sales-online-edit-form {margin-top:.35rem;padding:.75rem;border:1px solid #d7e4e0;border-radius:10px;background:#f7faf9}
+.sales-online-edit-grid {display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.sales-online-edit-grid label {display:grid;gap:.2rem;color:#4a666a;font-size:.7rem;font-weight:700}
+.sales-online-edit-grid label.is-wide {grid-column:1/-1}
+.sales-online-edit-actions {display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.7rem}
+.sales-online-payment-manual {margin-top:.65rem}
+.sales-online-payment-manual.is-open {padding:.75rem;border:1px solid #d7e4e0;border-radius:9px;background:#fff}
+.sales-online-payment-manual>strong {display:block;margin-bottom:.55rem;color:#21464c;font-size:.78rem}
+.sales-online-payment-grid {display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.sales-online-payment-grid label {display:grid;gap:.2rem;color:#4a666a;font-size:.7rem;font-weight:700}
 .sales-online-item {padding:.65rem 0;border-bottom:1px solid #e4ece9}
 .sales-online-item-top {display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
 .sales-online-item-top>div {display:flex;flex-direction:column;gap:.16rem;min-width:0}
@@ -104,6 +116,7 @@
 @media(max-width:460px) {
   .sales-online-ship-controls {align-items:stretch;flex-direction:column}
   .sales-online-ship-controls button {width:100%}
+  .sales-online-edit-grid,.sales-online-payment-grid {grid-template-columns:1fr}
 }
 @media(max-width:767.98px) {
   .portal-expwebpreview #sales-transactions .sales-order-filters {

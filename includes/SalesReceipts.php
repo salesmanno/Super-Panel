@@ -57,7 +57,7 @@ trait SalesReceipts {
         $table='<table style="width:100%;border-collapse:collapse"><thead><tr><th align="left">Vare</th><th>Antall</th><th align="right">Sum</th></tr></thead><tbody>'.$rows.'</tbody></table>';
         $company=$frozen?($frozen['seller']['name']??$frozen['seller']['company_name']??''):
             $this->q('SELECT name FROM tenant_companies WHERE id=?',[$this->company])->fetchColumn();
-        return ['company_name'=>$escape($company),'order_id'=>$escape($order['id']),'order_number'=>$escape($order['order_number']),
+        return ['company_name'=>$escape($company),'order_id'=>$escape($order['id']),'order_number'=>$escape(salesShortOrderNumber($order['order_number']??'')),
             'order_date'=>(new DateTimeImmutable($order['created_at']))->format('d.m.Y H:i'),
             'payment_method'=>$order['payment_method']==='cash'?'Kontant':'Vipps','payment_status'=>'Betalt',
             'total_amount'=>$money($order['total_minor']),'total'=>$money($order['total_minor']),

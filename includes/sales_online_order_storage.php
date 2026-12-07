@@ -3,6 +3,38 @@ declare(strict_types=1);
 require_once __DIR__.'/SalesMoney.php';
 require_once __DIR__.'/tenant_customer_contacts.php';
 
+function salesShortOrderNumber(?string $number): string {
+    $raw=trim((string)$number);
+    if($raw==='')return '';
+    if(preg_match('/^([A-Z0-9]+-[A-Z0-9]+-)([A-Za-z0-9]{6,})$/',$raw,$m))return $m[1].substr($m[2],0,5);
+    return $raw;
+}
+function salesOnlineParsePublicNotes(?string $notes): array {
+    $raw=trim((string)$notes);
+    $empty=['is_machine'=>false,'display_notes'=>$raw,'payment_method'=>null,'fulfillment_type'=>null,'customer'=>[]];
+    if($raw==='' || $raw[0]!=='{')return $empty;
+    try {$decoded=json_decode($raw,true,16,JSON_THROW_ON_ERROR);} catch(Throwable $e) {return $empty;}
+    if(!is_array($decoded) || ($decoded['source']??'')!=='public_sales')return $empty;
+    $answer=[];
+    if(is_array($decoded['answers']??null)) {
+        foreach($decoded['answers'] as $entry) {
+            if(is_array($entry)) {$answer=$entry;break;}
+        }
+    }
+    $customer=[];
+    foreach(['first_name','last_name','email','phone','address_street','address_zip','address_city','address_country'] as $key) {
+        if(isset($answer[$key]) && is_scalar($answer[$key]) && trim((string)$answer[$key])!=='') {
+            $customer[$key]=trim((string)$answer[$key]);
+        }
+    }
+    if(!empty($customer['first_name']) || !empty($customer['last_name'])) {
+        $customer['name']=trim(($customer['first_name']??'').' '.($customer['last_name']??''));
+    }
+    $fulfillment=is_string($answer['fulfillment_type']??null)?strtolower(trim($answer['fulfillment_type'])):null;
+    if(!in_array($fulfillment,['ship','pickup','in_store','digital'],true))$fulfillment=null;
+    $method=is_string($decoded['payment_method']??null)?strtolower(trim($decoded['payment_method'])):null;
+    return ['is_machine'=>true,'display_notes'=>'','payment_method'=>$method?:null,'fulfillment_type'=>$fulfillment,'customer'=>$customer];
+}
 function salesOnlineStorageReady(PDO $db): bool {
     try{$db->query('SELECT order_id FROM sales_online_order_details LIMIT 0')->closeCursor();return true;}
     catch(PDOException $e){if((int)($e->errorInfo[1]??0)===1146)return false;throw $e;}
@@ -12,6 +44,8 @@ function salesOnlineDetails(PDO $db,string $company,string $order,bool $lock=fal
     $q->execute([$company,$order]);return $q->fetch(PDO::FETCH_ASSOC)?:null;
 }
 function salesOnlineCustomer(PDO $db,string $company,array $order,?array $details): array {
+    $parsed=salesOnlineParsePublicNotes($order['notes']??null);
+    $noteCustomer=$parsed['customer']??[];
     if($details) {
         $customer=json_decode($details['customer_snapshot'],true,32,JSON_THROW_ON_ERROR);
         if(!is_array($customer))throw new RuntimeException('Ordren har ugyldige kundeopplysninger.');
@@ -23,13 +57,17 @@ function salesOnlineCustomer(PDO $db,string $company,array $order,?array $detail
             FROM tenant_customers tc WHERE tc.id=? AND tc.company_id=?");
         $q->execute([$order['customer_id'],$company]);$customer=$q->fetch(PDO::FETCH_ASSOC);
         if($customer) {
-            $safe=array_intersect_key($customer,array_flip(['id','first_name','last_name','company_name','address_street','address_zip','address_city','address_country']));
+            $safe=array_intersect_key($customer,array_flip(['id','first_name','last_name','address_street','address_zip','address_city','address_country']));
             $safe['name']=trim(($customer['first_name']??'').' '.($customer['last_name']??''));
             $safe['email']=$customer['resolved_email']??'';$safe['phone']=$customer['resolved_phone']??'';
+            foreach($noteCustomer as $k=>$v)if(empty($safe[$k]))$safe[$k]=$v;
             return ['customer'=>$safe,'customer_source'=>'profile'];
         }
     }
-    return ['customer'=>['id'=>null,'name'=>$order['guest_name']??'','phone'=>$order['guest_phone']??''],'customer_source'=>'guest'];
+    $guest=['id'=>null,'name'=>$order['guest_name']??'','phone'=>$order['guest_phone']??''];
+    foreach($noteCustomer as $k=>$v)$guest[$k]=$v;
+    if(empty($guest['name']))$guest['name']=trim(($guest['first_name']??'').' '.($guest['last_name']??''));
+    return ['customer'=>$guest,'customer_source'=>$noteCustomer?'snapshot':'guest'];
 }
 function salesOnlinePaymentState(array $order,array $items,array $ledger): string {
     if(in_array($order['status'],['cancelled','refunded'],true))return $order['status'];
@@ -48,6 +86,6 @@ function salesOnlinePaymentState(array $order,array $items,array $ledger): strin
     return in_array($status,['paid','completed'],true)?'paid':(in_array($status,['pending','authorized','failed','cancelled','refunded'],true)?$status:'unknown');
 }
 function salesOnlineShippingRevision(array $order,?array $details,string $paymentStatus): string {
-    return hash('sha256',json_encode([$order['id'],$order['status'],$order['total'],$paymentStatus,
-        $details['revision']??0,$details['fulfillment_status']??'new',$details['tracking_number']??null],JSON_THROW_ON_ERROR));
+    return hash('sha256',json_encode([$order['id'],$order['status'],$order['total'],$order['fulfillment_type']??'',
+        $paymentStatus,$details['revision']??0,$details['fulfillment_status']??'new',$details['tracking_number']??null],JSON_THROW_ON_ERROR));
 }

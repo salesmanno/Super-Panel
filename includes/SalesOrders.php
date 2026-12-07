@@ -43,7 +43,7 @@ trait SalesOrders {
         $status=$safe?(string)$ledger[0]['payment_status']:'unknown';
         foreach($ledger as $entry)if($entry['payment_status']!==$status)$status='unknown';
         if($row['status']==='pending' && ($control['provider_state']??'')==='UNKNOWN')$status='unknown';
-        $view=['id'=>$id,'order_number'=>$row['order_number'],'created_at'=>$row['created_at'],'status'=>$row['status'],
+        $view=['id'=>$id,'order_number'=>salesShortOrderNumber($row['order_number']),'order_number_full'=>$row['order_number'],'created_at'=>$row['created_at'],'status'=>$row['status'],
             'tenant_admin_id'=>$row['created_by'],
             'tenant_admin_name'=>($origin['tenant_admin_id']??null)===$row['created_by']?($origin['tenant_admin_name']??null):null,
             'payment_method'=>$ledger[0]['payment_method']??null,'payment_status'=>$status==='completed'?'paid':$status,
@@ -95,7 +95,7 @@ trait SalesOrders {
                 }
                 if(in_array($row['status'],['cancelled','refunded'],true))$status=$row['status'];
             } elseif($row['status']==='pending' && $row['provider_state']==='UNKNOWN')$status='unknown';
-            return ['id'=>$row['id'],'order_number'=>$row['order_number'],'created_at'=>$row['created_at'],'status'=>$row['status'],
+            return ['id'=>$row['id'],'order_number'=>salesShortOrderNumber($row['order_number']),'order_number_full'=>$row['order_number'],'created_at'=>$row['created_at'],'status'=>$row['status'],
                 'channel'=>$row['channel']??'kiosk','customer_name'=>$row['customer_name']??$row['guest_name']??'',
                 'fulfillment_status'=>$row['fulfillment_status']??'new','tracking_number'=>$row['tracking_number']??'',
                 'shipping_available'=>$ready,
