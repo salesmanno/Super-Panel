@@ -56,6 +56,10 @@ const checks=`(async()=>{
   check(getComputedStyle(document.querySelector('.news-compose-heading')).display==='none','Duplicate editor title should not create another nested header');
  check(document.getElementById('announcement-id').value==='real-story','Wrong news story loaded');
  check(document.getElementById('publishButton').textContent==='Lagre endringer','Edit button must say Lagre endringer');
+ const removeButton=document.getElementById('deleteAnnouncementButton');
+ check(!removeButton.hidden&&removeButton.nextElementSibling.id==='publishButton','Remove must be beside save when editing');
+ const removeBox=removeButton.getBoundingClientRect(),saveBox=document.getElementById('publishButton').getBoundingClientRect();
+ check(Math.abs(removeBox.top-saveBox.top)<2&&removeBox.right<=saveBox.left+1,'Remove and save must share one row');
  check(document.getElementById('saveDraftButton').hidden,'Editing must not accidentally hide a published story');
  check(document.querySelector('.nc-author-slot').textContent.includes('Opprinnelig forfatter'),'Original author must be retained for an unlinked editor');
  const expiry=document.getElementById('announcement-expire-at');
@@ -95,6 +99,7 @@ const checks=`(async()=>{
  check(!document.getElementById('announcement-title').value,'New story retained edited content');
  check(dateInput.value===''&&expiry.value==='','Expiry did not reset on new story');
  check(document.getElementById('publishButton').textContent==='Publiser','Creation button must say Publiser');
+ check(removeButton.hidden,'New story must not show remove action');
  check(!document.getElementById('saveDraftButton').hidden,'New story should retain draft support');
  const newTitle=document.getElementById('announcement-title');
  newTitle.value='Ny sak uten ansatt';newTitle.dispatchEvent(new Event('input',{bubbles:true}));
@@ -115,6 +120,14 @@ const checks=`(async()=>{
  document.getElementById('publishButton').click();await tick();await tick();
  check(savedNews.length===4&&savedNews[3].data.is_published===false,'Saving a hidden story published it unexpectedly');
  check(alerts.length===0,'Unexpected restriction while editing a hidden story');
+ await window.PortalNews.edit('real-story');await tick();
+ const beforeDelete=savedNews.length;
+ window.confirmClose=false;removeButton.click();await tick();
+ check(savedNews.length===beforeDelete,'Cancelled removal reached API');
+ check(document.getElementById('announcement-id').value==='real-story','Cancelled removal discarded the editor');
+ window.confirmClose=true;removeButton.click();await tick();await tick();
+ check(savedNews.length===beforeDelete+1&&savedNews.at(-1).url==='/api/delete_announcement.php'&&savedNews.at(-1).data.id==='real-story','Remove did not use the existing deletion API for the selected story');
+ check(!modal.open&&!document.getElementById('announcement-id').value,'Successful removal did not close and reset the editor');
  return {passed:true,width:innerWidth,checks:'real news module, existing save API, unsaved protection, responsive modal and fresh creation'};
 })()`;
-chromiumFixture(path.join(dir,'fixture.html'),checks,[1280,390]).catch(error=>{console.error(error);process.exit(1)});
+chromiumFixture(path.join(dir,'fixture.html'),checks,[1280,390,320]).catch(error=>{console.error(error);process.exit(1)});
