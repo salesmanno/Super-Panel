@@ -22,7 +22,13 @@ try {
         $loaded=entityFormLoad($db,$company,$type,$id,true);
         $fields=$loaded['fields'];
         $revision=entityFormRevision($loaded);
+        if ($db instanceof AuditedPDO) {
+            $db->clearWebsitePreviewChanged();
+        }
         $db->commit();
+        if (PHP_SAPI !== 'cli' && !headers_sent() && function_exists('header_remove')) {
+            header_remove('X-Portal-Changed');
+        }
     } catch(Throwable $e) {
         if($db->inTransaction())$db->rollBack();
         throw $e;

@@ -71,15 +71,27 @@ function entityFormCreationDefaults(string $type): array {
     }
     $fields=[];
     $aliases=$type==='event'?['street_address'=>'street','postal_code'=>'zip']:[];
+    $requiredDefaults=['first_name','last_name','email'];
     foreach (entityFormDefaults('rental_object') as $field) {
         if ($field['field_name']==='age') continue;
         $field['field_name']=$aliases[$field['field_name']]??$field['field_name'];
         $field['is_visible']=1;
-        $field['is_required']=(int)($type==='event' && in_array($field['field_name'],['first_name','last_name'],true));
+        $field['is_required']=(int)in_array($field['field_name'],$requiredDefaults,true);
         $fields[$field['field_name']]=$field;
     }
+    $fields['birth_date']=[
+        'field_name'=>'birth_date',
+        'field_label'=>'Fødselsdato',
+        'field_type'=>'date',
+        'is_required'=>0,
+        'is_visible'=>1,
+        'sort_order'=>7,
+        'default_value'=>null,
+        'options'=>[],
+        'validation_rules'=>[],
+    ];
     $order=['first_name','last_name','phone','email',$aliases['street_address']??'street_address',
-        $aliases['postal_code']??'postal_code','city'];
+        $aliases['postal_code']??'postal_code','city','birth_date'];
     return array_map(static function($name,$index) use($fields) {
         $field=$fields[$name];$field['sort_order']=$index;return $field;
     },$order,array_keys($order));

@@ -190,9 +190,9 @@ const checks = `(async()=>{
  check(fixtureCheckinOpens.length===cardOpensBeforeMenu,'Menu action does not trigger check-in');
  action('event-0','fields').click();await settle();
  let panel=document.getElementById('events-inline-fields-event-0');
- check(!panel.hidden&&panel.querySelector('[data-common-field="email"]'),'Editor embedded in card');
+ check(!panel.hidden&&panel.querySelector('[data-field-row="email"]'),'Editor embedded in card');
  check(panel.querySelectorAll('.entity-field-row').length===0,'No field rows expanded by default');
- check(panel.querySelector('.event-fields-order-controls button'),'Order controls available without opening every row');
+ check(panel.querySelector('.ef-order-btn'),'Order controls available without opening every row');
  click(panel.querySelector('[data-edit-field="email"]'));
  check(panel.querySelectorAll('.entity-field-row').length===1,'Exactly one field editable');
  check(document.documentElement.scrollWidth<=innerWidth+1,'Inline editor has no page overflow');
@@ -205,7 +205,7 @@ const checks = `(async()=>{
  fixtureFailFieldSave=false;confirmAnswer=true;click(panel.querySelector('[data-save]'));await settle();
  check(panel.hidden&&fixtureFieldWrites.at(-1).entity_id==='event-0','Scoped save closes inline editor');
  action('event-1','fields').click();await settle();panel=document.getElementById('events-inline-fields-event-1');
- const order=panel.querySelector('[aria-label="Flytt E-post ned"]');click(order);
+ const order=panel.querySelector('[aria-label="Flytt E-post opp"]');click(order);
  click(panel.querySelector('[data-save]'));await settle();
  check(fixtureFieldWrites.at(-1).fields.every((f,i)=>f.sort_order===i),'Saved order persisted');
  action('event-6','fields').click();await settle();
@@ -218,7 +218,7 @@ const checks = `(async()=>{
     'Details open for a real UUID beginning with a digit');
   action(numericEventId,'fields').click();await settle();
   const numericPanel=document.getElementById('events-inline-fields-'+numericEventId);
-  check(!numericPanel.hidden&&numericPanel.querySelector('[data-common-field="email"]'),
+  check(!numericPanel.hidden&&numericPanel.querySelector('[data-field-row="email"]'),
     'Field editor loads for a real UUID beginning with a digit');
   check(fixtureCalls.some(url=>url.includes('get_entity_form_fields.php')&&new URL(url,'https://fixture.test').searchParams.get('entity_id')===numericEventId),
     'Numeric UUID is passed unchanged to the fields API');

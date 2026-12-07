@@ -30,7 +30,7 @@ const checks=`(async()=>{
  const click=s=>{assert(q(s),'Missing '+s);q(s).click();};
  const next=async()=>{click('[data-next]');await tick();};
  const open=async key=>{assert(await PortalCreationWizard.open(key,document.getElementById('host')),'Open '+key);assert(document.querySelector('.old').hidden,'Old content not hidden');assert(!document.querySelector('dialog'),'Nested dialog');};
- const complete=async key=>{assert(q('.pcw-review'),'Missing final review '+key);await next();assert(created.at(-1).module===key,'Wrong success event '+key);assert(!document.querySelector('.pcw-root'),'Success did not clear');assert(!document.querySelector('.old').hidden,'Original list not restored');const fields=writes.at(-1).values.form_fields;assert(Array.isArray(fields)&&fields.length===7,'Missing seven contact defaults for '+key);assert(fields.every(f=>Number(f.is_visible)===1),'Hidden default contacts for '+key);assert(JSON.stringify(fields.map(f=>f.field_name))===JSON.stringify(contactDefaults[key].map(f=>f.field_name)),'Wrong contact field names/order for '+key);};
+ const complete=async key=>{assert(q('.pcw-review'),'Missing final review '+key);await next();assert(created.at(-1).module===key,'Wrong success event '+key);assert(!document.querySelector('.pcw-root'),'Success did not clear');assert(!document.querySelector('.old').hidden,'Original list not restored');const fields=writes.at(-1).values.form_fields;assert(Array.isArray(fields)&&fields.length===8,'Missing eight contact defaults for '+key);assert(fields.every(f=>Number(f.is_visible)===1),'Hidden default contacts for '+key);assert(JSON.stringify(fields.map(f=>f.field_name))===JSON.stringify(contactDefaults[key].map(f=>f.field_name)),'Wrong contact field names/order for '+key);};
  await open('membership');set('name','Plan A');set('price','500');await next();
  assert(!q('.pcw-review').textContent.includes('Billing_cycle'),'Database fields shown in review');
  window.rejectSave=true;await next();assert(q('.pcw-notice').textContent==='Testfeil','Failed save hidden');
@@ -55,7 +55,7 @@ const checks=`(async()=>{
    assert(!q('[data-entity-field]')&&!q('[data-add-custom-field]'),'Sales creation still edits form fields');
    await complete('sales');
   assert(created.at(-1).kiosk===(visibility==='kiosk'),'Wrong kiosk redirect '+visibility);
-   assert(writes.at(-1).values.form_fields.length===7,'Sales creation omitted default contacts');
+   assert(writes.at(-1).values.form_fields.length===8,'Sales creation omitted default contacts');
  }
   await open('reservations');set('service_name','Testtjeneste');await next();set('requires_address','0');
   set('buffer_before_minutes','10');set('buffer_after_minutes','5');set('max_daily_bookings','4');await next();click('[name=assigned_staff]');await next();
@@ -63,7 +63,7 @@ const checks=`(async()=>{
   await complete('services');
  assert(writes.at(-1).values.assigned_staff[0]==='staff1','Staff missing');
  assert(String(writes.at(-1).values.requires_address)==='0','Customer workplace selection missing from service wizard');
-  assert(writes.at(-1).values.form_fields.length===7 && writes.at(-1).values.buffer_before_minutes===10 && writes.at(-1).values.max_daily_bookings===4,'Service settings/default contacts missing');
+  assert(writes.at(-1).values.form_fields.length===8 && writes.at(-1).values.buffer_before_minutes===10 && writes.at(-1).values.max_daily_bookings===4,'Service settings/default contacts missing');
  await open('membership');set('name','Ikke lagret');allowDiscard=false;click('.pcw-close');assert(q('[name=name]'),'Close discarded unsaved values');
  assert(!PortalCreationWizard.canLeave(),'Navigation bypassed unsaved guard');allowDiscard=true;assert(PortalCreationWizard.canLeave(),'Cannot discard');
  await open('membership');assert(q('[name=name]').value==='','New wizard retained old values');PortalCreationWizard.reset();

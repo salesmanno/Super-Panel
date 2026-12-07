@@ -324,7 +324,7 @@ const checks=`(async()=>{
   document.querySelector('#rental-card-object-1 .rental-menu-trigger').click();
   document.querySelector('[data-rental-menu-owner="object-1"] [data-rental-edit-fields="object-1"]').click();
   await wait(()=>!document.getElementById('rental-inline-object-1').hidden
-    &&document.querySelector('#rental-inline-object-1 [data-common-field="phone"]'),'form-field menu opens the shared editor under its selected object');
+    &&document.querySelector('#rental-inline-object-1 [data-field-row="email"]'),'form-field menu opens the shared editor under its selected object');
   check(document.getElementById('rental-inline-object-0').hidden
     &&!document.getElementById('rentalModal').classList.contains('show'),'field menu targets only the chosen card and does not open basic editing');
   await RentalDashboard.closeFieldPanel(false);
@@ -338,7 +338,7 @@ const checks=`(async()=>{
  window.scrollTo(0,Math.min(150,document.body.scrollHeight-innerHeight));
  const originalScroll=window.scrollY;
  name('object-0').click();
- await wait(()=>panel('object-0').querySelector('[data-common-field="phone"]'),'inline editor');
+ await wait(()=>panel('object-0').querySelector('[data-field-row="email"]'),'inline editor');
  check(!panel('object-0').hidden,'name opens inline editor');
  check(panel('object-0').closest('.rental-object-card')===firstCard.querySelector('.rental-object-card'),'field editor is inside its object card, not a separate panel');
  const checkFieldLayout=()=>{
@@ -359,7 +359,7 @@ const checks=`(async()=>{
  window.fixtureFieldsScreenshotReady=true;
  await new Promise(resolve=>window.fixtureContinueFieldsTests=resolve);
  panel('object-0').querySelector('[data-close-field]').click();
- panel('object-0').querySelector('[data-common-field="phone"]').click();
+ panel('object-0').querySelector('[data-required-toggle="email"]').click();
  window.confirmAnswer=false;
  name('object-1').click();await delay();
  check(!panel('object-0').hidden&&panel('object-1').hidden,'dirty switch cancellation preserves editor');
@@ -367,7 +367,7 @@ const checks=`(async()=>{
  panel('object-0').querySelector('[data-save]').click();
  await wait(()=>panel('object-0').textContent.includes('Utkastet er beholdt'),'save failure');
  check(!panel('object-0').hidden,'failed save keeps whole panel open');
- check(panel('object-0').querySelector('[data-common-field="phone"]').checked,'failed save preserves checkbox draft');
+ check(panel('object-0').querySelector('[data-required-toggle="email"]').checked,'failed save preserves toggle draft');
  window.fixtureFailSave=false;
  panel('object-0').querySelector('[data-save]').click();
  await wait(()=>panel('object-0').hidden,'successful save closes whole editor');
@@ -445,7 +445,10 @@ const checks=`(async()=>{
      &&document.getElementById('createSummaryContent').textContent.includes('Fredag'),'creation summary retains the selected weekday map and displays its daily values');
   document.querySelector('.rental-create-fields-details').open=true;
   const createFieldCount=rentalCreateFieldsEditor.getFields().length;
-  document.querySelector('#create-rental-fields-editor [data-add]').click();
+  document.querySelector('#create-rental-fields-editor [data-open-available]').click();
+  document.querySelector('#create-rental-fields-editor [data-open-custom-inline]').click();
+  const cLbl=document.querySelector('#create-rental-fields-editor [data-custom-label]');cLbl.value='Ekstra info';cLbl.dispatchEvent(new Event('input',{bubbles:true}));
+  document.querySelector('#create-rental-fields-editor [data-custom-ok]').click();
   window.confirmAnswer=false;closeRentalCreate();
   check(document.getElementById('rental-create').style.display==='block','dirty create navigation can be cancelled');
   window.confirmAnswer=true;closeRentalCreate();

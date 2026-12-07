@@ -214,21 +214,6 @@ body.portal-expwebpreview #events-registrations .events-pending-table-wrap [role
 .entity-fields-editor-event { border-color:#dce6df;background:#f5f8f3;color:#294b40; }
 .entity-fields-editor-event .entity-fields-head h6 { color:#315d4c; }
 .entity-fields-editor-event .entity-fields-kicker { color:#527e65; }
-.entity-fields-editor-event [data-common-fields] { padding:.7rem;border:1px solid #dce6df;border-radius:10px;background:#fff; }
-.entity-fields-editor-event [data-common-fields] legend { float:none;width:auto;margin:0 0 .3rem;color:#315d4c;font-size:.81rem;font-weight:750; }
-.entity-fields-editor-event [data-common-list] { display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.4rem .75rem!important; }
-.entity-fields-editor-event [data-common-list] > .form-check { min-width:0;display:grid!important;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:.45rem!important;margin:0;padding:.35rem;border:1px solid #edf1ed;border-radius:7px;background:#fbfcfa; }
-.entity-fields-editor-event [data-common-list] > .form-check > .form-check-input { margin:0; }
-.entity-fields-editor-event [data-common-list] > .form-check > .btn { min-width:0;overflow-wrap:anywhere;font-size:.78rem; }
-.event-fields-order-list { display:grid;gap:5px;margin-bottom:.7rem; }
-.event-fields-order-heading { margin-bottom:2px;color:#6a8074;font-size:.65rem;font-weight:820;letter-spacing:.1em;text-transform:uppercase; }
-.event-fields-order-row { display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;min-width:0;padding:5px 7px;border:1px solid #e0e9e1;border-radius:8px;background:#fff; }
-.event-fields-order-label { min-width:0;padding:.25rem;border:0;background:transparent;color:#345c4b;text-align:left;font-size:.78rem;font-weight:700;overflow-wrap:anywhere; }
-.event-fields-order-label[aria-expanded="true"] { color:#26724d;text-decoration:underline;text-underline-offset:2px; }
-.event-fields-order-state { color:#819087;font-size:.66rem;white-space:nowrap; }
-.event-fields-order-controls { display:flex;gap:3px; }
-.event-fields-order-controls .btn { min-width:30px;padding:.15rem .4rem;color:#557362; }
-.event-fields-order-label:focus-visible,.event-fields-order-controls .btn:focus-visible { outline:2px solid #76a88e;outline-offset:1px; }
 @media(max-width:575.98px) {
     #events-module .events-dashboard-head { align-items:flex-start;flex-direction:column; }
     #events-module .events-dashboard-head-actions { width:100%;justify-content:flex-start; }

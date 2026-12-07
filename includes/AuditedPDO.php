@@ -23,6 +23,10 @@ final class AuditedPDO extends PDO {
         $this->websitePreviewChanged = true;
     }
 
+    public function clearWebsitePreviewChanged(): void {
+        $this->websitePreviewChanged = false;
+    }
+
     public function withAuditLinks(array $links, callable $operation): mixed {
         $previous = $this->contextAuditLinks;
         $this->contextAuditLinks = $links;
