@@ -86,10 +86,18 @@ const checks=`(async()=>{
     const test=async action=>(await fetch('/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})).json();
     check(!document.querySelector('dialog[open]'),'Notifications must not automatically open a list');
     check(document.querySelectorAll('.toast-notification').length>0,'Existing toast system announces registrations');
+    const initialToastCount=document.querySelectorAll('.toast-notification:not(.hiding)').length;
+    await TenantNotifications.check();TenantNotifications.render();
+    check(document.querySelectorAll('.toast-notification:not(.hiding)').length===initialToastCount,'Unchanged unread state must not fire another toast');
+    await test('unpolled');await TenantNotifications.check();
+    check(document.querySelectorAll('.toast-notification:not(.hiding)').length===1,'A new service replaces the previous activity toast rather than leaving orphaned toasts');
     await test('empty');await TenantNotifications.check();
     await until(()=>!document.querySelector('.toast-notification'));
     await TenantNotifications.check();
     check(!document.querySelector('.toast-notification'),'An empty feed never announces activity and removes stale toast');
+    check(noticeBroadcasts.at(-1).services.length===0,'No toast and no green outlines use the same empty state');
+    await TenantNotifications.openService('events','not-unread');
+    check(!document.querySelector('.toast-notification'),'Opening a service without unread activity must not fire an empty-state toast');
     await test('review');await TenantNotifications.check();
     check(document.querySelector('.toast-notification'),'Genuinely new activity still announces after an empty feed');
     if(document.body.classList.contains('portal-expwebpreview')){

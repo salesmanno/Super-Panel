@@ -33,8 +33,11 @@ window.TenantNotifications = (() => {
     const host=()=>document.getElementById('tenant-notifications');
     const describe=item=>`${item.count} nye registreringer · ${item.title}`;
     const hasModule=module=>!!window.PortalOverview?.tab(module);
+    // This is also the exact set sent to the preview for green service outlines.
+    const unreadServices=()=>services.filter(s=>Number.isSafeInteger(s.count)&&s.count>0
+        &&typeof s.service_id==='string'&&s.service_id.trim()!=='');
     function broadcast() {
-        document.dispatchEvent(new CustomEvent('portal:notices',{detail:{services:services.map(s=>({
+        document.dispatchEvent(new CustomEvent('portal:notices',{detail:{services:unreadServices().map(s=>({
             module:previewModule(s.module_key),id:s.service_id,count:s.count
         }))}}));
     }
@@ -82,7 +85,8 @@ window.TenantNotifications = (() => {
         }
         broadcast();
         // Reuse the existing toast host, not a separate notification framework.
-        const current=new Map(services.map(s=>[s.module_key+':'+s.service_id,s]));
+        const unread=unreadServices();
+        const current=new Map(unread.map(s=>[s.module_key+':'+s.service_id,s]));
         const visible=!document.body.classList.contains('portal-expwebpreview')||document.body.classList.contains('exp-is-ready');
         if(activityToast){
             const remaining=current.get(activityToast.key);
@@ -91,11 +95,17 @@ window.TenantNotifications = (() => {
                 activityToast=null;
             }
         }
-        const service=services.find(s=>{
+        const service=unread.find(s=>{
             const previous=announcedServices.get(s.module_key+':'+s.service_id);
             return !previous || s.count>previous.count || s.newest>previous.newest;
         });
         if(visible&&service&&!quietNext&&window.toast?.show){
+            // Keep only one activity toast. Otherwise an older toast can survive
+            // after the last unread service has been acknowledged.
+            if(activityToast){
+                window.toast?.close?.(activityToast.id);
+                activityToast=null;
+            }
             let manuallyClosed=false;
             const safe=String(`${service.title}: ${service.count} nye registreringer. ${document.body.classList.contains('portal-expwebpreview')?'Velg «Se på» i øya og trykk på tjenesten.':'Åpne varslene for å se mer.'}`)
                 .replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -115,7 +125,8 @@ window.TenantNotifications = (() => {
             const result=await request('/api/notice_feed.php');
             if(version!==revision)return;
             csrf=result.csrf_token;
-            services=(result.services||[]).filter(s=>hasModule(s.module_key)&&Number.isSafeInteger(Number(s.count))&&Number(s.count)>0)
+            services=(result.services||[]).filter(s=>hasModule(s.module_key)&&typeof s.service_id==='string'&&s.service_id.trim()!==''
+                &&Number.isSafeInteger(Number(s.count))&&Number(s.count)>0)
                 .map(s=>({...s,count:Number(s.count)}));
             otherPolls=(result.other_polls||[]).filter(p=>hasModule(p.module_source));
             render();
@@ -304,7 +315,7 @@ window.TenantNotifications = (() => {
     async function openService(serviceOrModule,id,options = {}) {
         const module=serviceOrModule==='reservations'?'reservation':serviceOrModule;
         const service=typeof serviceOrModule==='object'?serviceOrModule:services.find(s=>s.module_key===module&&String(s.service_id)===String(id));
-        if(!service){window.toast?.quickInfo?.('Registreringer','Ingen nye registreringer for denne tjenesten.');return;}
+        if(!service)return false;
         if(active?.acting&&active.dialog.open)return;
         active?.dialog.close();
         const view=makeDialog(service,options);active=view;await loadPage(view);
