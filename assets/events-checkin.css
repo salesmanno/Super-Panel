@@ -59,9 +59,12 @@
 .ec-modal .uc-person {display:grid;gap:3px;min-width:0}
 .ec-modal .uc-person>strong {font-size:13px;color:#3a5647}
 .ec-modal .uc-person>small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#98a097}
+.ec-modal .uc-person-meta {display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 .ec-modal .uc-payment-status {font-size:10px;color:#809d86}
 .ec-modal .uc-payment-status::before {content:"";display:inline-block;width:5px;height:5px;border-radius:100%;background:currentColor;margin-right:5px}
 .ec-modal .uc-payment-status.is-unpaid {color:#ae9753}
+.ec-modal .uc-cancel-link {border:0;background:transparent;padding:0;color:#9b4d46;font-size:11px;line-height:1.2;text-decoration:underline;text-underline-offset:2px}
+.ec-modal .uc-cancel-link:hover:not(:disabled) {color:#7a2e27}
 .ec-modal .uc-checkin-button {display:flex;align-items:center;gap:6px;min-height:44px;padding:0 11px;border:1px solid #d1e0cf;border-radius:8px;background:#f6faf3;color:#64876b;font-size:13px}
 .ec-modal .uc-checkin-button:hover {background:#eaf3e4}
 .ec-modal .uc-checked-status {display:flex;align-items:center;gap:6px;color:#6c9176;font-size:12px;flex-wrap:wrap}

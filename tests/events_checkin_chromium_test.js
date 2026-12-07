@@ -31,6 +31,7 @@ window.fetch=async(url,options={})=>{
  const input=JSON.parse(options.body); calls.push(input);
  let result={success:true};
  if(input.action==='load')result={...result,event:{id:'event',title:'Julebord med et langt arrangementsnavn',venue_name:'LokaleMedEtLangtSammenhengendeNavn'.repeat(3),start_date:'2020-12-06',start_time:'18:00:00',end_time:'23:00:00',ticket_price:100,editable:true},people:structuredClone(testPeople),methods:{cash:true,vipps:true}};
+ if(input.action==='cancel_participant'){const idx=testPeople.findIndex(p=>p.id===input.participant_id);if(idx!==-1)testPeople.splice(idx,1);result.cancelled_id=input.participant_id;}
  if(input.action==='commit')input.participant_ids.forEach(id=>{const p=testPeople.find(p=>p.id===id);p.checked_in=1;p.has_valid_ledger=true});
  if(input.action==='start_vipps'){pending=input;result={...result,reference:'fixture-reference',state:'CREATED',expires_at:Date.now()/1000+80}};
  if(input.action==='cancel_vipps'){pending=null;result.state='ABORTED'}
@@ -93,6 +94,20 @@ const checks=`(async()=>{
   const content=document.querySelector('.uc-dialog-content');
   assert(content.scrollWidth<=document.querySelector('.uc-dialog').clientWidth+1,'Payment content overflows narrow screen');
  }
+ click('[data-ec-checkout-close]');await wait();
+ const cancelLink=document.querySelector('[data-ec-cancel="p8"]');
+ assert(cancelLink&&cancelLink.textContent.trim()==='Avbestill','Cancel text link is rendered for waiting attendee');
+ assert(cancelLink.closest('.uc-person'),'Cancel text link sits inside person block under name');
+ const cs=getComputedStyle(cancelLink);
+ assert(cs.backgroundColor==='rgba(0, 0, 0, 0)'&&cs.borderTopWidth==='0px'&&cs.textDecorationLine.includes('underline'),'Cancel control is a pure text link');
+ let confirmPrompt='';
+ window.confirm=msg=>{confirmPrompt=msg;return true;};
+ cancelLink.click();await wait();await wait();
+ assert(confirmPrompt.includes('Avbestille')&&confirmPrompt.includes('refusjon'),'Paid cancel confirmation mentions refund handling');
+ assert(!document.querySelector('[data-ec-cancel="p8"]'),'Cancelled attendee is removed from waiting roster');
+ assert(calls.some(c=>c.action==='cancel_participant'&&c.participant_id==='p8'),'cancel_participant API action was sent');
+ click('[data-ec-tab="checked"]');await wait();
+ assert(!document.querySelector('[data-ec-cancel]'),'Checked-in attendees do not show cancel link');
  return{passed:true,width:innerWidth,groupSize:5};
 })()`;
 run(path.join(dir,'index.html'),checks,process.env.LEGACY_CHECKIN_TEST?[390,1280]:[320,390,1280],{height:560,outputDir:dir})

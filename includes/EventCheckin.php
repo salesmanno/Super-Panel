@@ -60,7 +60,7 @@ final class EventCheckin {
         $sql = "SELECT c.*,tc.first_name,tc.last_name,{$email} AS customer_email,
             {$phone} AS customer_phone FROM events_checkin c
             LEFT JOIN tenant_customers tc ON tc.id=c.customer_id AND tc.company_id=?
-            WHERE c.event_id=?";
+            WHERE c.event_id=? AND LOWER(COALESCE(c.payment_status,'')) NOT IN ('cancelled','canceled','rejected')";
         if ($ids !== null) {
             $sql .= ' AND c.id IN ('.implode(',',array_fill(0,count($ids),'?')).')';
             $params = array_merge($params,$ids);
@@ -249,6 +249,47 @@ final class EventCheckin {
         if (isset($builtIn[$method])) return $builtIn[$method];
         $q = $this->query('SELECT name FROM economy_payment_gateways WHERE id=? AND company_id=?',[$method,$this->company]);
         return (string)($q->fetchColumn() ?: 'Betalingsmetode ikke registrert');
+    }
+    public function cancelParticipant(string $event, string $participantId): array {
+        if (!preg_match('/^[a-zA-Z0-9-]{1,64}$/D', $participantId)) {
+            throw new InvalidArgumentException('Ugyldig deltaker.');
+        }
+        return $this->transaction(function () use ($event, $participantId) {
+            $e = $this->event($event, false);
+            $rows = $this->people($event, [$participantId], true);
+            $p = $rows[0];
+            if ((int)$p['checked_in'] === 1) {
+                throw new InvalidArgumentException('Deltakeren er allerede sjekket inn og kan ikke avbestilles her.');
+            }
+            if (!empty($p['pending_reference'])) {
+                throw new InvalidArgumentException('Deltakeren har en pågående Vipps-betaling. Avbryt eller kontroller betalingen først.');
+            }
+            $this->query(
+                "UPDATE events_checkin SET payment_status='cancelled', updated_at=NOW() WHERE id=? AND event_id=?",
+                [$p['id'], $e['id']]
+            );
+            if (!empty($p['registration_id'])) {
+                $remaining = (int)$this->query(
+                    "SELECT COUNT(*) FROM events_checkin WHERE event_id=? AND registration_id=? AND LOWER(COALESCE(payment_status,'')) NOT IN ('cancelled','canceled','rejected')",
+                    [$e['id'], $p['registration_id']]
+                )->fetchColumn();
+                if ($remaining === 0) {
+                    $this->query(
+                        "UPDATE event_registrations SET approval_status='cancelled' WHERE id=? AND event_id=? AND company_id=?",
+                        [$p['registration_id'], $e['id'], $this->company]
+                    );
+                }
+            }
+            tenantAuditChange(
+                $this->db, $this->company, 'events', 'EVENT_PARTICIPANT_CANCEL', 'events_checkin', $p['id'],
+                $e['title'].' / '.$p['customer_name'],
+                ['payment_status' => $p['payment_status']],
+                ['payment_status' => 'cancelled'],
+                ['event_name' => $e['title'], 'participant_name' => $p['customer_name'], 'ticket_price' => $p['ticket_price']],
+                $this->actor
+            );
+            return ['cancelled_id' => $p['id']];
+        });
     }
     public function commit(string $event,array $ids,string $payer,string $method,bool $confirmed): array {
         $ids=self::ids($ids,$payer);

@@ -19,6 +19,7 @@ try {
     $action=(string)($input['action']??'load');
     $result=match($action) {
         'load'=>$service->load($event),
+        'cancel_participant'=>$service->cancelParticipant($event,(string)($input['participant_id']??'')),
         'commit'=>$service->commit($event,$input['participant_ids']??[],(string)($input['payer_id']??''),
             (string)($input['method']??''),($input['confirmed']??false)===true),
         'start_vipps'=>$service->start($event,$input['participant_ids']??[],(string)($input['payer_id']??'')),

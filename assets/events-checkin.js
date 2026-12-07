@@ -83,6 +83,7 @@
                     else root.classList.toggle('ec-focus');
                 }
                 if (button.matches('[data-ec-checkin]')) await checkin(byId(button.dataset.ecCheckin));
+                if (button.matches('[data-ec-cancel]')) await cancelParticipant(byId(button.dataset.ecCancel));
                 if (button.matches('[data-ec-add]')) {
                     const form=root.querySelector('[data-ec-manual]'); form.hidden=!form.hidden;
                     if (!form.hidden) form.querySelector('input').focus();
@@ -170,7 +171,7 @@
         root.querySelector('[data-ec-rows]').innerHTML=rows.length?rows.map(person=>`
             <article class="uc-attendee" role="listitem"><span class="uc-avatar">${esc((person.first_name||'?')[0]+(person.last_name||'')[0])}</span>
             <div class="uc-person"><strong title="${esc(person.customer_name)}">${esc(person.customer_name)}</strong><small>${esc(person.customer_email||person.customer_phone||'Ingen kontaktopplysninger')}</small>
-            <span class="uc-payment-status ${paid(person)?'is-paid':'is-unpaid'}">${Number(person.ticket_price)<=0?'Gratis':paid(person)?'Betalt':'Ubetalt'}${person.pending_reference?' · Venter på Vipps':''}</span></div>
+            <div class="uc-person-meta"><span class="uc-payment-status ${paid(person)?'is-paid':'is-unpaid'}">${Number(person.ticket_price)<=0?'Gratis':paid(person)?'Betalt':'Ubetalt'}${person.pending_reference?' · Venter på Vipps':''}</span>${Number(person.checked_in)!==1?`<button type="button" class="uc-cancel-link" data-ec-cancel="${esc(person.id)}" ${busy?'disabled':''}>Avbestill</button>`:''}</div></div>
             <div class="uc-attendee-action">${Number(person.checked_in)===1?`<span class="uc-checked-status">${icon('check-circle')} Innsjekket<small>${esc(String(person.check_in_time||'').slice(11,16))}</small></span>`:
             `<button type="button" data-ec-checkin="${esc(person.id)}" class="uc-checkin-button" ${mutable()?'':'disabled'}>${icon('check2')} Sjekk inn</button>`}</div>
             <span class="uc-price">${money(person.ticket_price)}</span></article>`).join(''):
@@ -213,6 +214,24 @@
             message(error.message||'Deltakerlisten kunne ikke eksporteres.',true);
         } finally {
             if (button) button.disabled=visiblePeople().length===0;
+        }
+    }
+    async function cancelParticipant(person) {
+        if (!person || busy || Number(person.checked_in)===1) return;
+        const isPaid = Number(person.ticket_price) > 0 && paid(person);
+        const promptText = isPaid
+            ? `Avbestille påmeldingen for ${person.customer_name}? Deltakeren fjernes fra deltakerlisten. Eventuell refusjon håndteres separat.`
+            : `Avbestille påmeldingen for ${person.customer_name}? Deltakeren fjernes fra deltakerlisten.`;
+        if (!window.confirm(promptText)) return;
+        setBusy(true);
+        try {
+            await api('cancel_participant', {participant_id: person.id});
+            await reload();
+            message(`${person.customer_name} er avbestilt.`);
+        } catch (error) {
+            message(error.message || 'Påmeldingen kunne ikke avbestilles.', true);
+        } finally {
+            setBusy(false);
         }
     }
     async function checkin(person) {

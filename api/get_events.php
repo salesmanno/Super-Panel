@@ -83,7 +83,7 @@ try {
             $countStmt = $db->prepare("
                 SELECT COUNT(DISTINCT id) as attendee_count
                 FROM events_checkin
-                WHERE event_id = ?
+                WHERE event_id = ? AND LOWER(COALESCE(payment_status, '')) NOT IN ('cancelled', 'canceled', 'rejected')
             ");
             $countStmt->execute([$event['id']]);
             $countResult = $countStmt->fetch(PDO::FETCH_ASSOC);
@@ -93,7 +93,7 @@ try {
             $checkedInStmt = $db->prepare("
                 SELECT COUNT(DISTINCT id) as checked_in_count
                 FROM events_checkin
-                WHERE event_id = ? AND checked_in = 1
+                WHERE event_id = ? AND checked_in = 1 AND LOWER(COALESCE(payment_status, '')) NOT IN ('cancelled', 'canceled', 'rejected')
             ");
             $checkedInStmt->execute([$event['id']]);
             $checkedInResult = $checkedInStmt->fetch(PDO::FETCH_ASSOC);
