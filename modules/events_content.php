@@ -13,7 +13,7 @@ try {
 }
 ?>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="/assets/entity-form-fields.css">
+<link rel="stylesheet" href="/assets/entity-form-fields.css?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.css') ?>">
 <link rel="stylesheet" href="/assets/events-dashboard.css?v=<?= filemtime(__DIR__.'/../assets/events-dashboard.css') ?>">
 <link rel="stylesheet" href="/assets/event-card-admin.css?v=<?= filemtime(__DIR__.'/../assets/event-card-admin.css') ?>">
 <link rel="stylesheet" href="/assets/events-checkin.css?v=<?= filemtime(__DIR__.'/../assets/events-checkin.css') ?>">
@@ -2320,7 +2320,7 @@ try {
 </div>
 
 <script src="/assets/event_form_helpers.js"></script>
-<script src="/assets/entity-form-fields.js"></script>
+<script src="/assets/entity-form-fields.js?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.js') ?>"></script>
 <script src="/assets/event-settings.js"></script>
 <script src="/assets/events-dashboard.js?v=<?= filemtime(__DIR__.'/../assets/events-dashboard.js') ?>"></script>
 <script src="/assets/event-card-admin.js?v=<?= filemtime(__DIR__.'/../assets/event-card-admin.js') ?>"></script>

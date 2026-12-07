@@ -95,7 +95,7 @@ try {
 #rental-module .save-busy { pointer-events:none; opacity:.68; }
 @media(max-width:767.98px){#rental-module .btn-group{flex-wrap:wrap}#rental-module .table{min-width:760px}#rental-module .card-body{padding:1rem}.rental-mobile-scroll{overflow-x:auto}#rental-module .rental-calendar-day{min-height:64px;padding:.45rem .1rem!important;font-size:.8rem}#rental-module .rental-calendar-bar{font-size:.66rem!important;padding:3px 4px!important}}
 </style>
-<link rel="stylesheet" href="/assets/entity-form-fields.css">
+<link rel="stylesheet" href="/assets/entity-form-fields.css?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.css') ?>">
 <link rel="stylesheet" href="/assets/rental-dashboard.css">
 <link rel="stylesheet" href="/assets/rental_week_editor.css?v=<?= filemtime(__DIR__.'/../assets/rental_week_editor.css') ?>">
 
@@ -363,7 +363,7 @@ try {
 <script src="/assets/rental_request_pricing.js?v=<?= filemtime(__DIR__.'/../assets/rental_request_pricing.js') ?>"></script>
 <script src="/assets/rental_week_editor.js?v=<?= filemtime(__DIR__.'/../assets/rental_week_editor.js') ?>"></script>
 <script src="/assets/active-payment-methods.js"></script>
-<script src="/assets/entity-form-fields.js"></script>
+<script src="/assets/entity-form-fields.js?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.js') ?>"></script>
 <script src="/assets/rental_request_workflow.js?v=<?= filemtime(__DIR__.'/../assets/rental_request_workflow.js') ?>"></script>
 <script src="/assets/rental_reservation_codes.js"></script>
 <script src="/assets/rental-dashboard.js" defer></script>

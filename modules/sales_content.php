@@ -75,6 +75,6 @@
     </section>
   </div>
 </div>
-<script src="/assets/entity-form-fields.js"></script>
+<script src="/assets/entity-form-fields.js?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.js') ?>"></script>
 <script src="/assets/sales-online-orders.js?v=<?=substr(hash_file('sha256',__DIR__.'/../assets/sales-online-orders.js'),0,12)?>" defer></script>
 <script src="/assets/sales-admin.js?v=<?=substr(hash_file('sha256',__DIR__.'/../assets/sales-admin.js'),0,12)?>" defer></script>

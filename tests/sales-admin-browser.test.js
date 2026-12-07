@@ -16,7 +16,7 @@ const css = fs.readFileSync(path.join(workspace,'assets/sales-admin.css'),'utf8'
 const js = fs.readFileSync(path.join(workspace,'assets/sales-admin.js'),'utf8');
 const entityJs = fs.readFileSync(path.join(workspace,'assets/entity-form-fields.js'),'utf8');
 const markup = phpMarkup.replace('<link rel="stylesheet" href="/assets/sales-admin.css">', '')
-  .replace('<script src="/assets/entity-form-fields.js"></script>', '')
+  .replace(/<script src="\/assets\/entity-form-fields\.js[^"]*"><\/script>/, '')
   .replace('<script src="/assets/sales-admin.js" defer></script>', '');
 const fixture = path.join(dir,'sales-admin.html');
 const bootstrapFixture = path.join(dir,'sales-admin-bootstrap-paid.html');
