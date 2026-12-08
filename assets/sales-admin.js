@@ -1289,6 +1289,21 @@
   }
   window.SalesAdminOpenDialog = modal;
   window.SalesAdminShowOrder = showOrder;
+  window.SalesAdminOpenProduct = async productId => {
+    const id = String(productId || '').trim();
+    if (!id) return false;
+    let found = (state.products || []).find(p => String(p.id) === id);
+    if (!found) {
+      try {
+        const r = await api('products');
+        state.products = r.products || state.products;
+        found = state.products.find(p => String(p.id) === id);
+      } catch {}
+    }
+    if (!found) return false;
+    productForm(found);
+    return true;
+  };
   window.SalesOnlineOrdersRefresh = refreshOrders;
   async function bootstrap() {
     onlineState.loading=true;

@@ -49,7 +49,71 @@
   const statusText = order => statuses[String(order.payment_status || order.status || 'unknown').toLowerCase()] || `Status: ${order.payment_status || order.status || 'ukjent'}`;
   const paid = order => String(order?.payment_status || '').toLowerCase() === 'paid';
   const isPendingPayment = order => String(order?.payment_status || '').toLowerCase() === 'pending' && String(order?.status || 'pending').toLowerCase() === 'pending';
-  const formatMethod = method => ({vipps:'Vipps',cash:'Kontant',card:'Kort',bank_transfer:'Bankoverføring'}[String(method||'').toLowerCase()] || method || '–');
+  const formatMethod = method => ({
+    vipps:'Vipps',
+    cash:'Kontant',
+    card:'Kort',
+    klarna:'Klarna',
+    invoice:'Faktura',
+    faktura:'Faktura',
+    bank_transfer:'Bankoverføring',
+    stripe:'Kort (Stripe)',
+    paypal:'PayPal'
+  }[String(method||'').toLowerCase()] || (method ? String(method) : 'Ikke oppgitt'));
+  function shippingSummary(order) {
+    const type = String(order.fulfillment_type || 'ship').toLowerCase();
+    const label = fulfillmentLabel(type);
+    const carrier = String(order.shipping_carrier || '').trim();
+    const minor = order.shipping_minor === null || order.shipping_minor === undefined ? null : Number(order.shipping_minor);
+    if (type === 'in_store' || type === 'pickup') {
+      return {label, carrierText: 'Hentes i butikk / hos bedriften', priceText: '0,00 kr'};
+    }
+    if (type === 'digital') {
+      return {label, carrierText: 'Digital levering', priceText: '0,00 kr'};
+    }
+    const carrierText = carrier || 'Fraktør ikke valgt (egen utsending)';
+    const priceText = minor !== null && Number.isFinite(minor) && minor > 0
+      ? money(minor)
+      : '0,00 kr (inkludert i ordresum)';
+    return {label, carrierText, priceText};
+  }
+  function vatSummary(order) {
+    const totalMinor = Number(order.total_minor) || 0;
+    const taxMinor = Number(order.tax_minor) || 0;
+    const subtotalMinor = order.subtotal_minor !== undefined && order.subtotal_minor !== null
+      ? Number(order.subtotal_minor)
+      : Math.max(0, totalMinor - taxMinor);
+    const rates = [...new Set((order.items || []).map(i => Number(i.tax_rate)).filter(r => Number.isFinite(r) && r > 0))];
+    const rateLabel = rates.length === 1 ? `${rates[0]} %` : '';
+    if (taxMinor > 0) {
+      return {
+        hasVat: true,
+        subtotalMinor,
+        taxMinor,
+        vatLineLabel: rateLabel ? `Herav MVA (${rateLabel})` : 'Herav MVA',
+        vatLineValue: money(taxMinor),
+        totalLabel: 'Ordresum (inkl. MVA)'
+      };
+    }
+    if (order.tax_registered === false) {
+      return {
+        hasVat: false,
+        subtotalMinor,
+        taxMinor: 0,
+        vatLineLabel: 'MVA',
+        vatLineValue: 'Ikke MVA-registrert (0,00 kr)',
+        totalLabel: 'Ordresum (MVA-unntatt)'
+      };
+    }
+    return {
+      hasVat: false,
+      subtotalMinor,
+      taxMinor: 0,
+      vatLineLabel: 'MVA',
+      vatLineValue: '0,00 kr (0 % / eks. MVA)',
+      totalLabel: 'Ordresum (inkl. 0,00 kr MVA)'
+    };
+  }
   function cleanNotes(notes) {
     const raw = String(notes ?? '').trim();
     if (!raw) return '';
@@ -74,15 +138,19 @@
       const online = order.channel === 'online';
       const status = statusText(order);
       const isUnpaid = online && !paid(order);
-      const source = online ? 'Nettbestilling' : 'Kassesalg';
+      const source = online ? 'Nett' : 'Kasse';
       const orderNo = shortOrderNo(order.order_number || '') || 'Salg';
-      const fulfillment = online ? (order.fulfillment_status === 'shipped' ? 'Sendt' : 'Ikke sendt') : '';
-      return `<tr class="sales-order-row${online?' is-online':''}${isUnpaid?' is-unpaid':''}" data-order="${esc(order.id)}" tabindex="0" role="button" aria-label="${esc(`${source}, ordre ${orderNo}, ${status}, ${money(order.total_minor)}. Åpne detaljer`)}">
-        <td data-label="Ordre"><strong>${esc(orderNo)}</strong><small class="sales-order-type">${source}</small></td>
-        <td data-label="Tidspunkt">${esc(date(order.created_at))}</td>
-        <td data-label="Betaling">${esc(formatMethod(order.payment_method))}</td>
-        <td data-label="Status"><span class="sales-ledger-status">${esc(status)}</span>${online?`<small class="sales-order-fulfillment">${esc(fulfillment)}${order.tracking_number?` · ${esc(order.tracking_number)}`:''}</small>`:''}</td>
-        <td class="text-end" data-label="Sum"><strong>${esc(money(order.total_minor))}</strong></td><td class="text-end" data-label="Handling"><span class="sales-order-open-label">Åpne</span></td>
+      const customerName = String(order.customer_name || '').trim();
+      const shipped = order.fulfillment_status === 'shipped';
+      const fulfillment = online ? (shipped ? 'Sendt' : 'Ikke sendt') : '';
+      const methodLabel = formatMethod(order.payment_method);
+      return `<tr class="sales-order-row${online?' is-online':''}${isUnpaid?' is-unpaid':''}" data-order="${esc(order.id)}" tabindex="0" role="button" aria-label="${esc(`${online?'Nettbestilling':'Kassesalg'}, ordre ${orderNo}, ${status}, ${methodLabel}, ${money(order.total_minor)}. Åpne detaljer`)}">
+        <td data-label="Ordre"><div class="sales-order-primary"><strong>${esc(orderNo)}</strong><span class="sales-order-channel${online?' is-online':''}">${source}</span></div>${customerName?`<small class="sales-order-customer-name">${esc(customerName)}</small>`:''}</td>
+        <td data-label="Tidspunkt"><span class="sales-order-date">${esc(date(order.created_at))}</span></td>
+        <td data-label="Betaling"><span class="sales-order-method">${esc(methodLabel)}</span></td>
+        <td data-label="Status"><div class="sales-order-status-cell"><span class="sales-ledger-status">${esc(status)}</span>${online?`<span class="sales-order-fulfillment-dot${shipped?' is-shipped':''}">${esc(fulfillment)}${order.tracking_number?` · ${esc(order.tracking_number)}`:''}</span>`:''}</div></td>
+        <td class="text-end" data-label="Sum"><strong class="sales-order-sum">${esc(money(order.total_minor))}</strong></td>
+        <td class="text-end" data-label="Handling"><span class="sales-order-open-label" aria-hidden="true">›</span></td>
       </tr>`;
     }).join('');
   }
@@ -100,13 +168,23 @@
     const address = [customer.address_street, [customer.address_zip,customer.address_city].filter(Boolean).join(' ')].filter(Boolean);
     if (customer.address_country) address.push(customer.address_country);
     const fulfillment = String(order.fulfillment_type || 'ship').toLowerCase();
+    const history = order.customer_history || null;
+    const isExisting = Boolean(history?.is_existing);
+    const prevOrders = Number(history?.previous_orders) || 0;
+    const ltvMinor = Number(history?.ltv_minor) || 0;
+    const crmBanner = `<div class="sales-online-crm-strip ${isExisting?'is-existing':'is-new'}">
+      <span class="sales-online-crm-pill">${isExisting?'Eksisterende kunde':'Ny kunde'}</span>
+      <span class="sales-online-crm-meta">${isExisting
+        ? `${prevOrders} tidligere ${prevOrders===1?'ordre':'ordrer'} · Livstidsverdi ${esc(money(ltvMinor))}`
+        : `Første ordre${ltvMinor>0?` · Livstidsverdi ${esc(money(ltvMinor))}`:''}`}</span>
+    </div>`;
+    const nameHtml = `<button type="button" class="sales-online-customer-link" data-online-open-customer title="Åpne kundeprofil og ordrehistorikk">${esc(name)} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>`;
     const facts = [
-      ['Kunde-ID', customer.id],
-      ['Navn', name],
-      ['E-post', customer.email],
-      ['Telefon', customer.phone],
-      ['Adresse', address.join(', ')],
-      ['Leveringsmåte', fulfillmentLabel(fulfillment)]
+      ['Navn', nameHtml, true],
+      ['E-post', customer.email, false],
+      ['Telefon', customer.phone, false],
+      ['Adresse', address.join(', '), false],
+      ['Leveringsmåte', fulfillmentLabel(fulfillment), false]
     ].filter(([,value]) => value !== undefined && value !== null && value !== '');
     const names = splitName(customer);
     const editForm = state.editingDetails ? `
@@ -136,7 +214,8 @@
       </form>` : '';
     return `<section class="sales-online-section sales-online-customer">
       <div class="sales-online-section-heading"><span>01</span><h3>Kunde</h3></div>
-      ${state.editingDetails ? editForm : `<dl class="sales-online-facts">${facts.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')||'<div><dt>Kontaktinfo</dt><dd>Ikke tilgjengelig</dd></div>'}</dl><small class="sales-online-source">${source==='snapshot'?'Opplysninger lagret ved bestilling':source==='profile'?'Kundeprofil':'Gjesteordre'}</small>`}
+      ${crmBanner}
+      ${state.editingDetails ? editForm : `<dl class="sales-online-facts">${facts.map(([label,value,isHtml])=>`<div><dt>${esc(label)}</dt><dd>${isHtml?value:esc(value)}</dd></div>`).join('')||'<div><dt>Kontaktinfo</dt><dd>Ikke tilgjengelig</dd></div>'}</dl><small class="sales-online-source">${source==='snapshot'?'Opplysninger lagret ved bestilling':source==='profile'?'Kundeprofil':'Gjesteordre'}</small>`}
       <div class="sales-online-customer-actions">
         <button type="button" class="btn btn-sm btn-outline-secondary" data-online-print-label><i class="bi bi-printer" aria-hidden="true"></i> Skriv ut fraktlapp</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-online-print-packing-slip><i class="bi bi-card-checklist" aria-hidden="true"></i> Skriv ut innholdsskriv</button>
@@ -211,19 +290,24 @@
       state.trackingDraft = draft;
       state.revisionStale = false;
     }
+    const shipInfo = shippingSummary(order);
+    const vat = vatSummary(order);
+    const methodLabel = formatMethod(order.payment_method);
+    const customerDisplayName = customer.name || [customer.first_name,customer.last_name].filter(Boolean).join(' ') || 'Kundeordre';
     const warning = order.warning ? `<p class="sales-online-warning" role="status">${esc(order.warning)}</p>` : '';
     const shipping = !shippingReady
       ? `<section class="sales-online-shipping"><div class="sales-online-section-heading"><span>03</span><h3>Utsending</h3></div><p class="sales-online-warning">Utsending er ikke tilgjengelig fordi nødvendige databasefelter ikke er installert. Be administrator fullføre databaseoppsettet før ordre kan merkes som sendt.</p></section>`
       : `<section class="sales-online-shipping"><div class="sales-online-section-heading"><span>03</span><h3>Utsending</h3></div>
-        <p class="sales-online-shipping-state ${shipped?'is-shipped':''}">${shipped?'Ordren er merket sendt':'Ordren er ikke sendt'} · ${esc(fulfillmentLabel(order.fulfillment_type))}</p>
+        <p class="sales-online-shipping-state ${shipped?'is-shipped':''}">${shipped?'Ordren er merket sendt':'Ordren er ikke sendt'} · ${esc(shipInfo.label)}</p>
+        <p class="sales-online-muted"><strong>Frakt:</strong> ${esc(shipInfo.carrierText)} · ${esc(shipInfo.priceText)} · <strong>Betaling:</strong> ${esc(methodLabel)}</p>
         ${order.shipped_at?`<p class="sales-online-muted">Sendt ${esc(date(order.shipped_at))}${order.shipped_by?` · ${esc(order.shipped_by)}`:''}</p>`:''}
-        ${canEditShipping&&!paid(order)?'<p class="sales-online-warning">Betalingen er ikke bekreftet. «Merk som sendt» registrerer bare forsendelsen og endrer ikke betalingsstatus.</p>':''}
+        ${canEditShipping&&!paid(order)?`<p class="sales-online-warning">Betalingen er ikke bekreftet (valgt betalingsmetode: <strong>${esc(methodLabel)}</strong>). «Merk som sendt» registrerer bare forsendelsen og endrer ikke betalingsstatus.</p>`:''}
         ${manualPaymentBlock(order)}
         ${canEditShipping?`<form id="sales-online-ship-form" class="sales-online-ship-form"><label for="sales-online-tracking">Sporingsnummer <span>valgfritt</span></label><div class="sales-online-ship-controls"><input id="sales-online-tracking" name="tracking_number" class="form-control" maxlength="100" autocomplete="off" value="${esc(draft)}" placeholder="Valgfritt sporingsnummer" ${state.shipping?'disabled':''}></div><p class="sales-online-form-message ${state.revisionStale?'is-error':''}" role="status" aria-live="polite">${state.revisionStale?'Ordren er endret siden den ble åpnet. Last inn siste versjon før du prøver igjen.':''}</p>${state.revisionStale?'<button type="button" class="btn btn-sm btn-outline-primary sales-online-reload" data-online-reload>Last inn ordre på nytt</button>':''}</form>`:
         `<p class="sales-online-muted">Denne ordren kan ikke sendes nå.</p>`}
       </section>`;
     return `<div class="sales-online-detail" data-online-detail>
-      <header class="sales-online-order-head"><div><span class="sales-online-eyebrow">Nettbestilling · ${esc(orderNo)}</span><h3>${esc(customer.name||[customer.first_name,customer.last_name].filter(Boolean).join(' ')||'Kundeordre')}</h3><p>${esc(date(order.created_at))}</p></div><div class="sales-online-statuses"><span class="sales-online-payment status-${esc(payment)}">${esc(statusText(order))}</span><span class="sales-online-fulfillment${shipped?' is-shipped':''}">${shipped?'Sendt':'Ikke sendt'}</span></div></header>
+      <header class="sales-online-order-head"><div><span class="sales-online-eyebrow">Nettbestilling · ${esc(orderNo)}</span><h3><button type="button" class="sales-online-customer-link is-heading" data-online-open-customer title="Åpne kundeprofil og historikk">${esc(customerDisplayName)} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></h3><p>${esc(date(order.created_at))}</p></div><div class="sales-online-statuses"><span class="sales-online-payment status-${esc(payment)}">${esc(statusText(order))} · ${esc(methodLabel)}</span><span class="sales-online-fulfillment${shipped?' is-shipped':''}">${shipped?'Sendt':'Ikke sendt'}</span></div></header>
       ${warning}
       ${notesText?`<section class="sales-online-order-notes"><strong>Ordrenotat</strong><p>${esc(notesText)}</p></section>`:''}
       <div class="sales-online-detail-grid">${customerBlock(order)}<section class="sales-online-section sales-online-items"><div class="sales-online-section-heading"><span>02</span><h3>Bestilte varer</h3></div>
@@ -232,10 +316,25 @@
           const unitW = itemUnitWeightG(item);
           const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
           const weightInfo = lineW > 0 ? ` · Vekt: ${qty > 1 && unitW > 0 ? `${formatWeight(lineW)} (${formatWeight(unitW)}/stk.)` : formatWeight(lineW)}` : '';
-          return `<article class="sales-online-item"><div class="sales-online-item-top"><div><strong>${esc(item.description||'Vare')}</strong><small>${esc(item.quantity)} ${esc(item.unit||'stk.')} · ${esc(money(item.unit_price_minor))} per enhet${esc(weightInfo)}</small>${item.notes?`<small class="sales-online-item-note">Notat: ${esc(item.notes)}</small>`:''}</div><strong>${esc(money(item.total_minor))}</strong></div>${itemAnswers(item)}</article>`;
+          const skuText = String(item.sku || '').trim();
+          const hasStock = item.stock_quantity !== null && item.stock_quantity !== undefined && item.stock_quantity !== '';
+          const stockNum = hasStock ? Number(item.stock_quantity) : null;
+          const stockBadge = hasStock
+            ? `<span class="sales-online-stock-pill${stockNum<=0?' is-out':''}">${stockNum>0?`${stockNum} på lager`:'Tomt på lager'}</span>`
+            : '';
+          const titleHtml = item.product_id
+            ? `<button type="button" class="sales-online-product-link" data-online-open-product="${esc(item.product_id)}" title="Åpne produkt og lagerstatus">${esc(item.description||'Vare')} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button>`
+            : `<strong>${esc(item.description||'Vare')}</strong>`;
+          return `<article class="sales-online-item"><div class="sales-online-item-top"><div>${titleHtml}<div class="sales-online-item-meta">${skuText?`<span class="sales-online-sku">SKU: ${esc(skuText)}</span>`:'<span class="sales-online-sku is-missing">SKU: Ikke oppgitt</span>'}${stockBadge}</div><small>${esc(item.quantity)} ${esc(item.unit||'stk.')} · ${esc(money(item.unit_price_minor))} per enhet${esc(weightInfo)}</small>${item.notes?`<small class="sales-online-item-note">Notat: ${esc(item.notes)}</small>`:''}</div><strong>${esc(money(item.total_minor))}</strong></div>${itemAnswers(item)}</article>`;
         }).join('')||'<p class="sales-online-muted">Ingen varelinjer registrert.</p>'}
-        ${orderTotalWeightG(order) > 0 ? `<div class="sales-online-total"><span>Total kollivekt</span><strong>${esc(formatWeight(orderTotalWeightG(order)))}</strong></div>` : ''}
-        <div class="sales-online-total"><span>Ordresum</span><strong>${esc(money(order.total_minor))}</strong></div></section>${shipping}</div>
+        <div class="sales-online-summary-box">
+          ${vat.hasVat?`<div class="sales-online-summary-row"><span>Delsum eks. MVA</span><span>${esc(money(vat.subtotalMinor))}</span></div>`:''}
+          <div class="sales-online-summary-row"><span>${esc(vat.vatLineLabel)}</span><span>${esc(vat.vatLineValue)}</span></div>
+          <div class="sales-online-summary-row"><span>Frakt (${esc(shipInfo.carrierText)})</span><span>${esc(shipInfo.priceText)}</span></div>
+          <div class="sales-online-summary-row"><span>Betalingsmetode</span><span>${esc(methodLabel)}</span></div>
+          ${orderTotalWeightG(order) > 0 ? `<div class="sales-online-summary-row"><span>Total kollivekt</span><span>${esc(formatWeight(orderTotalWeightG(order)))}</span></div>` : ''}
+          <div class="sales-online-total"><span>${esc(vat.totalLabel)}</span><strong>${esc(money(order.total_minor))}</strong></div>
+        </div></section>${shipping}</div>
     </div>`;
   }
   function showDetail(order) {
@@ -549,6 +648,46 @@
       setTimeout(() => iframe.remove(), 1500);
     }, 200);
   }
+  function showCustomerProfile(order) {
+    const open = window.SalesAdminOpenDialog;
+    if (!open || !order) return;
+    const customer = order.customer || {};
+    const history = order.customer_history || {is_existing:false, previous_orders:0, total_orders:1, ltv_minor:0, recent_orders:[]};
+    const name = customer.name || [customer.first_name, customer.last_name].filter(Boolean).join(' ') || 'Kunde';
+    const address = [customer.address_street, [customer.address_zip, customer.address_city].filter(Boolean).join(' '), customer.address_country].filter(Boolean).join(', ');
+    const recent = Array.isArray(history.recent_orders) ? history.recent_orders : [];
+    const body = `<div class="sales-online-detail sales-customer-profile">
+      <div class="sales-customer-profile-top">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-online-back-to-order><i class="bi bi-arrow-left" aria-hidden="true"></i> Tilbake til ordre ${esc(shortOrderNo(order.order_number||''))}</button>
+        <span class="sales-online-crm-pill ${history.is_existing?'is-existing':'is-new'}">${history.is_existing?'Eksisterende kunde':'Ny kunde'}</span>
+      </div>
+      <div class="sales-customer-kpis">
+        <div><span>Totalt antall ordrer</span><strong>${esc(history.total_orders || recent.length || 1)}</strong></div>
+        <div><span>Tidligere ordrer</span><strong>${esc(history.previous_orders || 0)}</strong></div>
+        <div><span>Livstidsverdi (LTV)</span><strong>${esc(money(history.ltv_minor || 0))}</strong></div>
+      </div>
+      <dl class="sales-online-facts">
+        <div><dt>Navn</dt><dd>${esc(name)}</dd></div>
+        ${customer.id?`<div><dt>Kunde-ID</dt><dd>${esc(customer.id)}</dd></div>`:''}
+        ${customer.email?`<div><dt>E-post</dt><dd>${esc(customer.email)}</dd></div>`:''}
+        ${customer.phone?`<div><dt>Telefon</dt><dd>${esc(customer.phone)}</dd></div>`:''}
+        ${address?`<div><dt>Adresse</dt><dd>${esc(address)}</dd></div>`:''}
+      </dl>
+      <section class="sales-customer-orders">
+        <div class="sales-online-section-heading"><span>CRM</span><h3>Ordrehistorikk</h3></div>
+        ${recent.length ? `<div class="sales-customer-order-list">${recent.map(entry => `
+          <button type="button" class="sales-customer-order-item${entry.is_current?' is-current':''}" data-online-open-history-order="${esc(entry.id)}">
+            <div><strong>${esc(shortOrderNo(entry.order_number||''))}</strong><small>${esc(date(entry.created_at))} · ${entry.channel==='online'?'Nett':'Kasse'}${entry.is_current?' · Gjeldende ordre':''}</small></div>
+            <div class="sales-customer-order-right"><span class="sales-ledger-status">${esc(statuses[String(entry.status||'').toLowerCase()] || entry.status || '–')}</span><strong>${esc(money(entry.total_minor))}</strong></div>
+          </button>`).join('')}</div>` : '<p class="sales-online-muted">Ingen tidligere ordrer registrert.</p>'}
+      </section>
+    </div>`;
+    open(`Kundeprofil · ${name}`, body, {
+      kind:'online-order',
+      kicker:'Kundeprofil',
+      footer:`<button type="button" class="btn btn-outline-secondary" data-online-back-to-order>Tilbake til ordre</button><button type="button" class="btn btn-primary" data-close-dialog>Lukk</button>`
+    });
+  }
   function printShippingLabel() {
     if (!state.detail) return;
     openPrintableDocument(buildShippingLabelHtml(state.detail, 'a4'), 'width=820,height=860');
@@ -694,6 +833,12 @@
     if (reload) {reloadOrder(reload);return;}
     if (event.target.closest('[data-online-print-label]')) {printShippingLabel();return;}
     if (event.target.closest('[data-online-print-packing-slip]')) {printPackingSlip();return;}
+    if (event.target.closest('[data-online-open-customer]') && state.detail) {showCustomerProfile(state.detail);return;}
+    if (event.target.closest('[data-online-back-to-order]') && state.detail) {showDetail(state.detail);return;}
+    const histOrder = event.target.closest('[data-online-open-history-order]');
+    if (histOrder && window.SalesAdminShowOrder) {window.SalesAdminShowOrder(histOrder.dataset.onlineOpenHistoryOrder);return;}
+    const prodLink = event.target.closest('[data-online-open-product]');
+    if (prodLink && window.SalesAdminOpenProduct) {window.SalesAdminOpenProduct(prodLink.dataset.onlineOpenProduct);return;}
     if (event.target.closest('[data-online-edit-toggle]') && state.detail) {
       state.editingDetails = true; state.detailsError = ''; showDetail(state.detail); return;
     }

@@ -27,21 +27,63 @@
 .sales-order-filters button[aria-pressed="true"] {color:#fff;background:#176c69;box-shadow:0 2px 5px #174f4d2b}
 .sales-order-filters button:hover:not([aria-pressed="true"]) {background:#f8fbfa;color:#244b50}
 .sales-order-filters button:focus-visible,.sales-order-row:focus-visible {outline:3px solid #27827b66;outline-offset:2px}
-.sales-admin .sales-ledger tbody tr.sales-order-row {cursor:pointer;transition:background-color .15s ease,transform .15s ease}
-.sales-admin .sales-ledger tbody tr.sales-order-row:hover {background:#f1f7f6}
-.sales-admin .sales-ledger tbody tr.sales-order-row.is-unpaid,
-.sales-admin .sales-ledger tbody tr.sales-order-row.is-unpaid:hover {background:#fff0ed}
-.sales-admin .sales-ledger tbody tr.sales-order-row.is-unpaid td {border-color:#f0c7bf;background:#fff0ed;--bs-table-bg:#fff0ed;--bs-table-accent-bg:transparent}
-.sales-admin .sales-order-row.is-unpaid .sales-ledger-status {color:#943b2d;background:#f8d9d2}
-.sales-admin .sales-order-type,.sales-admin .sales-order-fulfillment {
-  display:block;
-  margin-top:3px;
-  color:#697e82;
-  font-size:.68rem;
-  line-height:1.35;
-}
-.sales-admin .sales-order-row.is-online:not(.is-unpaid) .sales-order-type {color:#176c69}
-.sales-admin .sales-order-open-label {color:#176c69;font-size:.75rem;font-weight:750}
+.sales-admin .sales-ledger tbody tr.sales-order-row {cursor:pointer;transition:background-color .14s ease}
+.sales-admin .sales-ledger tbody tr.sales-order-row td {padding:.56rem .72rem;vertical-align:middle;border-color:#e6efed;font-size:.8rem}
+.sales-admin .sales-ledger tbody tr.sales-order-row:hover td {background:#f3f8f7}
+.sales-admin .sales-ledger tbody tr.sales-order-row.is-unpaid td {border-color:#f0d6cf;background:#fff8f6;--bs-table-bg:#fff8f6;--bs-table-accent-bg:transparent}
+.sales-admin .sales-ledger tbody tr.sales-order-row.is-unpaid:hover td {background:#ffefeb}
+.sales-admin .sales-ledger tbody tr.sales-order-row.is-unpaid td:first-child {box-shadow:inset 3px 0 0 #c9563f}
+.sales-admin .sales-order-row.is-unpaid .sales-ledger-status {color:#943b2d;background:#fae1da}
+.sales-admin .sales-order-primary {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.sales-admin .sales-order-primary strong {font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.77rem;font-weight:700;color:#183e46;letter-spacing:.01em}
+.sales-admin .sales-order-channel {display:inline-flex;align-items:center;padding:.1rem .42rem;border-radius:99px;background:#eef3f3;color:#546e73;font-size:.63rem;font-weight:750;letter-spacing:.03em;text-transform:uppercase}
+.sales-admin .sales-order-channel.is-online {background:#e1f1ee;color:#176c69}
+.sales-admin .sales-order-customer-name {display:block;margin-top:2px;color:#5a7378;font-size:.71rem;line-height:1.25}
+.sales-admin .sales-order-date {color:#526b70;font-size:.76rem;white-space:nowrap}
+.sales-admin .sales-order-method {color:#2b4d53;font-size:.76rem;font-weight:600;white-space:nowrap}
+.sales-admin .sales-order-status-cell {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.sales-admin .sales-order-fulfillment-dot {display:inline-flex;align-items:center;gap:.28rem;color:#687f83;font-size:.69rem;white-space:nowrap}
+.sales-admin .sales-order-fulfillment-dot::before {content:'';width:6px;height:6px;border-radius:50%;background:#c58a52;flex:none}
+.sales-admin .sales-order-fulfillment-dot.is-shipped {color:#256747}
+.sales-admin .sales-order-fulfillment-dot.is-shipped::before {background:#258258}
+.sales-admin .sales-order-sum {font-variant-numeric:tabular-nums;color:#183e46;font-size:.81rem;white-space:nowrap}
+.sales-admin .sales-order-open-label {display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:#6c878b;font-size:1.05rem;line-height:1;transition:background-color .14s ease,color .14s ease}
+.sales-admin .sales-order-row:hover .sales-order-open-label {background:#e3f0ee;color:#176c69}
+.sales-online-crm-strip {display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin:0 0 .65rem;padding:.45rem .6rem;border:1px solid #dbe7e4;border-radius:8px;background:#f4f9f8}
+.sales-online-crm-strip.is-existing {border-color:#c6e2db;background:#edf7f4}
+.sales-online-crm-pill {display:inline-flex;align-items:center;padding:.16rem .5rem;border-radius:99px;background:#e4eceb;color:#3f5f64;font-size:.66rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.sales-online-crm-strip.is-existing .sales-online-crm-pill,.sales-online-crm-pill.is-existing {background:#176c69;color:#fff}
+.sales-online-crm-meta {color:#3f5d62;font-size:.73rem;font-weight:600}
+.sales-online-customer-link {display:inline-flex;align-items:center;gap:.3rem;padding:0;border:0;background:transparent;color:#176c69;font:inherit;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#176c6955;text-underline-offset:3px}
+.sales-online-customer-link:hover {color:#0f4f4d;text-decoration-color:#0f4f4d}
+.sales-online-customer-link.is-heading {color:#183e46;text-decoration-color:#183e4644}
+.sales-online-customer-link.is-heading:hover {color:#176c69;text-decoration-color:#176c69}
+.sales-online-customer-link i {font-size:.72em;opacity:.75}
+.sales-online-product-link {display:inline-flex;align-items:center;gap:.32rem;padding:0;border:0;background:transparent;color:#174c52;font-size:.82rem;font-weight:750;text-align:left;cursor:pointer}
+.sales-online-product-link:hover {color:#176c69;text-decoration:underline;text-underline-offset:2px}
+.sales-online-product-link i {font-size:.68rem;opacity:.7}
+.sales-online-item-meta {display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin:.12rem 0}
+.sales-online-sku {display:inline-flex;align-items:center;padding:.08rem .4rem;border-radius:5px;background:#eef4f3;color:#466267;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.66rem;font-weight:650}
+.sales-online-sku.is-missing {background:#f4f5f5;color:#7d8e90;font-family:inherit;font-weight:500}
+.sales-online-stock-pill {display:inline-flex;align-items:center;padding:.08rem .42rem;border-radius:99px;background:#e1f1e8;color:#216443;font-size:.66rem;font-weight:700}
+.sales-online-stock-pill.is-out {background:#fae1da;color:#943b2d}
+.sales-online-summary-box {margin-top:.6rem;padding:.65rem .75rem;border:1px solid #e0eae7;border-radius:9px;background:#f8fbfa}
+.sales-online-summary-row {display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.24rem 0;color:#4a666a;font-size:.75rem}
+.sales-online-summary-row span:last-child {font-variant-numeric:tabular-nums;font-weight:600;color:#21464c;text-align:right}
+.sales-online-summary-box .sales-online-total {margin-top:.35rem;padding-top:.55rem;border-top:1px solid #d6e4e0}
+.sales-customer-profile-top {display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.85rem}
+.sales-customer-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-bottom:.9rem}
+.sales-customer-kpis>div {padding:.65rem .75rem;border:1px solid #dce8e4;border-radius:9px;background:#f6faf9}
+.sales-customer-kpis span {display:block;color:#627b7e;font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.sales-customer-kpis strong {display:block;margin-top:.2rem;color:#183e46;font-size:1rem;font-variant-numeric:tabular-nums}
+.sales-customer-orders {margin-top:1rem}
+.sales-customer-order-list {display:grid;gap:.45rem}
+.sales-customer-order-item {display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;padding:.6rem .75rem;border:1px solid #dce8e4;border-radius:9px;background:#fff;text-align:left;cursor:pointer;transition:border-color .14s ease,background-color .14s ease}
+.sales-customer-order-item:hover {border-color:#9fc5be;background:#f4faf8}
+.sales-customer-order-item.is-current {border-color:#176c69;background:#eff8f6}
+.sales-customer-order-item strong {display:block;font-size:.8rem;color:#183e46}
+.sales-customer-order-item small {display:block;color:#627b7e;font-size:.7rem}
+.sales-customer-order-right {display:flex;align-items:center;gap:.55rem;flex:none}
 .sales-online-detail {color:#23434b}
 .sales-online-order-head {display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:0 0 1rem;border-bottom:1px solid #dce7e5}
 .sales-online-eyebrow {color:#287b75;font-size:.68rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
@@ -116,7 +158,7 @@
 @media(max-width:460px) {
   .sales-online-ship-controls {align-items:stretch;flex-direction:column}
   .sales-online-ship-controls button {width:100%}
-  .sales-online-edit-grid,.sales-online-payment-grid {grid-template-columns:1fr}
+  .sales-online-edit-grid,.sales-online-payment-grid,.sales-customer-kpis {grid-template-columns:1fr}
 }
 @media(max-width:767.98px) {
   .portal-expwebpreview #sales-transactions .sales-order-filters {

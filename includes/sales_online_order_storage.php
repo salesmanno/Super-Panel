@@ -30,7 +30,7 @@ function salesOrderItemsHasWeightColumn(PDO $db): bool {
 }
 function salesOnlineParsePublicNotes(?string $notes): array {
     $raw=trim((string)$notes);
-    $empty=['is_machine'=>false,'display_notes'=>$raw,'payment_method'=>null,'fulfillment_type'=>null,'customer'=>[]];
+    $empty=['is_machine'=>false,'display_notes'=>$raw,'payment_method'=>null,'fulfillment_type'=>null,'shipping_carrier'=>null,'shipping_minor'=>null,'customer'=>[]];
     if($raw==='' || $raw[0]!=='{')return $empty;
     try {$decoded=json_decode($raw,true,16,JSON_THROW_ON_ERROR);} catch(Throwable $e) {return $empty;}
     if(!is_array($decoded) || ($decoded['source']??'')!=='public_sales')return $empty;
@@ -52,7 +52,17 @@ function salesOnlineParsePublicNotes(?string $notes): array {
     $fulfillment=is_string($answer['fulfillment_type']??null)?strtolower(trim($answer['fulfillment_type'])):null;
     if(!in_array($fulfillment,['ship','pickup','in_store','digital'],true))$fulfillment=null;
     $method=is_string($decoded['payment_method']??null)?strtolower(trim($decoded['payment_method'])):null;
-    return ['is_machine'=>true,'display_notes'=>'','payment_method'=>$method?:null,'fulfillment_type'=>$fulfillment,'customer'=>$customer];
+    $carrier=null;
+    foreach([$decoded['shipping_carrier']??null,$decoded['carrier']??null,$answer['shipping_carrier']??null,$answer['carrier']??null] as $cand) {
+        if(is_string($cand) && trim($cand)!=='') {$carrier=trim($cand);break;}
+    }
+    $shippingMinor=null;
+    if(isset($decoded['shipping_minor']) && is_numeric($decoded['shipping_minor'])) {
+        $shippingMinor=max(0,(int)$decoded['shipping_minor']);
+    } elseif(isset($decoded['shipping_cost']) && is_numeric($decoded['shipping_cost'])) {
+        $shippingMinor=SalesMoney::minor($decoded['shipping_cost']);
+    }
+    return ['is_machine'=>true,'display_notes'=>'','payment_method'=>$method?:null,'fulfillment_type'=>$fulfillment,'shipping_carrier'=>$carrier,'shipping_minor'=>$shippingMinor,'customer'=>$customer];
 }
 function salesOnlineStorageReady(PDO $db): bool {
     try{$db->query('SELECT order_id FROM sales_online_order_details LIMIT 0')->closeCursor();return true;}

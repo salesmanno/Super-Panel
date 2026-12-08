@@ -19,6 +19,74 @@ trait SalesOnlineOrders {
             'contact_email'=>(string)($row['contact_email']??''),
         ];
     }
+    private function resolveOnlinePaymentMethod(array $row,array $ledger,array $parsedNotes): ?string {
+        if(!empty($ledger[0]['payment_method']))return strtolower(trim((string)$ledger[0]['payment_method']));
+        if(!empty($parsedNotes['payment_method']))return strtolower(trim((string)$parsedNotes['payment_method']));
+        if(!empty($row['payment_gateway_id'])) {
+            $type=$this->q('SELECT c.gateway_type FROM economy_payment_gateways g JOIN economy_configuration_data c ON c.id=g.configuration_id AND c.company_id=g.company_id WHERE g.id=? AND g.company_id=? LIMIT 1',
+                [$row['payment_gateway_id'],$this->company])->fetchColumn();
+            if(is_string($type) && trim($type)!=='')return strtolower(trim($type));
+        }
+        return null;
+    }
+    private function onlineCustomerHistory(array $row,array $customer): array {
+        $customerId=!empty($customer['id'])?(string)$customer['id']:(!empty($row['customer_id'])?(string)$row['customer_id']:null);
+        $email=strtolower(trim((string)($customer['email']??'')));
+        $phone=trim((string)($customer['phone']??($row['guest_phone']??'')));
+        if(!$customerId && ($email!=='' || $phone!=='')) {
+            $emailSql=tenantCustomerContactSql('tc','email');
+            $phoneSql=tenantCustomerContactSql('tc','phone');
+            $where=[];$params=[$this->company];
+            if($email!==''){$where[]="LOWER($emailSql)=?";$params[]=$email;}
+            if($phone!==''){$where[]="$phoneSql=?";$params[]=$phone;}
+            if($where) {
+                $found=$this->q("SELECT tc.id FROM tenant_customers tc WHERE tc.company_id=? AND (".implode(' OR ',$where).") LIMIT 1",$params)->fetchColumn();
+                if(is_string($found) && $found!=='')$customerId=$found;
+            }
+        }
+        $conds=[];$params=[$this->company];
+        if($customerId){$conds[]='o.customer_id=?';$params[]=$customerId;}
+        if($phone!==''){$conds[]='o.guest_phone=?';$params[]=$phone;}
+        if($email!==''){$conds[]='o.notes LIKE ?';$params[]='%'.$email.'%';}
+        $orders=[];
+        if($conds) {
+            $orders=$this->q("SELECT o.id,o.order_number,o.channel,o.status,o.total,o.created_at
+                FROM sales_orders o
+                WHERE o.company_id=? AND (".implode(' OR ',$conds).")
+                ORDER BY o.created_at DESC, o.id DESC LIMIT 50",$params)->fetchAll(PDO::FETCH_ASSOC);
+        }
+        $previousCount=0;$totalCount=0;$ltvMinor=0;$recent=[];
+        foreach($orders as $o) {
+            $st=strtolower((string)($o['status']??''));
+            $isCancelled=in_array($st,['cancelled','refunded'],true);
+            if(!$isCancelled) {
+                $totalCount++;
+                if($o['id']!==$row['id'])$previousCount++;
+            }
+            if(in_array($st,['paid','completed'],true)) {
+                $ltvMinor+=SalesMoney::minor($o['total']);
+            }
+            if(count($recent)<12) {
+                $recent[]=[
+                    'id'=>$o['id'],
+                    'order_number'=>salesShortOrderNumber($o['order_number']),
+                    'channel'=>$o['channel']??'online',
+                    'status'=>$o['status'],
+                    'total_minor'=>SalesMoney::minor($o['total']),
+                    'created_at'=>$o['created_at'],
+                    'is_current'=>$o['id']===$row['id'],
+                ];
+            }
+        }
+        return [
+            'customer_profile_id'=>$customerId,
+            'is_existing'=>$previousCount>0,
+            'previous_orders'=>$previousCount,
+            'total_orders'=>max(1,$totalCount),
+            'ltv_minor'=>$ltvMinor,
+            'recent_orders'=>$recent,
+        ];
+    }
     private function onlineOrderView(array $row,array $ledger,array $items): array {
         $ready=salesOnlineStorageReady($this->db);
         $details=$ready?salesOnlineDetails($this->db,$this->company,$row['id']):null;
@@ -30,9 +98,13 @@ trait SalesOnlineOrders {
         }
         if($fulfillment==='')$fulfillment='ship';
         $saved=$details?json_decode($details['form_snapshots'],true,32,JSON_THROW_ON_ERROR):[];
+        $paymentMethod=$this->resolveOnlinePaymentMethod($row,$ledger,$parsedNotes);
         $view=['id'=>$row['id'],'order_number'=>salesShortOrderNumber($row['order_number']),'order_number_full'=>$row['order_number'],'channel'=>'online',
             'created_at'=>$row['created_at'],'status'=>$row['status'],'payment_status'=>$payment,
-            'payment_method'=>$ledger[0]['payment_method']??$parsedNotes['payment_method']??null,'fulfillment_type'=>$fulfillment,
+            'payment_method'=>$paymentMethod,'fulfillment_type'=>$fulfillment,
+            'shipping_carrier'=>$parsedNotes['shipping_carrier']??null,
+            'shipping_minor'=>$parsedNotes['shipping_minor']??($fulfillment==='ship'?0:null),
+            'tax_registered'=>$this->taxRegistered,
             'total_minor'=>SalesMoney::minor($row['total']),'subtotal_minor'=>SalesMoney::minor($row['subtotal']),
             'tax_minor'=>SalesMoney::minor($row['tax_total']),'currency'=>$row['currency'],'notes'=>$parsedNotes['display_notes'],
             'fulfillment_status'=>$details['fulfillment_status']??'new','tracking_number'=>$details['tracking_number']??'',
@@ -44,14 +116,25 @@ trait SalesOnlineOrders {
             'warning'=>!$ready?'Installer sql/sales_online_orders.sql for å behandle forsendelser.':
                 ($payment==='unknown'?'Betalingen er ikke avstemt. Registrering av forsendelse bekrefter ikke betaling.':null),'items'=>[]];
         $view+=salesOnlineCustomer($this->db,$this->company,$row,$details);
+        $view['customer_history']=$this->onlineCustomerHistory($row,$view['customer']??[]);
+        if(empty($view['customer']['id']) && !empty($view['customer_history']['customer_profile_id'])) {
+            $view['customer']['id']=$view['customer_history']['customer_profile_id'];
+        }
         $totalWeightG=0;
         foreach($items as $item) {
             $unitWeightG=(isset($item['weight_g']) && (int)$item['weight_g']>0)?(int)$item['weight_g']:((isset($item['product_weight_g']) && (int)$item['product_weight_g']>0)?(int)$item['product_weight_g']:null);
             $qty=(int)$item['quantity'];
             $lineWeightG=$unitWeightG!==null?$unitWeightG*$qty:null;
             if($lineWeightG!==null)$totalWeightG+=$lineWeightG;
+            $sku=(string)($item['sku']??'');
+            if($sku==='' && !empty($item['product_sku']))$sku=(string)$item['product_sku'];
             $view['items'][]=['id'=>$item['id'],'product_id'=>$item['product_id'],'description'=>$item['description'],
-                'sku'=>$item['sku'],'unit'=>$item['unit'],'quantity'=>$qty,'weight_g'=>$unitWeightG,'line_weight_g'=>$lineWeightG,'notes'=>$item['notes'],
+                'sku'=>$sku,'unit'=>$item['unit'],'quantity'=>$qty,'weight_g'=>$unitWeightG,'line_weight_g'=>$lineWeightG,
+                'stock_quantity'=>isset($item['product_stock_quantity'])?(int)$item['product_stock_quantity']:null,
+                'product_active'=>isset($item['product_is_active'])?((int)$item['product_is_active']===1):null,
+                'tax_rate'=>$item['tax_rate']??null,'tax_minor'=>SalesMoney::minor($item['tax_amount']??'0'),
+                'subtotal_minor'=>SalesMoney::minor($item['line_subtotal']??$item['line_total']??'0'),
+                'notes'=>$item['notes'],
                 'form_data'=>json_decode($item['form_data']??'{}',true,32,JSON_THROW_ON_ERROR),
                 'form_answers'=>$saved[$item['id']]??$this->productAnswerRows((string)$item['product_id'],$item['form_data']??'{}'),
                 'unit_price_minor'=>SalesMoney::minor($item['unit_price']),

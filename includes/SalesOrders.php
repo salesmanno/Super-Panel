@@ -11,7 +11,7 @@ trait SalesOrders {
         return $this->q("SELECT * FROM unified_ledger WHERE company_id=? AND module_source='sales' AND order_id=? ORDER BY source_id".($lock?' FOR UPDATE':''),[$this->company,$id])->fetchAll(PDO::FETCH_ASSOC);
     }
     private function orderItems(string $id): array {
-        return $this->q('SELECT i.*, p.weight_g AS product_weight_g
+        return $this->q('SELECT i.*, p.weight_g AS product_weight_g, p.sku AS product_sku, p.stock_quantity AS product_stock_quantity, p.is_active AS product_is_active
             FROM sales_orders_items i
             JOIN sales_orders o ON o.id=i.order_id
             LEFT JOIN sales_products p ON p.id=i.product_id AND p.company_id=o.company_id
@@ -105,11 +105,15 @@ trait SalesOrders {
                 }
                 if(in_array($row['status'],['cancelled','refunded'],true))$status=$row['status'];
             } elseif($row['status']==='pending' && $row['provider_state']==='UNKNOWN')$status='unknown';
+            $parsedListNotes=salesOnlineParsePublicNotes($row['notes']??null);
+            $customerName=$row['customer_name']??$row['guest_name']??'';
+            if($customerName==='' && !empty($parsedListNotes['customer']['name']))$customerName=$parsedListNotes['customer']['name'];
+            $method=$row['method']?:($parsedListNotes['payment_method']??null);
             return ['id'=>$row['id'],'order_number'=>salesShortOrderNumber($row['order_number']),'order_number_full'=>$row['order_number'],'created_at'=>$row['created_at'],'status'=>$row['status'],
-                'channel'=>$row['channel']??'kiosk','customer_name'=>$row['customer_name']??$row['guest_name']??'',
+                'channel'=>$row['channel']??'kiosk','customer_name'=>$customerName,
                 'fulfillment_status'=>$row['fulfillment_status']??'new','tracking_number'=>$row['tracking_number']??'',
                 'shipping_available'=>$ready,
-                'payment_status'=>$status==='completed'?'paid':$status,'payment_method'=>$row['method'],'provider_state'=>$row['provider_state'],
+                'payment_status'=>$status==='completed'?'paid':$status,'payment_method'=>$method,'provider_state'=>$row['provider_state'],
                 'total_minor'=>SalesMoney::minor($row['total']),'subtotal_minor'=>SalesMoney::minor($row['subtotal']),
                 'tax_minor'=>SalesMoney::minor($row['tax_total'])];
         },$rows);
