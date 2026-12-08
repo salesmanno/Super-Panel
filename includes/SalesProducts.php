@@ -134,7 +134,7 @@ trait SalesProducts {
                 'name'=>'','description'=>null,'cost_price'=>'0.00','selling_price'=>'0.00','img_product'=>null,
                 'discount_percent'=>'0.00','discount_starts_at'=>null,'discount_ends_at'=>null,
                 'currency'=>'NOK','tax_class'=>$this->taxRegistered?'standard':'exempt','tax_rate'=>$this->taxRegistered?'25.00':'0.00','item_taxable'=>$this->taxRegistered?1:0,'unit'=>'stk',
-                'reorder_level'=>0,'low_stock_threeshold'=>5,'stock_quantity'=>0,'is_active'=>1,'visibility'=>'kiosk','is_backorder'=>0];
+                'reorder_level'=>0,'low_stock_threeshold'=>5,'stock_quantity'=>0,'is_active'=>1,'visibility'=>'kiosk','is_backorder'=>0,'weight_g'=>100];
             foreach (['name'=>255,'description'=>10000,'img_product'=>500,'unit'=>20] as $field=>$max) {
                 if (array_key_exists($field,$data)) $row[$field]=self::text($data[$field]??'',$max);
             }
@@ -176,6 +176,15 @@ trait SalesProducts {
                 $quantity=SalesMoney::integer($data['stock_quantity']);
                 if($old && $quantity!==(int)$old['stock_quantity'])throw new InvalidArgumentException('Endre lager med egen lagerjustering og begrunnelse');
                 if(!$old)$row['stock_quantity']=$quantity;
+            }
+            if(array_key_exists('weight_g',$data)) {
+                $weightRaw=$data['weight_g'];
+                if($weightRaw===null || (is_string($weightRaw) && trim($weightRaw)===''))
+                    throw new InvalidArgumentException('Vekt i gram må oppgis som et heltall større enn 0');
+                $weight=SalesMoney::integer($weightRaw,1);
+                $row['weight_g']=$weight;
+            } elseif(!$old && array_key_exists('weight_g',$row)) {
+                $row['weight_g']=max(1,(int)$row['weight_g']);
             }
             if(array_key_exists('visibility',$data))$row['visibility']=$data['visibility'];
             if(!in_array($row['visibility'],['kiosk','online','both'],true))throw new InvalidArgumentException('Ugyldig salgskanal');

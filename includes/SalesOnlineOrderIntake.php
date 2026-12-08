@@ -118,13 +118,23 @@ final class SalesOnlineOrderIntake {
                 [$id,$this->company,$number,$this->customerId,$customer['name'],$customer['phone'],'online',$fulfillment,
                     $total===0?'paid':'pending',$source,SalesMoney::decimal($net),SalesMoney::decimal($tax),SalesMoney::decimal($total),'NOK',$notes]);
             $forms=[];$ledger=new UnifiedLedgerService($this->db,$this->company);
+            $storeWeight=salesOrderItemsHasWeightColumn($this->db);
             foreach($snapshots as $s) {
                 $p=$s['product'];$m=$s['money'];$line=$s['line'];$forms[$s['id']]=$s['form_answers'];
-                $this->q('INSERT INTO sales_orders_items(id,order_id,product_id,description,sku,unit,quantity,list_price,discount_percent,
-                    unit_price,tax_rate,tax_amount,line_subtotal,line_total,cost_price,notes,form_data) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                    [$s['id'],$id,$p['id'],$p['name'],$p['sku'],$p['unit'],$line['quantity'],SalesMoney::decimal($m['list_price_minor']),
-                        $m['discount_percent'],SalesMoney::decimal($m['unit_price_minor']),$m['tax_rate'],SalesMoney::decimal($m['tax_minor']),
-                        SalesMoney::decimal($m['subtotal_minor']),SalesMoney::decimal($m['total_minor']),$p['cost_price'],$line['notes'],self::json($s['answers'])]);
+                $unitWeightG=(isset($p['weight_g']) && (int)$p['weight_g']>0)?(int)$p['weight_g']:null;
+                if($storeWeight) {
+                    $this->q('INSERT INTO sales_orders_items(id,order_id,product_id,description,sku,unit,quantity,weight_g,list_price,discount_percent,
+                        unit_price,tax_rate,tax_amount,line_subtotal,line_total,cost_price,notes,form_data) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                        [$s['id'],$id,$p['id'],$p['name'],$p['sku'],$p['unit'],$line['quantity'],$unitWeightG,SalesMoney::decimal($m['list_price_minor']),
+                            $m['discount_percent'],SalesMoney::decimal($m['unit_price_minor']),$m['tax_rate'],SalesMoney::decimal($m['tax_minor']),
+                            SalesMoney::decimal($m['subtotal_minor']),SalesMoney::decimal($m['total_minor']),$p['cost_price'],$line['notes'],self::json($s['answers'])]);
+                } else {
+                    $this->q('INSERT INTO sales_orders_items(id,order_id,product_id,description,sku,unit,quantity,list_price,discount_percent,
+                        unit_price,tax_rate,tax_amount,line_subtotal,line_total,cost_price,notes,form_data) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                        [$s['id'],$id,$p['id'],$p['name'],$p['sku'],$p['unit'],$line['quantity'],SalesMoney::decimal($m['list_price_minor']),
+                            $m['discount_percent'],SalesMoney::decimal($m['unit_price_minor']),$m['tax_rate'],SalesMoney::decimal($m['tax_minor']),
+                            SalesMoney::decimal($m['subtotal_minor']),SalesMoney::decimal($m['total_minor']),$p['cost_price'],$line['notes'],self::json($s['answers'])]);
+                }
                 $logged=$ledger->logTransaction(['order_id'=>$id,'module_source'=>'sales','item_type'=>'product','source_id'=>$s['id'],
                     'item_name'=>$p['name'],'quantity'=>$line['quantity'],'selling_price'=>SalesMoney::decimal($m['total_minor']),
                     'cost_price'=>SalesMoney::decimal(SalesMoney::minor($p['cost_price']??'0')*$line['quantity']),

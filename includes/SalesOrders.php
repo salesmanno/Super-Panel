@@ -11,7 +11,11 @@ trait SalesOrders {
         return $this->q("SELECT * FROM unified_ledger WHERE company_id=? AND module_source='sales' AND order_id=? ORDER BY source_id".($lock?' FOR UPDATE':''),[$this->company,$id])->fetchAll(PDO::FETCH_ASSOC);
     }
     private function orderItems(string $id): array {
-        return $this->q('SELECT i.* FROM sales_orders_items i JOIN sales_orders o ON o.id=i.order_id WHERE o.id=? AND o.company_id=? ORDER BY i.id',[$id,$this->company])->fetchAll(PDO::FETCH_ASSOC);
+        return $this->q('SELECT i.*, p.weight_g AS product_weight_g
+            FROM sales_orders_items i
+            JOIN sales_orders o ON o.id=i.order_id
+            LEFT JOIN sales_products p ON p.id=i.product_id AND p.company_id=o.company_id
+            WHERE o.id=? AND o.company_id=? ORDER BY i.id',[$id,$this->company])->fetchAll(PDO::FETCH_ASSOC);
     }
     private function control(array $ledger): array {
         if(!$ledger)throw new RuntimeException('Ordren mangler regnskapsføring. Avstemming kreves.');
@@ -55,14 +59,20 @@ trait SalesOrders {
             'change_minor'=>$control['change_minor']??null,'total_minor'=>SalesMoney::minor($row['total']),
             'subtotal_minor'=>SalesMoney::minor($row['subtotal']),'tax_minor'=>SalesMoney::minor($row['tax_total']),'items'=>[]];
         if(!$safe)$view['warning']='Ordren mangler fullstendig regnskapsføring. Avstemming kreves.';
+        $totalWeightG=0;
         foreach($items as $item) {
+            $unitWeightG=(isset($item['weight_g']) && (int)$item['weight_g']>0)?(int)$item['weight_g']:((isset($item['product_weight_g']) && (int)$item['product_weight_g']>0)?(int)$item['product_weight_g']:null);
+            $qty=(int)$item['quantity'];
+            $lineWeightG=$unitWeightG!==null?$unitWeightG*$qty:null;
+            if($lineWeightG!==null)$totalWeightG+=$lineWeightG;
             $view['items'][]=['id'=>$item['id'],'product_id'=>$item['product_id'],'description'=>$item['description'],'sku'=>$item['sku'],
-                'quantity'=>(int)$item['quantity'],'notes'=>$item['notes'],'form_data'=>json_decode($item['form_data']??'{}',true,32,JSON_THROW_ON_ERROR),
+                'quantity'=>$qty,'weight_g'=>$unitWeightG,'line_weight_g'=>$lineWeightG,'notes'=>$item['notes'],'form_data'=>json_decode($item['form_data']??'{}',true,32,JSON_THROW_ON_ERROR),
                 'form_answers'=>$this->productAnswerRows((string)$item['product_id'],$item['form_data']??'{}'),
                 'unit_price_minor'=>SalesMoney::minor($item['unit_price']),'list_price_minor'=>SalesMoney::minor($item['list_price']),
                 'discount_percent'=>$item['discount_percent'],'tax_rate'=>$item['tax_rate'],'tax_minor'=>SalesMoney::minor($item['tax_amount']),
                 'subtotal_minor'=>SalesMoney::minor($item['line_subtotal']),'total_minor'=>SalesMoney::minor($item['line_total'])];
         }
+        $view['total_weight_g']=$totalWeightG>0?$totalWeightG:null;
         $view['register_document']=!empty($control['register_binding'])?$this->registerStore()->orderDocument($id):null;
         if($row['status']==='refunded')$view['payment_status']='refunded';
         return $view+$this->receiptEmailCapability();
@@ -166,14 +176,23 @@ trait SalesOrders {
                 'expires_at'=>$method==='vipps'?time()+80:null,
                 'received_minor'=>$received,'change_minor'=>$received===null?null:$received-$total];
             $ledger=new UnifiedLedgerService($this->db,$this->company);
+            $storeWeight=salesOrderItemsHasWeightColumn($this->db);
             foreach($snapshots as $snapshot) {
                 $p=$snapshot['product'];$m=$snapshot['money'];$lineId=$snapshot['id'];
                 $cost=SalesMoney::minor($p['cost_price']??'0');
                 if($cost*$snapshot['quantity']>SalesMoney::MAX)throw new InvalidArgumentException('Kostbeløpet overstiger regnskapsgrensen');
-                $this->q('INSERT INTO sales_orders_items(id,order_id,product_id,description,sku,unit,quantity,list_price,discount_percent,unit_price,tax_rate,tax_amount,line_subtotal,line_total,cost_price,notes,form_data) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                    [$lineId,$id,$p['id'],$p['name'],$p['sku'],$p['unit'],$snapshot['quantity'],SalesMoney::decimal($m['list_price_minor']),
-                        $m['discount_percent'],SalesMoney::decimal($m['unit_price_minor']),$m['tax_rate'],SalesMoney::decimal($m['tax_minor']),
-                        SalesMoney::decimal($m['subtotal_minor']),SalesMoney::decimal($m['total_minor']),SalesMoney::decimal($cost),$snapshot['notes'],self::json($snapshot['answers'])]);
+                $unitWeightG=(isset($p['weight_g']) && (int)$p['weight_g']>0)?(int)$p['weight_g']:null;
+                if($storeWeight) {
+                    $this->q('INSERT INTO sales_orders_items(id,order_id,product_id,description,sku,unit,quantity,weight_g,list_price,discount_percent,unit_price,tax_rate,tax_amount,line_subtotal,line_total,cost_price,notes,form_data) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                        [$lineId,$id,$p['id'],$p['name'],$p['sku'],$p['unit'],$snapshot['quantity'],$unitWeightG,SalesMoney::decimal($m['list_price_minor']),
+                            $m['discount_percent'],SalesMoney::decimal($m['unit_price_minor']),$m['tax_rate'],SalesMoney::decimal($m['tax_minor']),
+                            SalesMoney::decimal($m['subtotal_minor']),SalesMoney::decimal($m['total_minor']),SalesMoney::decimal($cost),$snapshot['notes'],self::json($snapshot['answers'])]);
+                } else {
+                    $this->q('INSERT INTO sales_orders_items(id,order_id,product_id,description,sku,unit,quantity,list_price,discount_percent,unit_price,tax_rate,tax_amount,line_subtotal,line_total,cost_price,notes,form_data) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                        [$lineId,$id,$p['id'],$p['name'],$p['sku'],$p['unit'],$snapshot['quantity'],SalesMoney::decimal($m['list_price_minor']),
+                            $m['discount_percent'],SalesMoney::decimal($m['unit_price_minor']),$m['tax_rate'],SalesMoney::decimal($m['tax_minor']),
+                            SalesMoney::decimal($m['subtotal_minor']),SalesMoney::decimal($m['total_minor']),SalesMoney::decimal($cost),$snapshot['notes'],self::json($snapshot['answers'])]);
+                }
                 $result=$ledger->logTransaction(['order_id'=>$id,'module_source'=>'sales','item_type'=>'product','source_id'=>$lineId,
                     'item_name'=>$p['name'],'quantity'=>$snapshot['quantity'],'selling_price'=>SalesMoney::decimal($m['total_minor']),
                     'cost_price'=>SalesMoney::decimal($cost*$snapshot['quantity']),'payment_method'=>$method,

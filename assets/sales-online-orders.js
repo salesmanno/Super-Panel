@@ -4,6 +4,29 @@
   if (!host) return;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = minor => new Intl.NumberFormat('nb-NO', {style:'currency', currency:'NOK'}).format((Number(minor) || 0) / 100);
+  const formatWeight = grams => {
+    const n = Math.round(Number(grams) || 0);
+    if (n <= 0) return '';
+    if (n < 1000) return `${n} g`;
+    if (n % 1000 === 0) return `${n / 1000} kg`;
+    return `${new Intl.NumberFormat('nb-NO', {maximumFractionDigits: 2}).format(n / 1000)} kg`;
+  };
+  const itemUnitWeightG = item => {
+    const n = Math.round(Number(item?.weight_g) || 0);
+    return n > 0 ? n : 0;
+  };
+  const itemLineWeightG = item => {
+    const direct = Math.round(Number(item?.line_weight_g) || 0);
+    if (direct > 0) return direct;
+    const unit = itemUnitWeightG(item);
+    const qty = Math.max(1, Math.round(Number(item?.quantity) || 1));
+    return unit > 0 ? unit * qty : 0;
+  };
+  const orderTotalWeightG = order => {
+    const direct = Math.round(Number(order?.total_weight_g) || 0);
+    if (direct > 0) return direct;
+    return (order?.items || []).reduce((sum, item) => sum + itemLineWeightG(item), 0);
+  };
   const shortOrderNo = value => {
     const raw = String(value ?? '').trim();
     const match = raw.match(/^([A-Z0-9]+-[A-Z0-9]+-)([A-Za-z0-9]{6,})$/);
@@ -204,7 +227,14 @@
       ${warning}
       ${notesText?`<section class="sales-online-order-notes"><strong>Ordrenotat</strong><p>${esc(notesText)}</p></section>`:''}
       <div class="sales-online-detail-grid">${customerBlock(order)}<section class="sales-online-section sales-online-items"><div class="sales-online-section-heading"><span>02</span><h3>Bestilte varer</h3></div>
-        ${(order.items||[]).map(item=>`<article class="sales-online-item"><div class="sales-online-item-top"><div><strong>${esc(item.description||'Vare')}</strong><small>${esc(item.quantity)} ${esc(item.unit||'stk.')} · ${esc(money(item.unit_price_minor))} per enhet</small>${item.notes?`<small class="sales-online-item-note">Notat: ${esc(item.notes)}</small>`:''}</div><strong>${esc(money(item.total_minor))}</strong></div>${itemAnswers(item)}</article>`).join('')||'<p class="sales-online-muted">Ingen varelinjer registrert.</p>'}
+        ${(order.items||[]).map(item=>{
+          const lineW = itemLineWeightG(item);
+          const unitW = itemUnitWeightG(item);
+          const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
+          const weightInfo = lineW > 0 ? ` · Vekt: ${qty > 1 && unitW > 0 ? `${formatWeight(lineW)} (${formatWeight(unitW)}/stk.)` : formatWeight(lineW)}` : '';
+          return `<article class="sales-online-item"><div class="sales-online-item-top"><div><strong>${esc(item.description||'Vare')}</strong><small>${esc(item.quantity)} ${esc(item.unit||'stk.')} · ${esc(money(item.unit_price_minor))} per enhet${esc(weightInfo)}</small>${item.notes?`<small class="sales-online-item-note">Notat: ${esc(item.notes)}</small>`:''}</div><strong>${esc(money(item.total_minor))}</strong></div>${itemAnswers(item)}</article>`;
+        }).join('')||'<p class="sales-online-muted">Ingen varelinjer registrert.</p>'}
+        ${orderTotalWeightG(order) > 0 ? `<div class="sales-online-total"><span>Total kollivekt</span><strong>${esc(formatWeight(orderTotalWeightG(order)))}</strong></div>` : ''}
         <div class="sales-online-total"><span>Ordresum</span><strong>${esc(money(order.total_minor))}</strong></div></section>${shipping}</div>
     </div>`;
   }
@@ -238,6 +268,7 @@
     const senderName = company.name || company.legal_name || 'Avsender';
     const senderZipCity = [company.address_zip, company.address_city].filter(Boolean).join(' ');
     const totalQty = (order.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const totalWeightText = formatWeight(orderTotalWeightG(order));
     const itemsSummary = (order.items || []).map(item => `${item.quantity} × ${item.description}`).join(', ');
     const logo = company.logo_url ? `<img src="${esc(company.logo_url)}" alt="${esc(senderName)}" class="label-logo">` : '';
     const format = initialFormat === 'label' ? 'label' : 'a4';
@@ -326,12 +357,13 @@
                 <div class="kicker">Forsendelse</div>
                 <p><strong>Dato:</strong> ${esc(date(order.created_at))}</p>
                 <p><strong>Antall varer:</strong> ${esc(totalQty || (order.items||[]).length)}</p>
+                ${totalWeightText?`<p><strong>Total kollivekt:</strong> ${esc(totalWeightText)}</p>`:''}
                 ${order.tracking_number?`<p><strong>Sporing:</strong> ${esc(order.tracking_number)}</p>`:''}
               </div>
             </section>
             <footer class="foot">
               <span><strong>Innhold:</strong> ${esc(itemsSummary || 'Nettordre')}</span>
-              <span><strong>Ref:</strong> ${esc(orderNo)}</span>
+              <span>${totalWeightText?`<strong>Vekt:</strong> ${esc(totalWeightText)} · `:''}<strong>Ref:</strong> ${esc(orderNo)}</span>
             </footer>
           </article>
         </div>
@@ -356,6 +388,7 @@
     const senderZipCity = [company.address_zip, company.address_city].filter(Boolean).join(' ');
     const items = Array.isArray(order.items) ? order.items : [];
     const totalQty = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const totalWeightText = formatWeight(orderTotalWeightG(order));
     const notesText = cleanNotes(order.notes);
     const logo = company.logo_url ? `<img src="${esc(company.logo_url)}" alt="${esc(senderName)}" class="slip-logo">` : '';
     const rows = items.map((item, idx) => {
@@ -363,6 +396,12 @@
       const extraMarkup = extras.length
         ? `<div class="item-meta">${extras.map(a => `<span><strong>${esc(a.label||a.field_name||'Detalj')}:</strong> ${esc(a.display_value??a.value??'')}</span>`).join('')}</div>`
         : '';
+      const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
+      const unitW = itemUnitWeightG(item);
+      const lineW = itemLineWeightG(item);
+      const weightCell = lineW > 0
+        ? `<strong>${esc(formatWeight(lineW))}</strong>${qty > 1 && unitW > 0 ? `<div class="item-weight-sub">${esc(formatWeight(unitW))}/stk.</div>` : ''}`
+        : '–';
       return `<tr>
         <td class="col-check"><span class="box" aria-hidden="true"></span></td>
         <td class="col-pos">${idx + 1}</td>
@@ -374,6 +413,7 @@
         </td>
         <td class="col-qty"><strong>${esc(item.quantity ?? 1)}</strong></td>
         <td class="col-unit">${esc(item.unit || 'stk.')}</td>
+        <td class="col-weight">${weightCell}</td>
       </tr>`;
     }).join('');
     return `<!doctype html><html lang="nb"><head><meta charset="utf-8"><title>Innholdsskriv ${esc(orderNo)}</title><style>
@@ -402,9 +442,11 @@
       tbody td{padding:11px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top}
       .col-check{width:46px;text-align:center}
       .col-pos{width:36px;color:#64748b}
-      .col-qty{width:76px;text-align:right;font-size:14px}
-      .col-unit{width:74px;color:#475569}
-      thead th.col-qty{text-align:right}
+      .col-qty{width:70px;text-align:right;font-size:14px}
+      .col-unit{width:68px;color:#475569}
+      .col-weight{width:104px;text-align:right;white-space:nowrap}
+      thead th.col-qty,thead th.col-weight{text-align:right}
+      .item-weight-sub{font-size:11px;color:#64748b;margin-top:2px}
       .box{display:inline-block;width:16px;height:16px;border:1.5px solid #334155;border-radius:3px;vertical-align:middle}
       .item-title{font-weight:700;font-size:14px;color:#0f172a}
       .item-sku,.item-note{font-size:12px;color:#475569;margin-top:3px}
@@ -463,16 +505,18 @@
             <p><strong>Leveringsmåte:</strong> ${esc(fulfillmentLabel(order.fulfillment_type))}</p>
             ${order.tracking_number?`<p><strong>Sporingsnummer:</strong> ${esc(order.tracking_number)}</p>`:''}
             <p><strong>Totalt antall varer:</strong> ${esc(totalQty || items.length)}</p>
+            ${totalWeightText?`<p><strong>Total kollivekt:</strong> ${esc(totalWeightText)}</p>`:''}
           </div>
         </section>
         <h2 class="section-title">Innhold i kolliet</h2>
         <table>
-          <thead><tr><th class="col-check">Pakket</th><th class="col-pos">#</th><th>Vare</th><th class="col-qty">Antall</th><th class="col-unit">Enhet</th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="5">Ingen varelinjer registrert.</td></tr>'}</tbody>
+          <thead><tr><th class="col-check">Pakket</th><th class="col-pos">#</th><th>Vare</th><th class="col-qty">Antall</th><th class="col-unit">Enhet</th><th class="col-weight">Vekt</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6">Ingen varelinjer registrert.</td></tr>'}</tbody>
         </table>
         <div class="summary">
           <span><strong>Antall varelinjer:</strong> ${esc(items.length)}</span>
           <span><strong>Totalt antall i kolliet:</strong> ${esc(totalQty || items.length)}</span>
+          ${totalWeightText?`<span><strong>Total kollivekt:</strong> ${esc(totalWeightText)}</span>`:''}
         </div>
         ${notesText?`<section class="order-note"><strong>Ordrenotat</strong>${esc(notesText)}</section>`:''}
         <section class="signoff">
@@ -681,5 +725,5 @@
   document.addEventListener('input',event=>{
     if(event.target?.id==='sales-online-tracking')state.trackingDraft=event.target.value;
   });
-  window.SalesOnlineOrders = {render,showDetail,isBusy:()=>state.shipping||state.savingDetails||state.savingPayment,shortOrderNo,fulfillmentLabel,buildShippingLabelHtml,buildPackingSlipHtml};
+  window.SalesOnlineOrders = {render,showDetail,isBusy:()=>state.shipping||state.savingDetails||state.savingPayment,shortOrderNo,fulfillmentLabel,formatWeight,buildShippingLabelHtml,buildPackingSlipHtml};
 })();

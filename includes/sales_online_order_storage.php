@@ -9,6 +9,25 @@ function salesShortOrderNumber(?string $number): string {
     if(preg_match('/^([A-Z0-9]+-[A-Z0-9]+-)([A-Za-z0-9]{6,})$/',$raw,$m))return $m[1].substr($m[2],0,5);
     return $raw;
 }
+function salesFormatWeightGrams(?int $grams): string {
+    if($grams===null || $grams<=0)return '';
+    if($grams<1000)return $grams.' g';
+    $kg=$grams/1000;
+    if($grams%1000===0)return (string)($grams/1000).' kg';
+    return rtrim(rtrim(number_format($kg,2,',',''),'0'),',').' kg';
+}
+function salesOrderItemsHasWeightColumn(PDO $db): bool {
+    static $cache=[];
+    $key=spl_object_id($db);
+    if(array_key_exists($key,$cache))return $cache[$key];
+    try {
+        $db->query('SELECT weight_g FROM sales_orders_items LIMIT 0')->closeCursor();
+        return $cache[$key]=true;
+    } catch(PDOException $e) {
+        if((int)($e->errorInfo[1]??0)===1054 || ($e->errorInfo[0]??'')==='42S22')return $cache[$key]=false;
+        throw $e;
+    }
+}
 function salesOnlineParsePublicNotes(?string $notes): array {
     $raw=trim((string)$notes);
     $empty=['is_machine'=>false,'display_notes'=>$raw,'payment_method'=>null,'fulfillment_type'=>null,'customer'=>[]];

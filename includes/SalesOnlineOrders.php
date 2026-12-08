@@ -44,14 +44,20 @@ trait SalesOnlineOrders {
             'warning'=>!$ready?'Installer sql/sales_online_orders.sql for å behandle forsendelser.':
                 ($payment==='unknown'?'Betalingen er ikke avstemt. Registrering av forsendelse bekrefter ikke betaling.':null),'items'=>[]];
         $view+=salesOnlineCustomer($this->db,$this->company,$row,$details);
+        $totalWeightG=0;
         foreach($items as $item) {
+            $unitWeightG=(isset($item['weight_g']) && (int)$item['weight_g']>0)?(int)$item['weight_g']:((isset($item['product_weight_g']) && (int)$item['product_weight_g']>0)?(int)$item['product_weight_g']:null);
+            $qty=(int)$item['quantity'];
+            $lineWeightG=$unitWeightG!==null?$unitWeightG*$qty:null;
+            if($lineWeightG!==null)$totalWeightG+=$lineWeightG;
             $view['items'][]=['id'=>$item['id'],'product_id'=>$item['product_id'],'description'=>$item['description'],
-                'sku'=>$item['sku'],'unit'=>$item['unit'],'quantity'=>$item['quantity'],'notes'=>$item['notes'],
+                'sku'=>$item['sku'],'unit'=>$item['unit'],'quantity'=>$qty,'weight_g'=>$unitWeightG,'line_weight_g'=>$lineWeightG,'notes'=>$item['notes'],
                 'form_data'=>json_decode($item['form_data']??'{}',true,32,JSON_THROW_ON_ERROR),
                 'form_answers'=>$saved[$item['id']]??$this->productAnswerRows((string)$item['product_id'],$item['form_data']??'{}'),
                 'unit_price_minor'=>SalesMoney::minor($item['unit_price']),
                 'total_minor'=>SalesMoney::minor($item['line_total'])];
         }
+        $view['total_weight_g']=$totalWeightG>0?$totalWeightG:null;
         return $view;
     }
     public function shipOnlineOrder(array $data): array {
