@@ -116,12 +116,30 @@
       ${state.editingDetails ? editForm : `<dl class="sales-online-facts">${facts.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')||'<div><dt>Kontaktinfo</dt><dd>Ikke tilgjengelig</dd></div>'}</dl><small class="sales-online-source">${source==='snapshot'?'Opplysninger lagret ved bestilling':source==='profile'?'Kundeprofil':'Gjesteordre'}</small>`}
       <div class="sales-online-customer-actions">
         <button type="button" class="btn btn-sm btn-outline-secondary" data-online-print-label><i class="bi bi-printer" aria-hidden="true"></i> Skriv ut fraktlapp</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-online-print-packing-slip><i class="bi bi-card-checklist" aria-hidden="true"></i> Skriv ut innholdsskriv</button>
         ${!state.editingDetails ? `<button type="button" class="btn btn-sm btn-outline-primary" data-online-edit-toggle ${state.shipping||state.savingPayment?'disabled':''}><i class="bi bi-pencil" aria-hidden="true"></i> Endre ordredetaljer</button>` : ''}
       </div>
     </section>`;
   }
+  const duplicateCheckoutFields = new Set([
+    'first_name','last_name','full_name','name','email','phone','company_name',
+    'address_street','address_zip','address_city','address_country',
+    'fulfillment_type','shipping_method','delivery_method',
+    'fornavn','etternavn','navn','e-post','epost','telefon','bedriftsnavn',
+    'gateadresse','adresse','postnummer','poststed','land','leveringsmåte'
+  ]);
+  function productAnswers(item) {
+    const raw = Array.isArray(item.form_answers) ? item.form_answers : Object.entries(item.form_data || {}).map(([label,value])=>({label,value}));
+    return raw.filter(answer => {
+      const key = String(answer.field_name || '').trim().toLowerCase();
+      const label = String(answer.label || '').trim().toLowerCase();
+      if (duplicateCheckoutFields.has(key) || duplicateCheckoutFields.has(label)) return false;
+      const val = answer.display_value ?? answer.value ?? '';
+      return String(val).trim() !== '';
+    });
+  }
   function itemAnswers(item) {
-    const answers = Array.isArray(item.form_answers) ? item.form_answers : Object.entries(item.form_data || {}).map(([label,value])=>({label,value}));
+    const answers = productAnswers(item);
     if (!answers.length) return '';
     return `<dl class="sales-online-answers">${answers.map(answer=>`<div><dt>${esc(answer.label||answer.field_name||'Svar')}</dt><dd>${esc(answer.display_value??answer.value??'–')}</dd></div>`).join('')}</dl>`;
   }
@@ -211,7 +229,7 @@
     const busy = state.shipping || state.savingDetails || state.savingPayment;
     open(`Nettordre ${orderNo}`,detailMarkup(order),{kind:'online-order',kicker:'Salgsordre',footer:`<button type="button" class="btn btn-outline-secondary" data-close-dialog ${busy?'disabled':''}>Lukk</button>${canEditShipping?`<button id="sales-online-ship-submit" type="submit" form="sales-online-ship-form" class="btn btn-primary" ${busy||state.revisionStale?'disabled':''}>${state.shipping?'Lagrer…':order.fulfillment_status==='shipped'?'Oppdater sending':'Merk som sendt'}</button>`:''}`});
   }
-  function buildShippingLabelHtml(order) {
+  function buildShippingLabelHtml(order, initialFormat = 'a4') {
     const company = order.company || {};
     const customer = order.customer || {};
     const orderNo = shortOrderNo(order.order_number || '') || 'ORDRE';
@@ -222,14 +240,24 @@
     const totalQty = (order.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
     const itemsSummary = (order.items || []).map(item => `${item.quantity} × ${item.description}`).join(', ');
     const logo = company.logo_url ? `<img src="${esc(company.logo_url)}" alt="${esc(senderName)}" class="label-logo">` : '';
-    return `<!doctype html><html lang="nb"><head><meta charset="utf-8"><title>Fraktlapp ${esc(orderNo)}</title><style>
-      @page{size:A5 portrait;margin:10mm}
+    const format = initialFormat === 'label' ? 'label' : 'a4';
+    return `<!doctype html><html lang="nb"><head><meta charset="utf-8"><title>Fraktlapp ${esc(orderNo)}</title>
+    <style id="page-size-style">${format==='a4'?'@page{size:A4 portrait;margin:12mm}':'@page{size:A5 portrait;margin:10mm}'}</style>
+    <style>
       *{box-sizing:border-box}
       body{margin:0;padding:18px;font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827;background:#f3f4f6}
-      .toolbar{display:flex;justify-content:flex-end;gap:8px;max-width:540px;margin:0 auto 12px}
-      .toolbar button{padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font:600 13px/1 inherit;cursor:pointer}
+      .toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:720px;margin:0 auto 14px}
+      .toolbar-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      .toolbar button{padding:8px 13px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font:600 13px/1 inherit;cursor:pointer}
+      .toolbar button.is-active{background:#0f172a;border-color:#0f172a;color:#fff}
       .toolbar button.primary{background:#176c69;border-color:#176c69;color:#fff}
-      .label{max-width:540px;margin:0 auto;background:#fff;border:2px solid #111827;border-radius:8px;overflow:hidden}
+      .sheet{max-width:720px;margin:0 auto;background:#fff;padding:18px;border-radius:10px;box-shadow:0 4px 18px rgba(15,23,42,.08)}
+      body.format-label .sheet{max-width:560px;padding:0;background:transparent;box-shadow:none}
+      .cut-guide{border:1.5px dashed #94a3b8;padding:12px;border-radius:8px}
+      body.format-label .cut-guide{border:0;padding:0}
+      .cut-hint{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;text-align:center;margin:0 0 8px}
+      body.format-label .cut-hint{display:none}
+      .label{width:100%;background:#fff;border:2px solid #111827;border-radius:8px;overflow:hidden}
       .head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 18px;border-bottom:2px solid #111827;background:#f8fafc}
       .brand{display:flex;align-items:center;gap:12px;min-width:0}
       .label-logo{max-height:44px;max-width:120px;object-fit:contain}
@@ -239,63 +267,227 @@
       .order-box small{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;font-weight:700}
       .order-box strong{display:block;font-size:16px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em;margin-top:2px}
       .badge{display:inline-block;margin-top:5px;padding:3px 8px;border:1px solid #111827;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-      .recipient{padding:22px 18px;border-bottom:1.5px dashed #94a3b8}
+      .recipient{padding:24px 18px;border-bottom:1.5px dashed #94a3b8}
       .kicker{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#475569;margin-bottom:6px}
-      .recipient-name{font-size:22px;font-weight:800;line-height:1.2;margin:0 0 6px}
+      .recipient-name{font-size:23px;font-weight:800;line-height:1.2;margin:0 0 6px}
       .recipient-line{font-size:16px;line-height:1.45;margin:0}
       .recipient-contact{margin-top:10px;font-size:12px;color:#334155;display:flex;flex-wrap:wrap;gap:6px 16px}
       .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px 18px;border-bottom:1px solid #cbd5e1;font-size:12px}
       .grid p{margin:2px 0;line-height:1.4}
       .foot{padding:12px 18px;background:#f8fafc;font-size:11px;color:#334155;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
       .foot strong{color:#0f172a}
-      @media print{body{padding:0;background:#fff}.toolbar{display:none}.label{max-width:none;border-radius:0}}
-    </style></head><body>
-      <div class="toolbar"><button type="button" onclick="window.close()">Lukk</button><button type="button" class="primary" onclick="window.print()">Skriv ut</button></div>
-      <article class="label">
-        <header class="head">
-          <div class="brand">${logo}<div><div class="sender-title">${esc(senderName)}</div>${company.org_number?`<div class="sender-sub">Org.nr. ${esc(company.org_number)}</div>`:''}</div></div>
-          <div class="order-box"><small>Ordrenummer</small><strong>${esc(orderNo)}</strong><span class="badge">${esc(fulfillmentLabel(order.fulfillment_type))}</span></div>
-        </header>
-        <section class="recipient">
-          <div class="kicker">Mottaker</div>
-          <p class="recipient-name">${esc(recipientName)}</p>
-          ${customer.address_street?`<p class="recipient-line">${esc(customer.address_street)}</p>`:''}
-          ${recipientZipCity?`<p class="recipient-line"><strong>${esc(recipientZipCity)}</strong></p>`:''}
-          ${customer.address_country?`<p class="recipient-line">${esc(customer.address_country)}</p>`:''}
-          <div class="recipient-contact">
-            ${customer.phone?`<span>Tlf: ${esc(customer.phone)}</span>`:''}
-            ${customer.email?`<span>E-post: ${esc(customer.email)}</span>`:''}
-          </div>
-        </section>
-        <section class="grid">
-          <div>
-            <div class="kicker">Avsender</div>
-            <p><strong>${esc(senderName)}</strong></p>
-            ${company.address_street?`<p>${esc(company.address_street)}</p>`:''}
-            ${senderZipCity?`<p>${esc(senderZipCity)}</p>`:''}
-            ${company.contact_phone?`<p>Tlf: ${esc(company.contact_phone)}</p>`:''}
-            ${company.contact_email?`<p>${esc(company.contact_email)}</p>`:''}
-          </div>
-          <div>
-            <div class="kicker">Forsendelse</div>
-            <p><strong>Dato:</strong> ${esc(date(order.created_at))}</p>
-            <p><strong>Antall varer:</strong> ${esc(totalQty || (order.items||[]).length)}</p>
-            ${order.tracking_number?`<p><strong>Sporing:</strong> ${esc(order.tracking_number)}</p>`:''}
-          </div>
-        </section>
-        <footer class="foot">
-          <span><strong>Innhold:</strong> ${esc(itemsSummary || 'Nettordre')}</span>
-          <span><strong>Ref:</strong> ${esc(orderNo)}</span>
-        </footer>
-      </article>
-      <script>window.addEventListener('load',()=>{setTimeout(()=>window.print(),150);});<\/script>
+      @media print{
+        body{padding:0;background:#fff}
+        .toolbar{display:none}
+        .sheet{max-width:none;padding:0;box-shadow:none;border-radius:0}
+        body.format-a4 .cut-guide{max-width:176mm;margin:0 auto;padding:8mm;border:1px dashed #94a3b8;border-radius:0}
+        body.format-label .label{border-radius:0}
+      }
+    </style></head><body class="format-${format}">
+      <div class="toolbar">
+        <div class="toolbar-group" role="group" aria-label="Utskriftsformat">
+          <button type="button" data-fmt="a4" class="${format==='a4'?'is-active':''}" onclick="setFormat('a4')">A4-ark</button>
+          <button type="button" data-fmt="label" class="${format==='label'?'is-active':''}" onclick="setFormat('label')">Etikett (A5)</button>
+        </div>
+        <div class="toolbar-group">
+          <button type="button" onclick="window.close()">Lukk</button>
+          <button type="button" class="primary" onclick="window.print()">Skriv ut</button>
+        </div>
+      </div>
+      <div class="sheet">
+        <div class="cut-guide">
+          <p class="cut-hint">A4-utskrift · Klipp eller brett langs den stiplede linjen</p>
+          <article class="label">
+            <header class="head">
+              <div class="brand">${logo}<div><div class="sender-title">${esc(senderName)}</div>${company.org_number?`<div class="sender-sub">Org.nr. ${esc(company.org_number)}</div>`:''}</div></div>
+              <div class="order-box"><small>Ordrenummer</small><strong>${esc(orderNo)}</strong><span class="badge">${esc(fulfillmentLabel(order.fulfillment_type))}</span></div>
+            </header>
+            <section class="recipient">
+              <div class="kicker">Mottaker</div>
+              <p class="recipient-name">${esc(recipientName)}</p>
+              ${customer.address_street?`<p class="recipient-line">${esc(customer.address_street)}</p>`:''}
+              ${recipientZipCity?`<p class="recipient-line"><strong>${esc(recipientZipCity)}</strong></p>`:''}
+              ${customer.address_country?`<p class="recipient-line">${esc(customer.address_country)}</p>`:''}
+              <div class="recipient-contact">
+                ${customer.phone?`<span>Tlf: ${esc(customer.phone)}</span>`:''}
+                ${customer.email?`<span>E-post: ${esc(customer.email)}</span>`:''}
+              </div>
+            </section>
+            <section class="grid">
+              <div>
+                <div class="kicker">Avsender</div>
+                <p><strong>${esc(senderName)}</strong></p>
+                ${company.address_street?`<p>${esc(company.address_street)}</p>`:''}
+                ${senderZipCity?`<p>${esc(senderZipCity)}</p>`:''}
+                ${company.contact_phone?`<p>Tlf: ${esc(company.contact_phone)}</p>`:''}
+                ${company.contact_email?`<p>${esc(company.contact_email)}</p>`:''}
+              </div>
+              <div>
+                <div class="kicker">Forsendelse</div>
+                <p><strong>Dato:</strong> ${esc(date(order.created_at))}</p>
+                <p><strong>Antall varer:</strong> ${esc(totalQty || (order.items||[]).length)}</p>
+                ${order.tracking_number?`<p><strong>Sporing:</strong> ${esc(order.tracking_number)}</p>`:''}
+              </div>
+            </section>
+            <footer class="foot">
+              <span><strong>Innhold:</strong> ${esc(itemsSummary || 'Nettordre')}</span>
+              <span><strong>Ref:</strong> ${esc(orderNo)}</span>
+            </footer>
+          </article>
+        </div>
+      </div>
+      <script>
+        function setFormat(fmt) {
+          var isA4 = fmt !== 'label';
+          document.body.className = isA4 ? 'format-a4' : 'format-label';
+          document.getElementById('page-size-style').textContent = isA4 ? '@page{size:A4 portrait;margin:12mm}' : '@page{size:A5 portrait;margin:10mm}';
+          document.querySelectorAll('[data-fmt]').forEach(function(btn){ btn.classList.toggle('is-active', btn.dataset.fmt === (isA4 ? 'a4' : 'label')); });
+        }
+      <\/script>
     </body></html>`;
   }
-  function printShippingLabel() {
-    const order = state.detail;
-    if (!order) return;
-    const html = buildShippingLabelHtml(order);
-    const popup = window.open('', '_blank', 'width=680,height=780');
+  function buildPackingSlipHtml(order) {
+    const company = order.company || {};
+    const customer = order.customer || {};
+    const orderNo = shortOrderNo(order.order_number || '') || 'ORDRE';
+    const recipientName = customer.name || [customer.first_name, customer.last_name].filter(Boolean).join(' ') || 'Mottaker';
+    const recipientZipCity = [customer.address_zip, customer.address_city].filter(Boolean).join(' ');
+    const senderName = company.name || company.legal_name || 'Avsender';
+    const senderZipCity = [company.address_zip, company.address_city].filter(Boolean).join(' ');
+    const items = Array.isArray(order.items) ? order.items : [];
+    const totalQty = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const notesText = cleanNotes(order.notes);
+    const logo = company.logo_url ? `<img src="${esc(company.logo_url)}" alt="${esc(senderName)}" class="slip-logo">` : '';
+    const rows = items.map((item, idx) => {
+      const extras = productAnswers(item);
+      const extraMarkup = extras.length
+        ? `<div class="item-meta">${extras.map(a => `<span><strong>${esc(a.label||a.field_name||'Detalj')}:</strong> ${esc(a.display_value??a.value??'')}</span>`).join('')}</div>`
+        : '';
+      return `<tr>
+        <td class="col-check"><span class="box" aria-hidden="true"></span></td>
+        <td class="col-pos">${idx + 1}</td>
+        <td class="col-item">
+          <div class="item-title">${esc(item.description || 'Vare')}</div>
+          ${item.sku ? `<div class="item-sku">Varenummer: ${esc(item.sku)}</div>` : ''}
+          ${item.notes ? `<div class="item-note">Notat: ${esc(item.notes)}</div>` : ''}
+          ${extraMarkup}
+        </td>
+        <td class="col-qty"><strong>${esc(item.quantity ?? 1)}</strong></td>
+        <td class="col-unit">${esc(item.unit || 'stk.')}</td>
+      </tr>`;
+    }).join('');
+    return `<!doctype html><html lang="nb"><head><meta charset="utf-8"><title>Innholdsskriv ${esc(orderNo)}</title><style>
+      @page{size:A4 portrait;margin:14mm}
+      *{box-sizing:border-box}
+      body{margin:0;padding:20px;font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827;background:#f3f4f6}
+      .toolbar{display:flex;justify-content:flex-end;gap:8px;max-width:794px;margin:0 auto 14px}
+      .toolbar button{padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font:600 13px/1 inherit;cursor:pointer}
+      .toolbar button.primary{background:#176c69;border-color:#176c69;color:#fff}
+      .page{max-width:794px;margin:0 auto;background:#fff;padding:28px 32px;border-radius:10px;box-shadow:0 4px 18px rgba(15,23,42,.08)}
+      .head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding-bottom:18px;border-bottom:2px solid #0f172a}
+      .brand{display:flex;align-items:flex-start;gap:14px}
+      .slip-logo{max-height:52px;max-width:140px;object-fit:contain}
+      .brand h1{margin:0;font-size:18px;font-weight:800;line-height:1.2}
+      .brand p{margin:3px 0 0;font-size:12px;color:#475569;line-height:1.45}
+      .doc-meta{text-align:right;flex:none}
+      .doc-title{font-size:20px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#0f172a;margin:0}
+      .doc-sub{font-size:11px;color:#64748b;margin:2px 0 8px}
+      .doc-order{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;font-weight:700;padding:4px 10px;border:1.5px solid #0f172a;border-radius:6px;display:inline-block}
+      .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px}
+      .kicker{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#64748b;margin:0 0 6px}
+      .info-grid p{margin:2px 0;line-height:1.45}
+      .section-title{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin:20px 0 10px;color:#0f172a}
+      table{width:100%;border-collapse:collapse;font-size:13px}
+      thead th{text-align:left;padding:9px 10px;background:#0f172a;color:#fff;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+      tbody td{padding:11px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+      .col-check{width:46px;text-align:center}
+      .col-pos{width:36px;color:#64748b}
+      .col-qty{width:76px;text-align:right;font-size:14px}
+      .col-unit{width:74px;color:#475569}
+      thead th.col-qty{text-align:right}
+      .box{display:inline-block;width:16px;height:16px;border:1.5px solid #334155;border-radius:3px;vertical-align:middle}
+      .item-title{font-weight:700;font-size:14px;color:#0f172a}
+      .item-sku,.item-note{font-size:12px;color:#475569;margin-top:3px}
+      .item-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:5px;font-size:12px;color:#334155}
+      .summary{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-top:0;font-size:13px}
+      .order-note{margin-top:16px;padding:12px 14px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px}
+      .order-note strong{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#475569;margin-bottom:4px}
+      .signoff{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px;padding-top:16px;border-top:1px dashed #94a3b8;font-size:12px;color:#475569}
+      .signoff-line{margin-top:22px;border-bottom:1px solid #64748b}
+      .foot{margin-top:22px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+      @media print{
+        body{padding:0;background:#fff}
+        .toolbar{display:none}
+        .page{max-width:none;padding:0;box-shadow:none;border-radius:0}
+      }
+    </style></head><body>
+      <div class="toolbar">
+        <button type="button" onclick="window.close()">Lukk</button>
+        <button type="button" class="primary" onclick="window.print()">Skriv ut (A4)</button>
+      </div>
+      <main class="page">
+        <header class="head">
+          <div class="brand">
+            ${logo}
+            <div>
+              <h1>${esc(senderName)}</h1>
+              <p>
+                ${company.address_street?`${esc(company.address_street)}<br>`:''}
+                ${senderZipCity?`${esc(senderZipCity)}<br>`:''}
+                ${company.org_number?`Org.nr. ${esc(company.org_number)}`:''}
+                ${company.contact_phone?` · Tlf: ${esc(company.contact_phone)}`:''}
+                ${company.contact_email?` · ${esc(company.contact_email)}`:''}
+              </p>
+            </div>
+          </div>
+          <div class="doc-meta">
+            <p class="doc-title">Innholdsskriv</p>
+            <p class="doc-sub">Pakkseddel / vedlegg i kolli</p>
+            <div class="doc-order">${esc(orderNo)}</div>
+          </div>
+        </header>
+        <section class="info-grid">
+          <div>
+            <p class="kicker">Mottaker</p>
+            <p><strong>${esc(recipientName)}</strong></p>
+            ${customer.address_street?`<p>${esc(customer.address_street)}</p>`:''}
+            ${recipientZipCity?`<p>${esc(recipientZipCity)}</p>`:''}
+            ${customer.address_country?`<p>${esc(customer.address_country)}</p>`:''}
+            ${customer.phone?`<p>Tlf: ${esc(customer.phone)}</p>`:''}
+            ${customer.email?`<p>E-post: ${esc(customer.email)}</p>`:''}
+          </div>
+          <div>
+            <p class="kicker">Ordre og kolli</p>
+            <p><strong>Ordrenummer:</strong> ${esc(orderNo)}</p>
+            <p><strong>Bestillingsdato:</strong> ${esc(date(order.created_at))}</p>
+            <p><strong>Leveringsmåte:</strong> ${esc(fulfillmentLabel(order.fulfillment_type))}</p>
+            ${order.tracking_number?`<p><strong>Sporingsnummer:</strong> ${esc(order.tracking_number)}</p>`:''}
+            <p><strong>Totalt antall varer:</strong> ${esc(totalQty || items.length)}</p>
+          </div>
+        </section>
+        <h2 class="section-title">Innhold i kolliet</h2>
+        <table>
+          <thead><tr><th class="col-check">Pakket</th><th class="col-pos">#</th><th>Vare</th><th class="col-qty">Antall</th><th class="col-unit">Enhet</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="5">Ingen varelinjer registrert.</td></tr>'}</tbody>
+        </table>
+        <div class="summary">
+          <span><strong>Antall varelinjer:</strong> ${esc(items.length)}</span>
+          <span><strong>Totalt antall i kolliet:</strong> ${esc(totalQty || items.length)}</span>
+        </div>
+        ${notesText?`<section class="order-note"><strong>Ordrenotat</strong>${esc(notesText)}</section>`:''}
+        <section class="signoff">
+          <div>Pakket og kontrollert av<div class="signoff-line"></div></div>
+          <div>Dato / kolli nr.<div class="signoff-line"></div></div>
+        </section>
+        <footer class="foot">
+          <span>Takk for bestillingen! Kontroller innholdet mot listen over ved mottak.</span>
+          <span>${esc(senderName)}${company.contact_email?` · ${esc(company.contact_email)}`:''}</span>
+        </footer>
+      </main>
+    </body></html>`;
+  }
+  function openPrintableDocument(html, features = 'width=860,height=900') {
+    const popup = window.open('', '_blank', features);
     if (popup) {
       popup.document.open();
       popup.document.write(html);
@@ -312,6 +504,14 @@
       try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch {}
       setTimeout(() => iframe.remove(), 1500);
     }, 200);
+  }
+  function printShippingLabel() {
+    if (!state.detail) return;
+    openPrintableDocument(buildShippingLabelHtml(state.detail, 'a4'), 'width=820,height=860');
+  }
+  function printPackingSlip() {
+    if (!state.detail) return;
+    openPrintableDocument(buildPackingSlipHtml(state.detail), 'width=880,height=920');
   }
   async function saveDetails(form) {
     const order = state.detail;
@@ -449,6 +649,7 @@
     const reload = event.target.closest('[data-online-reload]');
     if (reload) {reloadOrder(reload);return;}
     if (event.target.closest('[data-online-print-label]')) {printShippingLabel();return;}
+    if (event.target.closest('[data-online-print-packing-slip]')) {printPackingSlip();return;}
     if (event.target.closest('[data-online-edit-toggle]') && state.detail) {
       state.editingDetails = true; state.detailsError = ''; showDetail(state.detail); return;
     }
@@ -480,5 +681,5 @@
   document.addEventListener('input',event=>{
     if(event.target?.id==='sales-online-tracking')state.trackingDraft=event.target.value;
   });
-  window.SalesOnlineOrders = {render,showDetail,isBusy:()=>state.shipping||state.savingDetails||state.savingPayment,shortOrderNo,fulfillmentLabel,buildShippingLabelHtml};
+  window.SalesOnlineOrders = {render,showDetail,isBusy:()=>state.shipping||state.savingDetails||state.savingPayment,shortOrderNo,fulfillmentLabel,buildShippingLabelHtml,buildPackingSlipHtml};
 })();
