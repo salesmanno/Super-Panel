@@ -142,6 +142,17 @@
             showCreationSurface(surface);
         }
     }
+    window.PortalOpenSalesOrder = async function openSalesOrderFromPortal(orderId) {
+        if (!orderId || !canOpen('sales')) return false;
+        if (!openWorkspace('sales')) return false;
+        const txTab = document.querySelector('a[href="#sales-transactions"],[data-bs-target="#sales-transactions"]');
+        if (txTab && window.bootstrap?.Tab) window.bootstrap.Tab.getOrCreateInstance(txTab).show();
+        if (typeof window.SalesAdminShowOrder === 'function') {
+            await window.SalesAdminShowOrder(String(orderId));
+            return true;
+        }
+        return false;
+    };
     async function editSalesProduct(id) {
         const ready = () => window.SalesOnline?.snapshot().ready;
         if (!ready()) {

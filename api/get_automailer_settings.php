@@ -27,30 +27,33 @@ try {
     $companyId = $_SESSION['company_id'];
     $adminId = $_SESSION['tenant_admin_id'];
     
-    $stmt = $db->prepare("
-        SELECT 
-            automail_events_confirm,
-            automail_events_reminder_3d,
-            automail_events_thankyou,
-            automail_sales_order,
-            automail_membership_welcome,
-            automail_membership_renewal,
-            automail_membership_expired,
-            automail_membership_reminder,
-            automail_reservation_confirm,
-            automail_reservation_reminder,
-            rental_confirm,
-            automail_rental_confirm,
-            automail_rental_return
-        FROM email_configs 
-        WHERE company_id = ? 
-        LIMIT 1
-    ");
+    $stmt = $db->prepare("SELECT * FROM email_configs WHERE company_id = ? LIMIT 1");
     $stmt->execute([$companyId]);
-    $settings = $stmt->fetch(PDO::FETCH_ASSOC);
-    
-    if (!$settings) {
-        $settings = [];
+    $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $allowedKeys = [
+        'automail_events_confirm',
+        'automail_events_reminder_3d',
+        'automail_events_thankyou',
+        'automail_sales_order',
+        'automail_parcel_sent',
+        'automail_services_confirm',
+        'automail_membership_welcome',
+        'automail_membership_renewal',
+        'automail_membership_expired',
+        'automail_membership_reminder',
+        'automail_reservation_confirm',
+        'automail_reservation_reminder',
+        'rental_confirm',
+        'automail_rental_confirm',
+        'automail_rental_return'
+    ];
+    $settings = [];
+    foreach ($allowedKeys as $key) {
+        if (array_key_exists($key, $row)) {
+            $settings[$key] = $row[$key];
+        } else {
+            $settings[$key] = 0;
+        }
     }
     
     $stmt = $db->prepare("

@@ -71,6 +71,7 @@
 .sales-online-summary-row {display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.24rem 0;color:#4a666a;font-size:.75rem}
 .sales-online-summary-row span:last-child {font-variant-numeric:tabular-nums;font-weight:600;color:#21464c;text-align:right}
 .sales-online-summary-box .sales-online-total {margin-top:.35rem;padding-top:.55rem;border-top:1px solid #d6e4e0}
+.sales-online-vat-exempt-note {display:block;margin-top:.12rem;color:#748783;font-size:.69rem;text-align:right}
 .sales-customer-profile-top {display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.85rem}
 .sales-customer-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-bottom:.9rem}
 .sales-customer-kpis>div {padding:.65rem .75rem;border:1px solid #dce8e4;border-radius:9px;background:#f6faf9}

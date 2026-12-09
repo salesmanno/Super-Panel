@@ -156,7 +156,8 @@ trait SalesOnlineOrders {
     }
     public function shipOnlineOrder(array $data): array {
         $id=self::text($data['order_id']??'',36);
-        $this->transaction(function()use($data,$id) {
+        $transitionedToShipped=false;
+        $this->transaction(function()use($data,$id,&$transitionedToShipped) {
             if(!salesOnlineStorageReady($this->db))throw new DomainException('Installer sql/sales_online_orders.sql før forsendelser behandles.');
             $row=$this->orderRow($id,true);
             if($row['channel']!=='online')throw new InvalidArgumentException('Bare nettordrer kan behandles som forsendelse.');
@@ -176,7 +177,8 @@ trait SalesOnlineOrders {
             $freighter=trim($freighter);
             $details=salesOnlineDetails($this->db,$this->company,$id,true);
             $currentFreighter=trim((string)($row['freighter']??''));
-            if(($details['fulfillment_status']??'')==='shipped' && ($details['tracking_number']??'')===$tracking && (!$hasFreighterCol || $currentFreighter===$freighter))return;
+            $wasShipped=($details['fulfillment_status']??'')==='shipped';
+            if($wasShipped && ($details['tracking_number']??'')===$tracking && (!$hasFreighterCol || $currentFreighter===$freighter))return;
             $expected=$data['expected_revision']??null;
             if(!is_string($expected) || !hash_equals(salesOnlineShippingRevision($row,$details,$payment),$expected))
                 throw new SalesConflict('Ordren er endret. Last inn siste versjon før du bekrefter forsendelsen.');
@@ -198,8 +200,77 @@ trait SalesOnlineOrders {
                 [$tracking?:null,$this->admin,$this->actor['name'],$this->company,$id]);
             tenantAuditChange($this->db,$this->company,'sales','update','sales_orders',$id,$row['order_number'],
                 $before,['fulfillment_status'=>'shipped','tracking_number'=>$tracking?:null,'freighter'=>$freighter?:null],[],$this->actor);
+            if(!$wasShipped)$transitionedToShipped=true;
         });
-        return ['order'=>$this->orderView($id)];
+        $extra=[];
+        if($transitionedToShipped) {
+            $extra=$this->maybeQueueAutomailParcelSent($id);
+        }
+        return ['order'=>$this->orderView($id)]+$extra;
+    }
+    private function onlineShippingTemplateVariables(array $view,string $note=''): array {
+        $company=$view['company']??[];
+        $companyName=$company['name']?:($company['legal_name']?:'Bedriften');
+        $orderNo=salesShortOrderNumber($view['order_number_full']??$view['order_number']??'');
+        $customerName=$view['customer']['name']??trim(($view['customer']['first_name']??'').' '.($view['customer']['last_name']??''));
+        $freighter=trim((string)($view['freighter']??''));
+        $tracking=trim((string)($view['tracking_number']??''));
+        $shippedAt=$view['shipped_at']?(new DateTimeImmutable($view['shipped_at']))->format('d.m.Y H:i'):date('d.m.Y H:i');
+        $escape=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+        $money=static fn($minor)=>number_format(((int)$minor)/100,2,',',' ').' kr';
+        $rowsHtml='';
+        foreach($view['items'] as $item) {
+            $skuLine=!empty($item['sku'])?' <span style="color:#64748b;font-size:12px">('.$escape($item['sku']).')</span>':'';
+            $weightText=!empty($item['line_weight_g'])?' · '.salesFormatWeightGrams((int)$item['line_weight_g']):'';
+            $rowsHtml.='<tr><td style="padding:8px 6px;border-bottom:1px solid #e2e8f0">'.$escape($item['description']).$skuLine.'</td>'
+                .'<td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:center">'.(int)$item['quantity'].' '.$escape($item['unit']??'stk.').$escape($weightText).'</td>'
+                .'<td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:right">'.$money($item['total_minor']).'</td></tr>';
+        }
+        $itemsTable='<table style="width:100%;border-collapse:collapse;margin:12px 0"><thead><tr><th align="left" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Vare</th><th style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Antall</th><th align="right" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Sum</th></tr></thead><tbody>'.$rowsHtml.'</tbody></table>';
+        $totalWeightText=!empty($view['total_weight_g'])?salesFormatWeightGrams((int)$view['total_weight_g']):'';
+        return [
+            'company_name'=>$escape($companyName),
+            'customer_name'=>$escape($customerName?:'kunde'),
+            'first_name'=>$escape($view['customer']['first_name']??$customerName?:'kunde'),
+            'order_number'=>$escape($orderNo),
+            'shipped_at'=>$escape($shippedAt),
+            'freighter'=>$escape($freighter?:'Egen utsending'),
+            'tracking_number'=>$escape($tracking?:'Ikke oppgitt'),
+            'total_weight'=>$escape($totalWeightText),
+            'total_amount'=>$money($view['total_minor']),
+            'message'=>$escape($note),
+            'items_table'=>$itemsTable,
+            'items'=>$itemsTable,
+        ];
+    }
+    private function maybeQueueAutomailParcelSent(string $orderId): array {
+        try {
+            $cfg=$this->q('SELECT * FROM email_configs WHERE company_id=? LIMIT 1',[$this->company])->fetch(PDO::FETCH_ASSOC);
+        } catch(PDOException $e) {
+            return [];
+        }
+        if(!$cfg || (int)($cfg['automail_parcel_sent']??0)!==1)return [];
+        $view=$this->orderView($orderId);
+        $to=trim((string)($view['customer']['email']??''));
+        if(!filter_var($to,FILTER_VALIDATE_EMAIL)) {
+            return ['parcel_sent_email_queued'=>false,'parcel_sent_email_warning'=>'Automail for sendt pakke er aktivert, men kunden mangler gyldig e-postadresse.'];
+        }
+        $template=$this->q("SELECT id FROM email_templates WHERE company_id=? AND template_key='sales_parcel_sent' AND is_active=1 LIMIT 1",[$this->company])->fetch(PDO::FETCH_ASSOC);
+        if(!$template) {
+            return ['parcel_sent_email_queued'=>false,'parcel_sent_email_warning'=>'Automail for sendt pakke er aktivert, men aktiv e-postmal «sales_parcel_sent» mangler.'];
+        }
+        $mailer=new EmailService($this->db,$this->company);
+        $sent=$mailer->send([
+            'template'=>'sales_parcel_sent',
+            'to'=>$to,
+            'module_source'=>'sales_shipping',
+            'source_id'=>$orderId,
+            'data'=>$this->onlineShippingTemplateVariables($view),
+        ]);
+        if(empty($sent['success'])) {
+            return ['parcel_sent_email_queued'=>false,'parcel_sent_email_warning'=>'Kunne ikke legge automatisk sendingsvarsel i e-postkøen: '.($sent['message']??'E-postoppsettet kunne ikke brukes')];
+        }
+        return ['parcel_sent_email_queued'=>true,'parcel_sent_email_message'=>'Automatisk sendingsvarsel (sales_parcel_sent) ble lagt i e-postkøen til '.$to];
     }
     public function sendOnlineShippingReceipt(array $data): array {
         $id=self::text($data['order_id']??'',36);
@@ -227,37 +298,18 @@ trait SalesOnlineOrders {
             $shippedAt=$view['shipped_at']?(new DateTimeImmutable($view['shipped_at']))->format('d.m.Y H:i'):date('d.m.Y H:i');
             $escape=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
             $money=static fn($minor)=>number_format(((int)$minor)/100,2,',',' ').' kr';
-            $rowsHtml='';
-            foreach($view['items'] as $item) {
-                $skuLine=!empty($item['sku'])?' <span style="color:#64748b;font-size:12px">('.$escape($item['sku']).')</span>':'';
-                $weightText=!empty($item['line_weight_g'])?' · '.salesFormatWeightGrams((int)$item['line_weight_g']):'';
-                $rowsHtml.='<tr><td style="padding:8px 6px;border-bottom:1px solid #e2e8f0">'.$escape($item['description']).$skuLine.'</td>'
-                    .'<td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:center">'.(int)$item['quantity'].' '.$escape($item['unit']??'stk.').$escape($weightText).'</td>'
-                    .'<td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:right">'.$money($item['total_minor']).'</td></tr>';
-            }
-            $itemsTable='<table style="width:100%;border-collapse:collapse;margin:12px 0"><thead><tr><th align="left" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Vare</th><th style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Antall</th><th align="right" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Sum</th></tr></thead><tbody>'.$rowsHtml.'</tbody></table>';
+            $templateVars=$this->onlineShippingTemplateVariables($view,$note);
+            $itemsTable=$templateVars['items_table'];
             $totalWeightText=!empty($view['total_weight_g'])?salesFormatWeightGrams((int)$view['total_weight_g']):'';
-            $template=$this->q("SELECT id FROM email_templates WHERE company_id=? AND template_key='sales_shipping_confirmation' AND is_active=1 LIMIT 1",[$this->company])->fetch(PDO::FETCH_ASSOC);
+            $template=$this->q("SELECT id FROM email_templates WHERE company_id=? AND template_key='sales_parcel_sent' AND is_active=1 LIMIT 1",[$this->company])->fetch(PDO::FETCH_ASSOC);
             if($template) {
                 $mailer=new EmailService($this->db,$this->company);
                 $sent=$mailer->send([
-                    'template'=>'sales_shipping_confirmation',
+                    'template'=>'sales_parcel_sent',
                     'to'=>$to,
                     'module_source'=>'sales_shipping',
                     'source_id'=>$id,
-                    'data'=>[
-                        'company_name'=>$escape($companyName),
-                        'customer_name'=>$escape($customerName?:'kunde'),
-                        'order_number'=>$escape($orderNo),
-                        'shipped_at'=>$escape($shippedAt),
-                        'freighter'=>$escape($freighter?:'Egen utsending'),
-                        'tracking_number'=>$escape($tracking?:'Ikke oppgitt'),
-                        'total_weight'=>$escape($totalWeightText),
-                        'total_amount'=>$money($view['total_minor']),
-                        'message'=>$escape($note),
-                        'items_table'=>$itemsTable,
-                        'items'=>$itemsTable,
-                    ],
+                    'data'=>$templateVars,
                 ]);
                 if(empty($sent['success']))throw new RuntimeException('Utsendingskvittering ble ikke lagt i kø: '.($sent['message']??'E-postoppsettet kunne ikke brukes'));
                 $queueId=$sent['queue_id'];

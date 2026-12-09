@@ -1350,6 +1350,8 @@ const wmColToTemplate = {
     automail_events_reminder_3d:  'event_confirmation',
     automail_events_thankyou:     'event_confirmation',
     automail_sales_order:         'sales_receipt',
+    automail_parcel_sent:         'sales_parcel_sent',
+    automail_services_confirm:    'service_booking_confirmation',
     automail_membership_welcome:  'membership_confirmation',
     automail_membership_renewal:  'membership_renewal',
     automail_membership_expired:  'membership_expired',
@@ -1396,16 +1398,18 @@ async function loadAutomailerSettings() {
                 {col:'automail_membership_expired',  label:'Utløpsvarsling'},
                 {col:'automail_membership_reminder', label:'Fornyelsespurring'}
             ]},
-            {key:'reservations', label:'Reservasjoner', icon:'calendar-check', checks:[
+            {key:'reservations', altKeys:['reservation','services'], label:'Reservasjoner / Tjenester', icon:'calendar-check', checks:[
                 {col:'automail_reservation_confirm',  label:'Bekreftelse ved reservasjon'},
-                {col:'automail_reservation_reminder', label:'Påminnelse før reservasjon'}
+                {col:'automail_reservation_reminder', label:'Påminnelse før reservasjon'},
+                {col:'automail_services_confirm',     label:'Bekreftelse ved timebestilling (Services)'}
             ]},
             {key:'sales',        label:'Salg',          icon:'cart',        checks:[
-                {col:'automail_sales_order', label:'Ordrebekreftelse ved kjøp'}
+                {col:'automail_sales_order', label:'Ordrebekreftelse ved kjøp'},
+                {col:'automail_parcel_sent', label:'Varsel når pakke er sendt'}
             ]}
         ];
 
-        const filtered = moduleConfig.filter(m => modules.includes(m.key));
+        const filtered = moduleConfig.filter(m => modules.includes(m.key) || (m.altKeys && m.altKeys.some(k => modules.includes(k))));
 
         if (!filtered.length) {
             contentEl.innerHTML = '<div class="text-muted small py-1">Ingen aktive moduler er koblet til denne brukeren. Moduler tildeles under administrasjon.</div>';
@@ -1495,11 +1499,14 @@ async function wmLoadTemplates() {
 function wmTemplateKeyLabel(key) {
     const map = {
         sale_receipt: 'Salgskvittering',
+        sales_receipt: 'Salgskvittering',
+        sales_parcel_sent: 'Salg – pakke sendt',
         event_confirmation: 'Arrangement – bekreftelse',
         membership_confirmation: 'Medlemskap – bekreftelse',
         rental_confirmation: 'Utleie – bekreftelse',
         rental_checkin: 'Utleie – innsjekk',
         service_booking_confirmation: 'Tjeneste – bekreftelse',
+        services_response: 'Tjeneste – svar på forespørsel',
         reservation_confirmation: 'Reservasjon – bekreftelse'
     };
     return map[key] || key;

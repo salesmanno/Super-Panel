@@ -213,36 +213,66 @@ window.TenantNotifications = (() => {
         card.append(top,node('h3',row.customer_name));
         const facts=node('dl',undefined,'rn-facts');
         const fact=(label,value)=>{const pair=node('div');pair.append(node('dt',label),node('dd',value||'Ikke oppgitt'));facts.append(pair);};
-        fact('Bestilt',dateText(row.created_at,true));
-        fact('Status',statuses[row.status]||'Registrert');
-        if(row.source_type==='service_booking'){
-            fact('Utføres av',row.staff_name||'Ikke tildelt');
-            fact('Avtalt time',`${dateText(row.booking_date)} · ${timeText(row.start_time)}–${timeText(row.end_time)}`);
-            if(row.show_address)fact('Kundens adresse',row.address);
-        }
-        if(['rental_request','rental_contract'].includes(row.source_type)){
-            fact('Fra',`${dateText(row.start_date)} kl. ${timeText(row.start_time)}`);
-            fact('Til',`${dateText(row.end_date)} kl. ${timeText(row.end_time)}`);
-        }
-        if(['event_registration','event_ticket'].includes(row.source_type)){
-            fact('Billettpris',money(row.ticket_price));
-            fact('Å betale',money(row.amount_due));
-        }
-        if(['membership','membership_renewal'].includes(row.source_type))fact('Medlemspris',money(row.amount));
+        const openSalesOrder = async orderId => {
+            if (!orderId) return;
+            view.dialog.close();
+            if (typeof window.PortalOpenSalesOrder === 'function') {
+                await window.PortalOpenSalesOrder(orderId);
+                return;
+            }
+            const salesTab = document.querySelector('[data-bs-target="#tab-sales"], a[href="#tab-sales"]');
+            if (salesTab && window.bootstrap?.Tab) window.bootstrap.Tab.getOrCreateInstance(salesTab).show();
+            const txTab = document.querySelector('a[href="#sales-transactions"],[data-bs-target="#sales-transactions"]');
+            if (txTab && window.bootstrap?.Tab) window.bootstrap.Tab.getOrCreateInstance(txTab).show();
+            if (typeof window.SalesAdminShowOrder === 'function') {
+                await window.SalesAdminShowOrder(String(orderId));
+            }
+        };
         if(row.source_type==='sales_order'){
-            fact('Adresse',row.address);
-            if(row.order_number)fact('Ordre',row.order_number);
-            fact('Denne varelinjen',money(row.amount));
-        }
-        if(row.payment_group){
-            if(!view.paymentGroups.has(row.payment_group))view.paymentGroups.set(row.payment_group,view.paymentGroups.size+1);
-            fact('Betalingskobling',`Bestilling ${view.paymentGroups.get(row.payment_group)} · samme nummer betyr felles betaling`);
+            fact('Bestilt',dateText(row.created_at,true));
+            if(row.order_number){
+                const pair=node('div');
+                pair.append(node('dt','Ordre'));
+                const dd=node('dd');
+                if(row.order_id){
+                    const link=node('button',row.order_number,'rn-order-link');
+                    link.type='button';
+                    link.style.cssText='padding:0;border:0;background:transparent;color:#176c69;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer';
+                    link.addEventListener('click',()=>openSalesOrder(row.order_id));
+                    dd.append(link);
+                }else dd.textContent=row.order_number;
+                pair.append(dd);
+                facts.append(pair);
+            }
+            fact('Ordresum',money(row.order_total ?? row.amount));
+            fact('Levering',`${row.fulfillment_status==='shipped'?'Sendt':'Ikke sendt'}${row.freighter?` · ${row.freighter}`:''}${row.address?` · ${row.address}`:''}`);
+        } else {
+            fact('Bestilt',dateText(row.created_at,true));
+            fact('Status',statuses[row.status]||'Registrert');
+            if(row.source_type==='service_booking'){
+                fact('Utføres av',row.staff_name||'Ikke tildelt');
+                fact('Avtalt time',`${dateText(row.booking_date)} · ${timeText(row.start_time)}–${timeText(row.end_time)}`);
+                if(row.show_address)fact('Kundens adresse',row.address);
+            }
+            if(['rental_request','rental_contract'].includes(row.source_type)){
+                fact('Fra',`${dateText(row.start_date)} kl. ${timeText(row.start_time)}`);
+                fact('Til',`${dateText(row.end_date)} kl. ${timeText(row.end_time)}`);
+            }
+            if(['event_registration','event_ticket'].includes(row.source_type)){
+                fact('Billettpris',money(row.ticket_price));
+                fact('Å betale',money(row.amount_due));
+            }
+            if(['membership','membership_renewal'].includes(row.source_type))fact('Medlemspris',money(row.amount));
+            if(row.payment_group){
+                if(!view.paymentGroups.has(row.payment_group))view.paymentGroups.set(row.payment_group,view.paymentGroups.size+1);
+                fact('Betalingskobling',`Bestilling ${view.paymentGroups.get(row.payment_group)} · samme nummer betyr felles betaling`);
+            }
         }
         card.append(facts);
         if(row.source_type==='sales_order'&&Array.isArray(row.order_items)){
             const list=node('ul',undefined,'rn-order-items');
             for(const item of row.order_items)list.append(node('li',`${item.name} × ${Number(item.quantity).toLocaleString('nb-NO')} · ${money(item.amount)}`));
-            card.append(node('h4','Ordreinnhold'),list);
+            card.append(node('h4','Varer'),list);
         }
         const contact=node('div',undefined,'rn-contact');
         for(const [label,value,scheme] of [['E-post',row.email,'mailto:'],['Telefon',row.phone,'tel:']]){
@@ -254,8 +284,13 @@ window.TenantNotifications = (() => {
             contact.append(pair);
         }
         card.append(contact);
-        if(Number(row.quantity)>1)card.append(node('p',`${Number(row.quantity)} personer / enheter`,'rn-date'));
-        if(row.can_decide){
+        if(row.source_type!=='sales_order' && Number(row.quantity)>1)card.append(node('p',`${Number(row.quantity)} personer / enheter`,'rn-date'));
+        if(row.source_type==='sales_order' && row.order_id){
+            const actions=node('div',undefined,'rn-actions');
+            const openBtn=button('Åpne salgsordre','rn-approve',()=>openSalesOrder(row.order_id));
+            actions.append(openBtn);
+            card.append(actions);
+        } else if(row.can_decide){
             const actions=node('div',undefined,'rn-actions');
             actions.append(button('Avslå','rn-reject',()=>decide(row,view,'reject')),
                 button('Godkjenn','rn-approve',()=>decide(row,view,'approve')));

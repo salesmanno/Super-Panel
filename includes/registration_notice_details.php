@@ -124,7 +124,11 @@ function tenantNoticeEnrichDetails(PDO $db,string $company,array $rows): array {
             foreach (['email','phone'] as $key) $row[$key]=$customer[$key]??$order['guest_'.$key]??$row[$key];
             $row['created_at']=$order['created_at']??$row['created_at'];
             $row['address']=tenantNoticeAddress($customer);
-            $row['order_number']=$order['order_number']??null;
+            $row['order_id']=$source['order_id']??null;
+            $row['order_number']=salesShortOrderNumber($order['order_number']??'');
+            $row['order_total']=$order['total']??null;
+            $row['fulfillment_status']=$details['fulfillment_status']??'new';
+            $row['freighter']=$order['freighter']??null;
             $row['order_items']=array_map(static fn($item)=>[
                 'name'=>$item['description']??'Vare','quantity'=>$item['quantity'],'amount'=>$item['line_total']
             ],$orderItems[$source['order_id']]??[]);

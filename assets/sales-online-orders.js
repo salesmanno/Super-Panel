@@ -90,6 +90,8 @@
     if (taxMinor > 0) {
       return {
         hasVat: true,
+        showVatRow: true,
+        exemptNote: '',
         subtotalMinor,
         taxMinor,
         vatLineLabel: rateLabel ? `Herav MVA (${rateLabel})` : 'Herav MVA',
@@ -100,20 +102,24 @@
     if (order.tax_registered === false) {
       return {
         hasVat: false,
+        showVatRow: false,
+        exemptNote: 'MVA-fritatt',
         subtotalMinor,
         taxMinor: 0,
-        vatLineLabel: 'MVA',
-        vatLineValue: 'Ikke MVA-registrert (0,00 kr)',
-        totalLabel: 'Ordresum (MVA-unntatt)'
+        vatLineLabel: '',
+        vatLineValue: '',
+        totalLabel: 'Ordresum'
       };
     }
     return {
       hasVat: false,
+      showVatRow: true,
+      exemptNote: '',
       subtotalMinor,
       taxMinor: 0,
       vatLineLabel: 'MVA',
-      vatLineValue: '0,00 kr (0 % / eks. MVA)',
-      totalLabel: 'Ordresum (inkl. 0,00 kr MVA)'
+      vatLineValue: '0,00 kr (0 %)',
+      totalLabel: 'Ordresum'
     };
   }
   function cleanNotes(notes) {
@@ -319,6 +325,7 @@
       </div>
       ${latestLine}
       ${successLine}
+      ${!state.editingShippingReceipt && state.shippingReceiptError?`<p class="sales-online-form-message is-error" role="alert">${esc(state.shippingReceiptError)}</p>`:''}
       ${!state.editingShippingReceipt ? `<div class="sales-online-edit-actions">
         <button type="button" class="btn btn-sm btn-outline-primary" data-online-shipping-receipt-toggle ${state.shipping||state.savingDetails||state.savingPayment?'disabled':''}><i class="bi bi-envelope-check" aria-hidden="true"></i> ${latest?'Send utsendingskvittering på nytt':'Kvitter for utsending (e-post)'}</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-online-print-shipping-receipt><i class="bi bi-receipt" aria-hidden="true"></i> Skriv ut utsendingskvittering</button>
@@ -393,11 +400,12 @@
         }).join('')||'<p class="sales-online-muted">Ingen varelinjer registrert.</p>'}
         <div class="sales-online-summary-box">
           ${vat.hasVat?`<div class="sales-online-summary-row"><span>Delsum eks. MVA</span><span>${esc(money(vat.subtotalMinor))}</span></div>`:''}
-          <div class="sales-online-summary-row"><span>${esc(vat.vatLineLabel)}</span><span>${esc(vat.vatLineValue)}</span></div>
+          ${vat.showVatRow?`<div class="sales-online-summary-row"><span>${esc(vat.vatLineLabel)}</span><span>${esc(vat.vatLineValue)}</span></div>`:''}
           <div class="sales-online-summary-row"><span>Frakt (${esc(shipInfo.carrierText)})</span><span>${esc(shipInfo.priceText)}</span></div>
           <div class="sales-online-summary-row"><span>Betalingsmetode</span><span>${esc(methodLabel)}</span></div>
           ${orderTotalWeightG(order) > 0 ? `<div class="sales-online-summary-row"><span>Total kollivekt</span><span>${esc(formatWeight(orderTotalWeightG(order)))}</span></div>` : ''}
           <div class="sales-online-total"><span>${esc(vat.totalLabel)}</span><strong>${esc(money(order.total_minor))}</strong></div>
+          ${vat.exemptNote?`<small class="sales-online-vat-exempt-note">${esc(vat.exemptNote)}</small>`:''}
         </div></section>${shipping}</div>
     </div>`;
   }
@@ -850,8 +858,9 @@
         </table>
         <div class="totals">
           ${vat.hasVat?`<div><span>Delsum eks. MVA</span><span>${esc(money(vat.subtotalMinor))}</span></div>`:''}
-          <div><span>${esc(vat.vatLineLabel)}</span><span>${esc(vat.vatLineValue)}</span></div>
+          ${vat.showVatRow?`<div><span>${esc(vat.vatLineLabel)}</span><span>${esc(vat.vatLineValue)}</span></div>`:''}
           <div class="grand"><span>${esc(vat.totalLabel)}</span><span>${esc(money(order.total_minor))}</span></div>
+          ${vat.exemptNote?`<div style="justify-content:flex-end;font-size:11px;color:#64748b">${esc(vat.exemptNote)}</div>`:''}
         </div>
         <footer class="foot">
           <span>Bekreftelse på at varene i ordre ${esc(orderNo)} er sendt.</span>
@@ -994,6 +1003,13 @@
       state.freighterDraft = String(state.detail.freighter||state.detail.shipping_carrier||'');
       state.revisionStale = false;
       state.shipping = false;
+      if (result.parcel_sent_email_message) {
+        state.shippingReceiptSuccess = result.parcel_sent_email_message;
+        state.shippingReceiptError = '';
+      } else if (result.parcel_sent_email_warning) {
+        state.shippingReceiptSuccess = '';
+        state.shippingReceiptError = result.parcel_sent_email_warning;
+      }
       showDetail(state.detail);
       if (window.SalesOnlineOrdersRefresh) await window.SalesOnlineOrdersRefresh();
     } catch (error) {

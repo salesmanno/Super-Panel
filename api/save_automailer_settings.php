@@ -38,6 +38,8 @@ try {
         'automail_events_reminder_3d',
         'automail_events_thankyou',
         'automail_sales_order',
+        'automail_parcel_sent',
+        'automail_services_confirm',
         'automail_membership_welcome',
         'automail_membership_renewal',
         'automail_membership_expired',
@@ -48,12 +50,19 @@ try {
         'automail_rental_confirm',
         'automail_rental_return'
     ];
+    $existingCols = [];
+    try {
+        $colRows = $db->query("SHOW COLUMNS FROM email_configs")->fetchAll(PDO::FETCH_COLUMN);
+        $existingCols = array_flip($colRows ?: []);
+    } catch (Throwable $e) {
+        $existingCols = array_flip($allowedColumns);
+    }
     
     $updates = [];
     $params = [];
     
     foreach ($allowedColumns as $col) {
-        if (array_key_exists($col, $data)) {
+        if (array_key_exists($col, $data) && isset($existingCols[$col])) {
             $updates[] = "$col = ?";
             $params[] = $data[$col] === null ? null : ($data[$col] ? 1 : 0);
         }
