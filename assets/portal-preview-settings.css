@@ -18,7 +18,7 @@ html.pwp-overscroll-guard { overscroll-behavior-y:contain; }
 #portal-website-preview[data-header-mode="static"] .pwp-brand { position:sticky;top:0;z-index:1005; }
 #portal-website-preview[data-header-mode="static"] .pwp-site-nav { position:sticky;top:max(62px,var(--pwp-height,80px));z-index:1004; }
 #portal-website-preview .pwp-hero[hidden] { display:none; }
-#portal-website-preview[data-hero-text-custom="true"] .pwp-hero :is(h1,h2,p) { color:var(--pwp-hero-text); }
+#portal-website-preview[data-hero-text-custom="true"] .pwp-hero:not([data-pwp-promotion]) :is(h1,h2,p) { color:var(--pwp-hero-text); }
 .portal-wpreview #portal-website-preview .pwp-about > header { display:flex;align-items:center;justify-content:space-between;gap:16px; }
 .pwp-about-kicker,.pwp-settings-heading small { color:#547496;font:800 9px/1.4 "DM Sans","Segoe UI",sans-serif;letter-spacing:.13em; }
 .portal-wpreview #portal-website-preview .pwp-settings-nav { align-items:stretch;margin-bottom:20px;padding-bottom:12px; }

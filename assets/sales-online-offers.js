@@ -166,7 +166,7 @@
             </header>
             <nav class="soo-site-nav" data-position="${navPosition}" aria-label="Simulert nettmeny"><span>Hjem</span><span>Om klubben</span><span class="is-current">Varetilbud</span></nav>
             <div class="soo-catalog-inner">
-                <div class="soo-catalog-intro"><div><span class="soo-section-label">${esc(name)}</span><h3>Varetilbud</h3><p>Varer fra klubben, presentert i den merkede tjenesten.</p></div><span class="soo-admin-stamp">Administrativ visning</span></div>
+                <div class="soo-catalog-intro"><div><h3>Varetilbud</h3><p>Tilgjengelige varer i nettbutikken.</p></div><span class="soo-admin-stamp">Administrativ visning</span></div>
                 ${visible.length ? `<div class="soo-product-grid">${visible.map(productCard).join('')}</div>` : `<div class="soo-filter-empty"><strong>Ingen nettvarer å vise.</strong><span>${showHidden.checked ? 'Ingen produkter er tilgjengelige.' : 'Vis kassevarer og inaktive varer for å redigere øvrige produkter.'}</span></div>`}
                 <footer class="soo-catalog-foot"><span>Forhåndsvisning for administrator</span><span>${visible.length} ${visible.length === 1 ? 'vare' : 'varer'}</span></footer>
             </div>`;

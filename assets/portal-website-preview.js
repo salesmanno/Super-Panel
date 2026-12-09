@@ -568,16 +568,27 @@
         }
         applyWebsiteAppearance(company);
     }
+    function surfaceInkFor(hex) {
+        const clean = String(hex || '').replace('#', '');
+        const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean.slice(0, 6);
+        if (!/^[\da-f]{6}$/i.test(full)) return '#172d3c';
+        const [r, g, b] = [0, 2, 4].map(i => {
+            const v = parseInt(full.slice(i, i + 2), 16) / 255;
+            return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.36 ? '#ffffff' : '#172d3c';
+    }
     function applyWebsiteAppearance(theme) {
         const color = (value,fallback) => /^#[\da-f]{3,8}$/i.test(value || '') ? value : fallback;
         const size = (value,fallback) => /^\d+(\.\d+)?(px|rem|em|%|vh|vw)$/i.test(value || '') ? value : fallback;
         const positions = {left:'flex-start',center:'center',right:'flex-end'};
+        const bodyBg = color(theme.body_bg_color,'#e0f0fc');
         for (const [property,value] of Object.entries({
             '--pwp-header':color(theme.header_bg_color,'#176b69'), '--pwp-ink':color(theme.header_text_color,'#ffffff'),
             '--pwp-height':size(theme.header_height,'80px'),'--pwp-logo-height':size(theme.logo_height,'50px'),
             '--pwp-title-size':size(theme.company_header_font_size,'20px'),'--pwp-radius':size(theme.border_radius,'16px'),
             '--pwp-font': /^[a-zA-Z0-9 ,'"_-]{1,150}$/.test(theme.font_family || '') ? theme.font_family : 'Inter, sans-serif',
-            '--pwp-body':color(theme.body_bg_color,'#e0f0fc'),'--pwp-primary':color(theme.primary_color,'#315c91'),
+            '--pwp-body':bodyBg,'--pwp-surface-ink':surfaceInkFor(bodyBg),'--pwp-primary':color(theme.primary_color,'#315c91'),
             '--pwp-logo-position':positions[theme.logo_position] || 'center'
         })) root.style.setProperty(property,value);
         root.style.backgroundImage = url(theme.backdrop_image_url) ? `url(${JSON.stringify(url(theme.backdrop_image_url))})` : '';

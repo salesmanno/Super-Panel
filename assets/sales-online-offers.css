@@ -55,18 +55,18 @@
 .soo-site-logo { width: auto; max-width: min(180px, 28vw); max-height: 100%; object-fit: contain; }
 .soo-site-name { font: inherit; font-weight: 750; }
 .soo-site-admin-tag { position: absolute; right: .7rem; bottom: .3rem; color: currentColor; font: 700 .52rem/1 "DM Sans", system-ui, sans-serif; letter-spacing: .08em; opacity: .78; }
-.soo-site-nav { display: flex; justify-content: center; gap: 1.45rem; min-height: 39px; padding: .65rem 1rem .45rem; background: #fbfcfa; color: #657a7b; font: 500 .68rem/1.2 "DM Sans", system-ui, sans-serif; }
+.soo-site-nav { display: flex; justify-content: center; gap: 1.45rem; min-height: 39px; padding: .65rem 1rem .45rem; background: #fbfcfa; color: #364b4e; font: 500 .68rem/1.2 "DM Sans", system-ui, sans-serif; }
 .soo-site-nav[data-position="left"] { justify-content: flex-start; padding-left: clamp(1rem, 8vw, 5rem); }
 .soo-site-nav[data-position="right"] { justify-content: flex-end; padding-right: clamp(1rem, 8vw, 5rem); }
-.soo-site-nav .is-current { border-bottom: 1px solid #416f71; color: #294c50; font-weight: 750; }
+.soo-site-nav .is-current { border-bottom: 1px solid #1d3c42; color: #172e35; font-weight: 750; }
 .soo-catalog-inner { width: 100%; max-width: 1100px; margin-inline: auto; padding: clamp(1rem, 3vw, 2rem); }
 .soo-catalog-intro { display: flex; align-items: end; justify-content: space-between; gap: 1rem; padding: .45rem 0 1.15rem; border-bottom: 1px solid #c4d6d1; }
-.soo-section-label { color: var(--soo-brand, #426b70); font: 800 .62rem/1 "DM Sans", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
-.soo-catalog-intro h3 { margin: .35rem 0 .22rem; color: #294c54; font: 700 clamp(1.7rem, 3vw, 2.3rem)/1 "Instrument Serif", Georgia, serif; }
-.soo-catalog-intro p { margin: 0; color: #61787a; font: .83rem/1.45 "DM Sans", system-ui, sans-serif; }
-.soo-admin-stamp { flex: 0 0 auto; padding: .3rem .55rem; border: 1px solid #c7d9d5; border-radius: 4px; color: #597673; font: 700 .6rem/1.3 "DM Sans", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.soo-section-label { color: #2b4c52; font: 800 .62rem/1 "DM Sans", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.soo-catalog-intro h3 { margin: .35rem 0 .22rem; color: #172e35; font: 700 clamp(1.7rem, 3vw, 2.3rem)/1 "Instrument Serif", Georgia, serif; }
+.soo-catalog-intro p { margin: 0; color: #374e52; font: .83rem/1.45 "DM Sans", system-ui, sans-serif; }
+.soo-admin-stamp { flex: 0 0 auto; padding: .3rem .55rem; border: 1px solid #b5cac6; border-radius: 4px; background: #ffffff; color: #2b4847; font: 700 .6rem/1.3 "DM Sans", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .soo-product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; padding: 1.1rem 0; }
-.soo-product { display: flex; min-width: 0; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid #c5d7d4; border-radius: var(--soo-site-radius, 8px); background: #f7faf7; color: var(--soo-ink); text-align: left; cursor: pointer; transition: transform .17s ease, box-shadow .17s ease, border-color .17s ease; }
+.soo-product { display: flex; min-width: 0; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid #c5d7d4; border-radius: var(--soo-site-radius, 8px); background: #ffffff; color: #172e35; text-align: left; cursor: pointer; transition: transform .17s ease, box-shadow .17s ease, border-color .17s ease; }
 .soo-product:hover { transform: translateY(-2px); border-color: #9ebfbb; box-shadow: 0 9px 19px #24484a15; }
 .soo-product:focus-visible, .soo-workspace button:focus-visible, .soo-workspace input:focus-visible { outline: 3px solid #ba8754; outline-offset: 3px; }
 .soo-product.is-nonpublic { background: #f1f3f1; }
@@ -74,18 +74,18 @@
 .soo-product-image img { width: 100%; height: 100%; object-fit: cover; }
 .soo-image-placeholder { display: grid; width: 46px; height: 46px; place-items: center; border: 1px solid #b4c9c4; border-radius: 50%; }
 .soo-image-placeholder span { display: block; width: 18px; height: 18px; border: 1px solid #7a9b95; transform: rotate(45deg); }
-.soo-image-tag { position: absolute; left: .55rem; bottom: .55rem; padding: .23rem .42rem; border: 1px solid #ffffffa8; border-radius: 3px; background: #f8fbf0e8; color: #47665f; font: 700 .58rem/1.2 "DM Sans", system-ui, sans-serif; }
+.soo-image-tag { position: absolute; left: .55rem; bottom: .55rem; padding: .23rem .42rem; border: 1px solid #d5e0de; border-radius: 3px; background: #ffffffeb; color: #1f3d3a; font: 700 .58rem/1.2 "DM Sans", system-ui, sans-serif; }
 .soo-product-body { display: grid; align-content: start; gap: .3rem; min-height: 154px; padding: .75rem; }
-.soo-product-eyebrow { color: #6b8581; font: 800 .57rem/1.2 "DM Sans", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
-.soo-product-name { color: #294c54; font: 700 1.13rem/1.1 "Instrument Serif", Georgia, serif; overflow-wrap: anywhere; }
-.soo-product-description { display: -webkit-box; overflow: hidden; color: #627978; font: .73rem/1.45 "DM Sans", system-ui, sans-serif; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.soo-product-price { display: flex; align-items: baseline; gap: .45rem; margin-top: auto; padding-top: .35rem; color: #2c6964; font: 700 .82rem/1.2 "DM Sans", system-ui, sans-serif; }
-.soo-product-price s { color: #8b9b96; font-size: .72rem; font-weight: 500; }
-.soo-product-stock, .soo-card-state { color: #728581; font: .63rem/1.35 "DM Sans", system-ui, sans-serif; }
-.soo-card-state { color: #946d42; }
-.soo-filter-empty { display: grid; justify-items: center; gap: .4rem; min-height: 170px; align-content: center; color: #597174; text-align: center; font: .8rem/1.5 "DM Sans", system-ui, sans-serif; }
-.soo-filter-empty strong { color: #355c60; font: 700 1.2rem "Instrument Serif", Georgia, serif; }
-.soo-catalog-foot { display: flex; justify-content: space-between; gap: .6rem; padding-top: .65rem; border-top: 1px solid #c4d6d1; color: #78908a; font: .62rem/1.4 "DM Sans", system-ui, sans-serif; }
+.soo-product-eyebrow { color: #365250; font: 800 .57rem/1.2 "DM Sans", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.soo-product-name { color: #172e35; font: 700 1.13rem/1.1 "Instrument Serif", Georgia, serif; overflow-wrap: anywhere; }
+.soo-product-description { display: -webkit-box; overflow: hidden; color: #374d4e; font: .73rem/1.45 "DM Sans", system-ui, sans-serif; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.soo-product-price { display: flex; align-items: baseline; gap: .45rem; margin-top: auto; padding-top: .35rem; color: #194d49; font: 700 .82rem/1.2 "DM Sans", system-ui, sans-serif; }
+.soo-product-price s { color: #546662; font-size: .72rem; font-weight: 500; }
+.soo-product-stock, .soo-card-state { color: #3d524f; font: .63rem/1.35 "DM Sans", system-ui, sans-serif; }
+.soo-card-state { color: #7a4f1f; }
+.soo-filter-empty { display: grid; justify-items: center; gap: .4rem; min-height: 170px; align-content: center; color: #354c50; text-align: center; font: .8rem/1.5 "DM Sans", system-ui, sans-serif; }
+.soo-filter-empty strong { color: #172e35; font: 700 1.2rem "Instrument Serif", Georgia, serif; }
+.soo-catalog-foot { display: flex; justify-content: space-between; gap: .6rem; padding-top: .65rem; border-top: 1px solid #c4d6d1; color: #364e4c; font: .62rem/1.4 "DM Sans", system-ui, sans-serif; }
 .soo-phone-view { width: 100%; max-width: 390px; margin-inline: auto; }
 .soo-phone-view .soo-product-grid { grid-template-columns: 1fr; }
 .soo-phone-view .soo-catalog-intro { align-items: flex-start; flex-direction: column; }
