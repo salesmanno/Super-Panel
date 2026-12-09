@@ -334,7 +334,7 @@
         }
         if(m.type==='reload-request'&&ready)refresh();
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
-            && ['news','events','rental','membership','sales','reservations','staff','promotional_service'].includes(m.objectType)) {
+            && ['news','events','rental','membership','sales','reservations','staff','staff_create','promotional_service'].includes(m.objectType)) {
             if (m.objectType === 'promotional_service') {
                 await window.PortalPromotion?.open();
                 return;

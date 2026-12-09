@@ -652,6 +652,7 @@
                     person = state.staff.find(row => String(row.id) === String(state.id)) || person;
                 }
                 baseline = signature();
+                if (action === 'create' && person) save.textContent = 'Lagre endringer';
                 status.textContent = state.changed ? 'Lagret.' : 'Ingen endringer.';
                 if (action === 'deactivate') remove.remove();
                 document.dispatchEvent(new CustomEvent('portal:staff-updated'));

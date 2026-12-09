@@ -357,6 +357,9 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select-object',{objectType:'staff',id:'staff-1'});
         await wait(()=>selections.length===staffCount+1);
         check(selections.at(-1).type==='staff'&&selections.at(-1).id==='staff-1','staff selection is routed through validated channel');
+        command('select-object',{objectType:'staff_create',id:'new'});
+        await wait(()=>selections.length===staffCount+2);
+        check(selections.at(-1).type==='staff_create'&&selections.at(-1).id==='new','staff_create selection is routed through validated channel');
         const beforeIgnored=selections.length;
         for(const ignoredType of ['about','company_address']){
             command('select-object',{objectType:ignoredType,id:'company'});

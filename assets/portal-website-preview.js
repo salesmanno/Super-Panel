@@ -752,6 +752,13 @@
                     if (!window.PortalStaff) throw new Error('Ansattvisning er ikke tilgjengelig.');
                     return window.PortalStaff.open(String(id));
                 }
+                if (type === 'staff_create') {
+                    if (!workspace.canLeaveSettings()) return;
+                    const fresh = (() => { try { return JSON.parse(document.getElementById('pwp-data')?.textContent || '{}'); } catch { return data; } })();
+                    if (fresh.is_supervisor !== true) throw new Error('Kun firmaveileder kan legge til nye ansatte.');
+                    if (!window.PortalStaff) throw new Error('Ansattvisning er ikke tilgjengelig.');
+                    return window.PortalStaff.open(null);
+                }
                 if (['about','company_address'].includes(type)) return;
                 // Resolve from the server-backed company catalogue, never trust iframe labels.
                 if (type === 'news') {
