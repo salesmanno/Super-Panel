@@ -24,6 +24,18 @@
     const allowed = key => ['company','staff','website'].includes(key) ? data.can_manage_company === true
         : key === 'email' ? modules.has('email') || modules.has('webmail') : modules.has(key);
     if (!allowed('company')) root.querySelector('#pwp-admin-links [data-pwp-open-setting="company"]')?.remove();
+    function setIslandFaded(faded) {
+        const island = root.querySelector('.pwp-island');
+        if (island) {
+            island.classList.toggle('is-faded', faded);
+            island.inert = faded;
+        }
+        if (faded) {
+            const menu = document.getElementById('pwp-create-menu');
+            if (menu) menu.hidden = true;
+            document.getElementById('pwp-new')?.setAttribute('aria-expanded', 'false');
+        }
+    }
 
     async function open(key, options = {}) {
         if (key === 'services') key = 'reservations';
@@ -52,6 +64,7 @@
         }
         window.PortalAdminHeader?.open();
         panel.hidden = false;
+        setIslandFaded(true);
         panel.dataset.module = key;
         active = key;
         document.getElementById('paw-title').textContent = titles[key];
@@ -118,6 +131,7 @@
         sequence++;
         if (active && cached.has(active) && !panel.hidden) scrollPositions.set(active,cached.get(active).scrollTop);
         panel.hidden = true;
+        setIslandFaded(false);
         document.dispatchEvent(new CustomEvent('portal:admin-module-closed'));
         root.querySelectorAll('[data-pwp-open-setting]').forEach(button => button.setAttribute('aria-pressed','false'));
         root.querySelector('[data-pwp-open-setting="'+active+'"]')?.focus({preventScroll:true});

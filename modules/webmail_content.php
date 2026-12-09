@@ -176,15 +176,21 @@ try {
     .wm-shell { flex-direction: column; height: auto; min-height: 0; }
     .wm-sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #dee2e6; flex-direction: row; flex-wrap: wrap; overflow-x: auto; }
     .wm-sidebar .wm-nav { display: flex; flex-direction: row; flex-wrap: wrap; }
-    .wm-sidebar .wm-nav li a { border-left: none; border-bottom: 3px solid transparent; padding: 8px 12px; font-size: 0.8rem; }
+    .wm-sidebar .wm-nav li a { border-left: none; border-bottom: 3px solid transparent; padding: 6px 10px; font-size: 0.78rem; }
     .wm-sidebar .wm-nav li a.active { border-left: none; border-bottom-color: #0d6efd; }
     .wm-sidebar .wm-compose-btn { width: 100%; }
     .wm-main-inner { flex-direction: column; }
     .wm-list-pane { width: 100%; border-right: none; border-bottom: 1px solid #dee2e6; max-height: 280px; }
-    .wm-content-pane { min-height: 300px; }
+    .wm-content-pane { min-height: 300px; padding: 10px; }
     .wm-automailer-accordion { width: 100%; flex: 0 0 100%; }
     .wm-sidebar .wm-divider { width: 100%; }
     .wm-automailer-accordion .form-check-label { overflow-wrap: anywhere; }
+    .wm-view-has-preview .wm-list-collapse-on-preview { display: none !important; }
+    .wm-view-has-preview #wm-sent-preview,
+    .wm-view-has-preview #wm-autolog-preview,
+    .wm-view-has-preview #wm-confirm-preview { margin-top: 0 !important; }
+    .wm-inbox-has-preview #wm-inbox-list { display: none !important; }
+    .wm-preview-frame-responsive { height: 60dvh !important; min-height: 360px; }
 }
 </style>
 <?php if (!$webmailConfigured): ?>
@@ -352,37 +358,37 @@ try {
 
         <!-- SENT VIEW -->
         <div id="wm-view-sent" class="wm-content-pane" style="display:none;">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 wm-list-collapse-on-preview">
                 <h6 class="mb-0"><i class="bi bi-send-check me-2"></i>Sendte e-poster</h6>
                 <button class="btn btn-sm btn-outline-secondary" onclick="wmLoadLogs('manual')">
                     <i class="bi bi-arrow-clockwise"></i> Oppdater
                 </button>
             </div>
-            <div id="wm-logs-table"></div>
+            <div id="wm-logs-table" class="wm-list-collapse-on-preview"></div>
             <div id="wm-sent-preview" style="display:none;" class="border rounded mt-3">
-                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
-                    <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 px-3 py-2 border-bottom bg-light">
+                    <div class="min-w-0">
                         <strong id="wm-preview-subject" class="d-block"></strong>
-                        <small class="text-muted" id="wm-preview-meta"></small>
+                        <small class="text-muted d-block" id="wm-preview-meta"></small>
                     </div>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-1 flex-shrink-0">
                         <button class="btn btn-sm btn-outline-primary" onclick="wmReplyFromPreview()"><i class="bi bi-reply me-1"></i>Svar</button>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="wmCloseSentPreview()"><i class="bi bi-x"></i></button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="wmCloseSentPreview()" aria-label="Lukk e-post"><i class="bi bi-x"></i></button>
                     </div>
                 </div>
-                <iframe id="wm-preview-frame" style="width:100%;height:420px;border:0;" sandbox="allow-same-origin"></iframe>
+                <iframe id="wm-preview-frame" class="wm-preview-frame-responsive" style="width:100%;height:420px;border:0;" sandbox="allow-same-origin"></iframe>
             </div>
         </div>
 
         <!-- AUTOMATLOGG VIEW -->
         <div id="wm-view-autolog" class="wm-content-pane" style="display:none;">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 wm-list-collapse-on-preview">
                 <h6 class="mb-0"><i class="bi bi-robot me-2"></i>Autologg</h6>
                 <button class="btn btn-sm btn-outline-secondary" onclick="wmLoadLogs('auto')">
                     <i class="bi bi-arrow-clockwise"></i> Oppdater
                 </button>
             </div>
-            <div class="input-group input-group-sm mb-3" style="max-width:380px;">
+            <div class="input-group input-group-sm mb-2 wm-list-collapse-on-preview" style="max-width:380px;">
                 <input type="email" class="form-control" id="wm-autolog-search"
                        placeholder="Filtrer på mottakers e-post..."
                        onkeydown="if(event.key==='Enter') wmSearchAutoLog()">
@@ -393,38 +399,38 @@ try {
                     <i class="bi bi-x"></i>
                 </button>
             </div>
-            <div id="wm-autolog-table"></div>
+            <div id="wm-autolog-table" class="wm-list-collapse-on-preview"></div>
             <div id="wm-autolog-preview" style="display:none;" class="border rounded mt-3">
-                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
-                    <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 px-3 py-2 border-bottom bg-light">
+                    <div class="min-w-0">
                         <strong id="wm-alpreview-subject" class="d-block"></strong>
-                        <small class="text-muted" id="wm-alpreview-meta"></small>
+                        <small class="text-muted d-block" id="wm-alpreview-meta"></small>
                     </div>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('wm-autolog-preview').style.display='none'"><i class="bi bi-x"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary flex-shrink-0" onclick="wmCloseAutoPreview()" aria-label="Lukk e-post"><i class="bi bi-x"></i></button>
                 </div>
-                <iframe id="wm-alpreview-frame" style="width:100%;height:420px;border:0;" sandbox="allow-same-origin"></iframe>
+                <iframe id="wm-alpreview-frame" class="wm-preview-frame-responsive" style="width:100%;height:420px;border:0;" sandbox="allow-same-origin"></iframe>
             </div>
         </div>
 
         <!-- CONFIRM VIEW -->
         <div id="wm-view-confirm" class="wm-content-pane" style="display:none;">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 wm-list-collapse-on-preview">
                 <h6 class="mb-0"><i class="bi bi-patch-check me-2"></i>Bekreftelsessøk</h6>
             </div>
-            <div class="input-group mb-3">
+            <div class="input-group input-group-sm mb-2 wm-list-collapse-on-preview">
                 <input type="email" class="form-control" id="wm-confirm-email-input" placeholder="Søk på mottakers e-postadresse..." onkeydown="if(event.key==='Enter') wmLoadConfirm()">
                 <button class="btn btn-primary" onclick="wmLoadConfirm()"><i class="bi bi-search me-1"></i>Søk</button>
             </div>
-            <div id="wm-confirm-table"></div>
+            <div id="wm-confirm-table" class="wm-list-collapse-on-preview"></div>
             <div id="wm-confirm-preview" style="display:none;" class="border rounded mt-3">
-                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
-                    <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 px-3 py-2 border-bottom bg-light">
+                    <div class="min-w-0">
                         <strong id="wm-cpreview-subject" class="d-block"></strong>
-                        <small class="text-muted" id="wm-cpreview-meta"></small>
+                        <small class="text-muted d-block" id="wm-cpreview-meta"></small>
                     </div>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('wm-confirm-preview').style.display='none'"><i class="bi bi-x"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary flex-shrink-0" onclick="wmCloseConfirmPreview()" aria-label="Lukk e-post"><i class="bi bi-x"></i></button>
                 </div>
-                <iframe id="wm-cpreview-frame" style="width:100%;height:420px;border:0;" sandbox="allow-same-origin"></iframe>
+                <iframe id="wm-cpreview-frame" class="wm-preview-frame-responsive" style="width:100%;height:420px;border:0;" sandbox="allow-same-origin"></iframe>
             </div>
         </div>
 
@@ -538,6 +544,10 @@ function wmShow(view, navEl) {
 
     wmCurrentView = view;
 
+    document.getElementById('wm-view-sent')?.classList.remove('wm-view-has-preview');
+    document.getElementById('wm-view-autolog')?.classList.remove('wm-view-has-preview');
+    document.getElementById('wm-view-confirm')?.classList.remove('wm-view-has-preview');
+    document.getElementById('wm-view-inbox')?.classList.remove('wm-inbox-has-preview');
     if (view === 'inbox') {
         document.getElementById('wm-view-inbox').style.display = 'flex';
         wmLoadInbox();
@@ -600,6 +610,7 @@ async function wmLoadInbox() {
 
 async function wmOpenEmail(uid) {
     const detailEl = document.getElementById('wm-inbox-detail');
+    document.getElementById('wm-view-inbox')?.classList.add('wm-inbox-has-preview');
     detailEl.innerHTML = '<div class="text-center py-5"><div class="spinner-border"></div></div>';
     try {
         const resp = await fetch(`/api/get_email_content.php?uid=${uid}&folder=inbox`, {credentials:'same-origin', signal: wmCurrentController?.signal});
@@ -607,26 +618,27 @@ async function wmOpenEmail(uid) {
         if (data.success) {
             const e = data.email;
             const fromAddr = (e.from_email || e.from || '').replace(/.*<(.+)>/, '$1').trim();
+            const metaParts = [
+                e.from ? `Fra: ${e.from}` : '',
+                e.to ? `Til: ${e.to}` : '',
+                e.date || ''
+            ].filter(Boolean);
             detailEl.innerHTML = `
-                <div class="d-flex justify-content-between align-items-start px-3 py-2 border-bottom bg-light">
-                    <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 px-3 py-2 border-bottom bg-light">
+                    <div class="min-w-0">
                         <strong class="d-block">${escapeH(e.subject || '(ingen emne)')}</strong>
-                        <small class="text-muted">
-                            Fra: ${escapeH(e.from || '')} &nbsp;|&nbsp;
-                            Til: ${escapeH(e.to || '')} &nbsp;|&nbsp;
-                            ${escapeH(e.date || '')}
-                        </small>
+                        <small class="text-muted d-block">${escapeH(metaParts.join(' · '))}</small>
                     </div>
-                    <div class="d-flex gap-2 ms-3 flex-shrink-0">
+                    <div class="d-flex gap-1 flex-shrink-0">
                         <button class="btn btn-sm btn-primary" id="wm-inbox-reply-btn">
                             <i class="bi bi-reply me-1"></i>Svar
                         </button>
-                        <button class="btn btn-sm btn-outline-secondary" id="wm-inbox-close-btn">
+                        <button class="btn btn-sm btn-outline-secondary" id="wm-inbox-close-btn" aria-label="Lukk e-post">
                             <i class="bi bi-x"></i>
                         </button>
                     </div>
                 </div>
-                <iframe id="wm-inbox-body-frame" style="width:100%;height:500px;border:0;" sandbox="allow-same-origin"></iframe>
+                <iframe id="wm-inbox-body-frame" class="wm-preview-frame-responsive" style="width:100%;height:500px;border:0;" sandbox="allow-same-origin"></iframe>
             `;
             document.getElementById('wm-inbox-body-frame').srcdoc = e.body || '<p class="text-muted p-3">Tomt innhold</p>';
             document.getElementById('wm-inbox-reply-btn').addEventListener('click', () => wmReplyToIncoming(fromAddr, e.subject || ''));
@@ -647,6 +659,7 @@ function wmReplyToIncoming(fromAddr, subject) {
 }
 
 function wmResetInboxDetail() {
+    document.getElementById('wm-view-inbox')?.classList.remove('wm-inbox-has-preview');
     const d = document.getElementById('wm-inbox-detail');
     if (d) d.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-envelope-open fs-1 d-block mb-3 text-secondary"></i><p>Velg en e-post</p></div>';
 }
@@ -1188,14 +1201,21 @@ async function wmLoadLogs(sourceType = 'manual', recipientEmail = '') {
     }
 }
 
+function wmFormatEmailMeta(from, to, dateText) {
+    return [
+        from ? `Fra: ${from}` : '',
+        to ? `Til: ${to}` : '',
+        dateText || ''
+    ].filter(Boolean).join(' · ');
+}
+
 function wmOpenSentEmail(idx) {
     const r = (window._wmSentLogs || [])[idx];
     if (!r) return;
 
     document.getElementById('wm-preview-subject').textContent = r.subject || '(ingen emne)';
     document.getElementById('wm-preview-meta').textContent =
-        `Fra: ${r.from_name || r.from_email}  →  Til: ${r.to_email}  |  ${fmtDateTimeWm(r.sent_at)}`
-        + (r.error_message ? `  |  ${r.error_message}` : '');
+        wmFormatEmailMeta(r.from_name || r.from_email, r.to_email, fmtDateTimeWm(r.sent_at));
 
     wmPreviewReplyTo      = r.to_email || '';
     wmPreviewReplySubject = r.subject  || '';
@@ -1205,6 +1225,7 @@ function wmOpenSentEmail(idx) {
 
     const p = document.getElementById('wm-sent-preview');
     p.style.display = 'block';
+    document.getElementById('wm-view-sent')?.classList.add('wm-view-has-preview');
     p.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 
@@ -1214,22 +1235,35 @@ function wmOpenAutoEmail(idx) {
 
     document.getElementById('wm-alpreview-subject').textContent = r.subject || '(ingen emne)';
     document.getElementById('wm-alpreview-meta').textContent =
-        `Kilde: ${r.module_source || '—'}  |  Til: ${r.to_email}  |  ${fmtDateTimeWm(r.sent_at)}`
-        + (r.error_message ? `  |  ${r.error_message}` : '');
+        wmFormatEmailMeta(r.from_name || r.from_email, r.to_email, fmtDateTimeWm(r.sent_at));
 
     document.getElementById('wm-alpreview-frame').srcdoc =
         r.body_html || '<p class="text-muted p-3">Innhold ikke tilgjengelig</p>';
 
     const p = document.getElementById('wm-autolog-preview');
     p.style.display = 'block';
+    document.getElementById('wm-view-autolog')?.classList.add('wm-view-has-preview');
     p.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 
 function wmCloseSentPreview() {
     const p = document.getElementById('wm-sent-preview');
     if (p) p.style.display = 'none';
+    document.getElementById('wm-view-sent')?.classList.remove('wm-view-has-preview');
     wmPreviewReplyTo      = '';
     wmPreviewReplySubject = '';
+}
+
+function wmCloseAutoPreview() {
+    const p = document.getElementById('wm-autolog-preview');
+    if (p) p.style.display = 'none';
+    document.getElementById('wm-view-autolog')?.classList.remove('wm-view-has-preview');
+}
+
+function wmCloseConfirmPreview() {
+    const p = document.getElementById('wm-confirm-preview');
+    if (p) p.style.display = 'none';
+    document.getElementById('wm-view-confirm')?.classList.remove('wm-view-has-preview');
 }
 
 function wmReplyFromPreview() {
@@ -1305,14 +1339,14 @@ function wmOpenConfirmEmail(idx) {
 
     document.getElementById('wm-cpreview-subject').textContent = r.subject || '(ingen emne)';
     document.getElementById('wm-cpreview-meta').textContent =
-        `Fra: ${r.from_name || r.from_email}  →  Til: ${r.to_email}  |  ${fmtDateTimeWm(r.sent_at)}`
-        + (r.error_message ? `  |  ${r.error_message}` : '');
+        wmFormatEmailMeta(r.from_name || r.from_email, r.to_email, fmtDateTimeWm(r.sent_at));
 
     const frame = document.getElementById('wm-cpreview-frame');
     frame.srcdoc = r.body_html || '<p class="text-muted p-3">Innhold ikke tilgjengelig</p>';
 
     const preview = document.getElementById('wm-confirm-preview');
     preview.style.display = 'block';
+    document.getElementById('wm-view-confirm')?.classList.add('wm-view-has-preview');
     preview.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 

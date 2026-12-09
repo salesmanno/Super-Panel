@@ -201,35 +201,40 @@
         display:none;
     }
     .portal-expwebpreview #pwp-admin-workspace {
-        height:min(76dvh,860px,calc(var(--pwp-visible-height,100dvh) - var(--portal-exp-header-height,max(44px,var(--pwp-preview-header-height,var(--pwp-header-height,80px)))) - 10px));
-        max-height:calc(var(--pwp-visible-height,100dvh) - var(--portal-exp-header-height,max(44px,var(--pwp-preview-header-height,var(--pwp-header-height,80px)))) - 10px);
+        height:calc(var(--pwp-visible-height,100dvh) - var(--portal-exp-header-height,max(44px,var(--pwp-preview-header-height,var(--pwp-header-height,80px)))));
+        max-height:calc(var(--pwp-visible-height,100dvh) - var(--portal-exp-header-height,max(44px,var(--pwp-preview-header-height,var(--pwp-header-height,80px)))));
     }
-    .portal-expwebpreview .paw-heading { flex-wrap:wrap; padding:6px 10px; gap:6px 10px; align-items:center; }
-    .portal-expwebpreview .paw-heading h2 { font-size:17px; }
+    .portal-expwebpreview .paw-heading { flex-wrap:wrap; padding:5px 10px; gap:6px 10px; align-items:center; }
+    .portal-expwebpreview .paw-heading h2 { font-size:15px; }
     .portal-expwebpreview .paw-actions { justify-content:flex-end; gap:5px; }
-    .portal-expwebpreview .paw-actions button { min-height:44px; font-size:11px; padding:7px 10px; }
+    .portal-expwebpreview .paw-actions button { min-height:36px; font-size:11px; padding:5px 10px; }
     .portal-expwebpreview #paw-panes { min-height:0; }
-    .portal-expwebpreview #paw-panes > .paw-pane { padding:12px 10px 18px; }
+    .portal-expwebpreview #paw-panes > .paw-pane { padding:8px 8px 14px; }
     .portal-expwebpreview #paw-panes input:not([type="checkbox"]):not([type="radio"]),.portal-expwebpreview #paw-panes select,.portal-expwebpreview #paw-panes textarea { font-size:16px; }
-    .portal-expwebpreview #paw-panes .pwp-surface-tabs { gap:5px; padding-bottom:8px; margin-bottom:4px; }
-    .portal-expwebpreview #paw-panes .pwp-surface-tabs button { min-height:44px; font-size:12px; padding:7px 10px; }
-    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] { display:flex; flex-direction:column; padding:8px; }
+    .portal-expwebpreview #paw-panes .pwp-surface-tabs { gap:5px; padding-bottom:6px; margin-bottom:4px; }
+    .portal-expwebpreview #paw-panes .pwp-surface-tabs button { min-height:36px; font-size:12px; padding:5px 11px; }
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] { display:flex; flex-direction:column; padding:6px; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] > .pwp-mounted-surface { display:flex; flex:1 1 auto; flex-direction:column; height:100%; min-height:0; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-shell {
         display:flex; flex:1 1 auto; width:100%; height:100%; min-height:0; max-height:100%;
     }
-    /* Match webmail's native <=768px stacked layout, but let its panes fit the
-       actual admin workspace instead of inheriting its standalone 540px floor. */
+    /* Compact single-row mobile navigation bar for webmail inside expwebpreview. */
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar {
-        flex:0 0 auto; max-height:32%; overflow-x:auto; overflow-y:auto;
+        flex:0 0 auto; flex-wrap:nowrap; align-items:center; gap:4px; padding:4px 6px;
+        max-height:none; overflow-x:auto; overflow-y:hidden;
     }
-    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-compose-btn { width:auto; flex:0 0 auto; margin:6px; }
-    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-nav { flex-wrap:nowrap; overflow-x:auto; white-space:nowrap; }
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-compose-btn {
+        width:auto; flex:0 0 auto; margin:0; padding:5px 9px; font-size:12px; white-space:nowrap;
+    }
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-nav { flex-wrap:nowrap; overflow-x:visible; white-space:nowrap; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-nav li { flex:0 0 auto; }
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-nav li a { padding:6px 8px; font-size:12px; }
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-divider,
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-sidebar .wm-automailer-accordion { display:none; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-main { min-height:0; }
     .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-main-inner { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
-    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-list-pane { flex:0 0 auto; max-height:clamp(100px,22dvh,170px); }
-    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-content-pane { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px; }
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-list-pane { flex:0 0 auto; max-height:clamp(100px,26dvh,200px); }
+    .portal-expwebpreview #paw-panes .paw-pane[data-module="email"] .wm-content-pane { flex:1 1 auto; min-height:0; overflow-y:auto; padding:8px; }
     .portal-expwebpreview .portal-staff-form { grid-template-columns:1fr; }
     .portal-expwebpreview .portal-staff-toolbar { align-items:flex-start; }
     .portal-expwebpreview .portal-staff-toolbar button { min-height:44px; flex:0 0 auto; }

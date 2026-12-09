@@ -538,8 +538,10 @@
         });
         renderIsland();
         const island = root.querySelector('.pwp-island');
-        island.classList.toggle('is-faded', page === 'about' && !data.experimental);
-        island.inert = page === 'about' && !data.experimental;
+        const workspaceOpen = data.experimental && document.getElementById('pwp-admin-workspace')?.hidden === false;
+        const fadeIsland = (page === 'about' && !data.experimental) || workspaceOpen;
+        island.classList.toggle('is-faded', fadeIsland);
+        island.inert = fadeIsland;
         if (page === 'home') {
             const [hero, ...rest] = data.news;
             content.innerHTML = hero ? `<article class="pwp-hero" data-news-id="${esc(hero.id)}" tabindex="0" role="button"><div><h1>${esc(hero.title)}</h1><p>${esc(text(hero.content).slice(0, 240))}</p></div>${image(hero.image_url, hero.title)}</article>
@@ -793,8 +795,9 @@
                 settingsOpen = false;
                 root.dataset.settingsOpen = 'false';
                 content.replaceChildren();
-                root.querySelector('.pwp-island').classList.remove('is-faded');
-                root.querySelector('.pwp-island').inert = false;
+                const workspaceOpen = document.getElementById('pwp-admin-workspace')?.hidden === false;
+                root.querySelector('.pwp-island').classList.toggle('is-faded', workspaceOpen);
+                root.querySelector('.pwp-island').inert = workspaceOpen;
                 page = ['home','services','about'].includes(next) ? next : 'home';
                 root.dataset.page = page;
                 renderIsland();
