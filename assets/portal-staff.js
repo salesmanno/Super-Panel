@@ -1,4 +1,4 @@
-/* Tenant-scoped staff profile modal for self and supervisor in expwebpreview. */
+/* Compact, tabbed staff profile modal for self and supervisor in expwebpreview. */
 (() => {
     'use strict';
     const readData = () => {
@@ -8,19 +8,23 @@
     const initialData = readData();
     if (!initialData.experimental) return;
 
-    const fieldDefs = [
+    const primaryFields = [
         {key:'first_name', label:'Fornavn', type:'text', max:255, required:true},
         {key:'last_name', label:'Etternavn', type:'text', max:255, required:true},
         {key:'email', label:'E-post', type:'email', max:255, required:true},
         {key:'phone', label:'Telefon', type:'tel', max:50, required:false},
         {key:'job_title', label:'Stilling', type:'text', max:100, required:false},
         {key:'department', label:'Avdeling', type:'text', max:100, required:false},
-        {key:'address_street', label:'Gateadresse', type:'text', max:255, required:false},
-        {key:'address_zip', label:'Postnummer', type:'text', max:50, required:false},
-        {key:'address_city', label:'Poststed', type:'text', max:100, required:false},
-        {key:'address_country', label:'Land', type:'text', max:100, required:false},
-        {key:'emergency_contact_name', label:'Nødkontakt (navn)', type:'text', max:255, required:false},
-        {key:'emergency_contact_phone', label:'Nødkontakt (telefon)', type:'tel', max:50, required:false},
+    ];
+    const addressFields = [
+        {key:'address_street', label:'Gateadresse', type:'text', max:255, span:'full'},
+        {key:'address_zip', label:'Postnr.', type:'text', max:50, span:'zip'},
+        {key:'address_city', label:'Poststed', type:'text', max:100, span:'city'},
+        {key:'address_country', label:'Land', type:'text', max:100, span:'country'},
+    ];
+    const emergencyFields = [
+        {key:'emergency_contact_name', label:'Nødkontakt (navn)', type:'text', max:255},
+        {key:'emergency_contact_phone', label:'Nødkontakt (telefon)', type:'tel', max:50},
     ];
 
     const node = (tag, text, className) => {
@@ -29,6 +33,19 @@
         if (className) el.className = className;
         return el;
     };
+
+    function initialsOf(person) {
+        const a = (person?.first_name || '').trim()[0] || '';
+        const b = (person?.last_name || '').trim()[0] || '';
+        return (a + b).toUpperCase() || '?';
+    }
+
+    function formatNorwegianDateTime(raw) {
+        if (!raw) return '';
+        const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+        if (match) return `${match[3]}.${match[2]}.${match[1]} ${match[4]}:${match[5]}`;
+        return String(raw);
+    }
 
     async function request(body, query = '') {
         const data = readData();
@@ -83,34 +100,64 @@
         }
     }
 
-    function renderAccountSection(section, profile, onProfileUpdated) {
-        section.replaceChildren();
-        section.append(node('h3', 'Super-bruker og tilgang'));
+    function renderHeader(headerEl, profile) {
+        headerEl.replaceChildren();
+        const person = profile.staff;
+        const name = [person.first_name, person.last_name].filter(Boolean).join(' ') || 'Ansatt';
+        const sub = [person.job_title, person.department].filter(Boolean).join(' · ') || person.email || '';
+
+        const avatar = node('div', initialsOf(person), 'ps-avatar');
+        avatar.setAttribute('aria-hidden', 'true');
+        const info = node('div', undefined, 'ps-head-info');
+        info.append(node('h3', name));
+        if (sub) info.append(node('p', sub));
+
+        const badges = node('div', undefined, 'ps-head-badges');
+        badges.append(node('span', Number(person.is_active) === 1 ? 'Aktiv' : 'Inaktiv',
+            Number(person.is_active) === 1 ? 'ps-badge ps-badge-ok' : 'ps-badge ps-badge-muted'));
+        if (profile.account) {
+            const sup = profile.account.tenant_supervisor === 1;
+            badges.append(node('span', sup ? 'Veileder · 1 (Ja)' : 'Veileder · 0 (Nei)',
+                sup ? 'ps-badge ps-badge-accent' : 'ps-badge'));
+            if (profile.account.username) badges.append(node('span', '@' + profile.account.username, 'ps-badge ps-badge-muted'));
+        } else {
+            badges.append(node('span', 'Uten Super-bruker', 'ps-badge ps-badge-muted'));
+        }
+        info.append(badges);
+        headerEl.append(avatar, info);
+    }
+
+    function renderAccessPane(pane, profile, onProfileUpdated) {
+        pane.replaceChildren();
         const account = profile.account;
         if (!account) {
-            section.append(node('p', 'Denne ansatte har ingen tilknyttet Super-bruker (innlogging).', 'portal-staff-muted'));
+            pane.append(node('p', 'Denne ansatte har ingen tilknyttet Super-bruker (innlogging).', 'portal-staff-muted'));
             return;
         }
 
-        const meta = node('div', undefined, 'portal-staff-account-meta');
-        meta.append(
-            node('p', 'Brukernavn: ' + (account.username || '—') + (account.is_active ? ' · Aktiv' : ' · Inaktiv')),
-            node('p', 'Firmaveileder (tenant_supervisor): ' + (account.tenant_supervisor === 1 ? '1 (Ja)' : '0 (Nei)'))
+        // Compact supervisor status & optional transfer bar
+        const supCard = node('div', undefined, 'ps-card');
+        const supRow = node('div', undefined, 'ps-card-row');
+        const supLeft = node('div');
+        supLeft.append(
+            node('strong', 'Firmaveileder (tenant_supervisor)'),
+            node('p', account.tenant_supervisor === 1
+                ? '1 (Ja) · Har automatisk alle bedriftens aktive moduler.'
+                : '0 (Nei) · Tilgang styres av tildelte moduler nedenfor.', 'portal-staff-muted')
         );
-        section.append(meta);
+        supRow.append(supLeft);
+        supCard.append(supRow);
 
         if (profile.can_transfer_supervisor) {
-            const transferBox = node('div', undefined, 'portal-staff-transfer');
-            const transferText = node('p', 'Overfør firmaveiledertilgang til denne ansatte. Din konto settes til 0 (Nei) og mottakeren settes til 1 (Ja).');
-            const transferBtn = node('button', 'Overfør firmaveiledertilgang', 'portal-staff-btn-warn');
+            const transferBtn = node('button', 'Overfør veiledertilgang', 'ps-btn ps-btn-warn');
             transferBtn.type = 'button';
-            const transferStatus = node('p');
+            const transferStatus = node('p', '', 'ps-status');
             transferStatus.setAttribute('role', 'status');
             transferBtn.addEventListener('click', async () => {
                 const name = [profile.staff.first_name, profile.staff.last_name].filter(Boolean).join(' ') || account.username;
                 if (!window.confirm('Overføre firmaveiledertilgang (tenant_supervisor) til ' + name + '?\n\nDin egen konto settes til 0 (Nei) og denne ansatte settes til 1 (Ja).')) return;
                 transferBtn.disabled = true;
-                transferStatus.textContent = 'Overfører firmaveiledertilgang …';
+                transferStatus.textContent = 'Overfører …';
                 try {
                     const saved = await request({action: 'transfer_supervisor', id: String(profile.staff.id)});
                     const dataEl = document.getElementById('pwp-data');
@@ -123,292 +170,268 @@
                     document.dispatchEvent(new CustomEvent('portal:content-committed'));
                     document.dispatchEvent(new CustomEvent('portal:staff-updated'));
                     transferStatus.textContent = saved.message || 'Firmaveiledertilgangen er overført.';
-                    if (saved.profile) {
-                        onProfileUpdated(saved.profile);
-                    } else {
-                        transferBtn.remove();
-                    }
+                    if (saved.profile) onProfileUpdated(saved.profile);
+                    else transferBtn.remove();
                 } catch (error) {
                     transferBtn.disabled = false;
                     transferStatus.textContent = error.message;
                 }
             });
-            transferBox.append(transferText, transferBtn, transferStatus);
-            section.append(transferBox);
+            supRow.append(transferBtn);
+            supCard.append(transferStatus);
         }
+        pane.append(supCard);
 
-        const modHeading = node('h4', 'Modultilgang');
-        section.append(modHeading);
+        // Modules card
+        const modCard = node('div', undefined, 'ps-card');
+        const modHead = node('div', undefined, 'ps-card-head');
+        const modTitleWrap = node('div');
+        modTitleWrap.append(node('strong', 'Modultilgang'));
+        const summary = node('span', '', 'portal-staff-muted');
+        modTitleWrap.append(summary);
+        modHead.append(modTitleWrap);
+        modCard.append(modHead);
 
         if (account.tenant_supervisor === 1) {
-            section.append(node('p', 'Firmaveileder (1) har automatisk tilgang til alle bedriftens aktive moduler.', 'portal-staff-muted'));
-            const pills = node('div', undefined, 'portal-staff-modules');
-            for (const mod of profile.modules || []) {
-                pills.append(node('span', mod.name, 'portal-staff-pill'));
-            }
-            if ((profile.modules || []).length) section.append(pills);
-            return;
-        }
-
-        if (profile.can_manage_modules) {
+            summary.textContent = ` · Alle ${(profile.modules || []).length} aktive moduler`;
+            const chips = node('div', undefined, 'ps-chips');
+            for (const mod of profile.modules || []) chips.append(node('span', mod.name, 'portal-staff-pill'));
+            if ((profile.modules || []).length) modCard.append(chips);
+        } else if (profile.can_manage_modules) {
             const delegatable = (profile.modules || []).filter(m => m.delegatable);
             if (!delegatable.length) {
-                section.append(node('p', 'Ingen delegerbare moduler tilgjengelig i bedriftens modulutvalg.', 'portal-staff-muted'));
-                return;
-            }
-            const summary = node('p', '', 'portal-staff-muted');
-            const updateSummary = () => {
-                const count = delegatable.filter(m => (account.modules || []).includes(String(m.id))).length;
-                summary.textContent = `Valgt ${count} av ${delegatable.length} tilgjengelige moduler i bedriftens modulutvalg.`;
-            };
-            updateSummary();
+                modCard.append(node('p', 'Ingen delegerbare moduler i bedriftens modulutvalg.', 'portal-staff-muted'));
+            } else {
+                const updateSummary = () => {
+                    const count = delegatable.filter(m => (account.modules || []).includes(String(m.id))).length;
+                    summary.textContent = ` · Valgt ${count} av ${delegatable.length} i bedriftens utvalg`;
+                };
+                updateSummary();
 
-            const bulkRow = node('div', undefined, 'paw-actions portal-staff-module-bulk');
-            const grantAllBtn = node('button', 'Tildel alle');
-            grantAllBtn.type = 'button';
-            const revokeAllBtn = node('button', 'Fjern alle');
-            revokeAllBtn.type = 'button';
-            bulkRow.append(grantAllBtn, revokeAllBtn);
+                const bulkActions = node('div', undefined, 'ps-inline-links');
+                const grantAllBtn = node('button', 'Tildel alle', 'ps-link-btn');
+                grantAllBtn.type = 'button';
+                const revokeAllBtn = node('button', 'Fjern alle', 'ps-link-btn');
+                revokeAllBtn.type = 'button';
+                bulkActions.append(grantAllBtn, revokeAllBtn);
+                modHead.append(bulkActions);
 
-            const list = node('div', undefined, 'portal-staff-modules');
-            const feedback = node('p');
-            feedback.setAttribute('role', 'status');
-            let busy = false;
-            const setBusy = flag => {
-                busy = flag;
-                list.querySelectorAll('input').forEach(input => { input.disabled = flag; });
-                grantAllBtn.disabled = flag;
-                revokeAllBtn.disabled = flag;
-            };
-            const checkboxes = new Map();
+                const list = node('div', undefined, 'portal-staff-modules ps-chips');
+                const feedback = node('p', '', 'ps-status');
+                feedback.setAttribute('role', 'status');
+                let busy = false;
+                const checkboxes = new Map();
+                const setBusy = flag => {
+                    busy = flag;
+                    list.querySelectorAll('input').forEach(input => { input.disabled = flag; });
+                    grantAllBtn.disabled = flag;
+                    revokeAllBtn.disabled = flag;
+                };
 
-            const applyBulk = async moduleIds => {
-                if (busy) return;
-                setBusy(true);
-                feedback.textContent = 'Lagrer modultilganger …';
-                try {
-                    const saved = await request({
-                        action: 'modules_set',
-                        id: String(profile.staff.id),
-                        module_ids: moduleIds
-                    });
-                    const nextModules = saved.profile?.account?.modules;
-                    if (!Array.isArray(nextModules)) throw Error('Lagret modultilgang kunne ikke bekreftes.');
-                    account.modules = nextModules;
-                    for (const [mid, cb] of checkboxes.entries()) cb.checked = nextModules.includes(mid);
-                    updateSummary();
-                    feedback.textContent = saved.message || 'Modultilgangene er oppdatert.';
-                    document.dispatchEvent(new CustomEvent('portal:content-committed'));
-                } catch (error) {
-                    feedback.textContent = error.message;
-                } finally {
-                    setBusy(false);
-                }
-            };
-
-            grantAllBtn.addEventListener('click', () => applyBulk(delegatable.map(m => String(m.id))));
-            revokeAllBtn.addEventListener('click', () => applyBulk([]));
-
-            for (const mod of delegatable) {
-                const label = node('label');
-                const check = node('input');
-                check.type = 'checkbox';
-                check.checked = (account.modules || []).includes(String(mod.id));
-                checkboxes.set(String(mod.id), check);
-                check.addEventListener('change', async () => {
+                const applyBulk = async moduleIds => {
                     if (busy) return;
                     setBusy(true);
-                    const selected = check.checked;
-                    feedback.textContent = 'Lagrer modultilgang …';
+                    feedback.textContent = 'Lagrer …';
                     try {
                         const saved = await request({
-                            action: selected ? 'module_grant' : 'module_revoke',
+                            action: 'modules_set',
                             id: String(profile.staff.id),
-                            module_id: String(mod.id)
+                            module_ids: moduleIds
                         });
                         const nextModules = saved.profile?.account?.modules;
-                        if (!Array.isArray(nextModules) || nextModules.includes(String(mod.id)) !== selected) {
-                            throw Error('Lagret modultilgang samsvarer ikke. Åpne profilen på nytt.');
-                        }
+                        if (!Array.isArray(nextModules)) throw Error('Lagret modultilgang kunne ikke bekreftes.');
                         account.modules = nextModules;
+                        for (const [mid, cb] of checkboxes.entries()) {
+                            cb.checked = nextModules.includes(mid);
+                            cb.closest('label')?.classList.toggle('is-active', cb.checked);
+                        }
                         updateSummary();
-                        feedback.textContent = mod.name + (selected ? ' er aktivert.' : ' er fjernet.');
+                        feedback.textContent = saved.message || 'Modultilgangene er oppdatert.';
                         document.dispatchEvent(new CustomEvent('portal:content-committed'));
                     } catch (error) {
-                        check.checked = !selected;
                         feedback.textContent = error.message;
                     } finally {
                         setBusy(false);
                     }
-                });
-                label.append(check, node('span', mod.name));
-                list.append(label);
+                };
+
+                grantAllBtn.addEventListener('click', () => applyBulk(delegatable.map(m => String(m.id))));
+                revokeAllBtn.addEventListener('click', () => applyBulk([]));
+
+                for (const mod of delegatable) {
+                    const label = node('label', undefined, 'ps-chip-toggle');
+                    const check = node('input');
+                    check.type = 'checkbox';
+                    check.checked = (account.modules || []).includes(String(mod.id));
+                    label.classList.toggle('is-active', check.checked);
+                    checkboxes.set(String(mod.id), check);
+                    check.addEventListener('change', async () => {
+                        if (busy) return;
+                        setBusy(true);
+                        const selected = check.checked;
+                        label.classList.toggle('is-active', selected);
+                        feedback.textContent = 'Lagrer …';
+                        try {
+                            const saved = await request({
+                                action: selected ? 'module_grant' : 'module_revoke',
+                                id: String(profile.staff.id),
+                                module_id: String(mod.id)
+                            });
+                            const nextModules = saved.profile?.account?.modules;
+                            if (!Array.isArray(nextModules) || nextModules.includes(String(mod.id)) !== selected) {
+                                throw Error('Lagret modultilgang samsvarer ikke.');
+                            }
+                            account.modules = nextModules;
+                            updateSummary();
+                            feedback.textContent = mod.name + (selected ? ' er aktivert.' : ' er fjernet.');
+                            document.dispatchEvent(new CustomEvent('portal:content-committed'));
+                        } catch (error) {
+                            check.checked = !selected;
+                            label.classList.toggle('is-active', check.checked);
+                            feedback.textContent = error.message;
+                        } finally {
+                            setBusy(false);
+                        }
+                    });
+                    label.append(check, node('span', mod.name));
+                    list.append(label);
+                }
+                modCard.append(list, feedback);
             }
-            section.append(summary, bulkRow, list, feedback);
         } else {
             const granted = (profile.modules || []).filter(m => (account.modules || []).includes(String(m.id)));
+            summary.textContent = ` · ${granted.length} tildelt`;
             if (!granted.length) {
-                section.append(node('p', 'Ingen tildelte moduler.', 'portal-staff-muted'));
+                modCard.append(node('p', 'Ingen tildelte moduler.', 'portal-staff-muted'));
             } else {
-                const pills = node('div', undefined, 'portal-staff-modules');
-                for (const mod of granted) pills.append(node('span', mod.name, 'portal-staff-pill'));
-                section.append(pills);
+                const chips = node('div', undefined, 'ps-chips');
+                for (const mod of granted) chips.append(node('span', mod.name, 'portal-staff-pill'));
+                modCard.append(chips);
             }
         }
-    }
+        pane.append(modCard);
 
-    function renderPasswordSection(section, profile) {
-        section.replaceChildren();
-        if (!profile.account || (!profile.can_change_own_password && !profile.can_manage_password)) return;
-        section.append(node('h3', 'Passord'));
-        const status = node('p');
-        status.setAttribute('role', 'status');
+        // Password card
+        if (profile.can_change_own_password || profile.can_manage_password) {
+            const pwCard = node('div', undefined, 'ps-card');
+            pwCard.append(node('strong', 'Passord'));
+            const status = node('p', '', 'ps-status');
+            status.setAttribute('role', 'status');
 
-        if (profile.can_change_own_password) {
-            const form = node('form', undefined, 'portal-staff-form portal-staff-password-form');
-            const currentLabel = node('label', 'Nåværende passord');
-            const currentInput = node('input');
-            currentInput.type = 'password';
-            currentInput.autocomplete = 'current-password';
-            currentInput.required = true;
-            currentLabel.append(currentInput);
+            if (profile.can_change_own_password) {
+                const form = node('form', undefined, 'ps-grid ps-grid-3 portal-staff-password-form');
+                const mkPw = (labelText, ac, min) => {
+                    const l = node('label', labelText, 'ps-field');
+                    const i = node('input');
+                    i.type = 'password';
+                    i.autocomplete = ac;
+                    i.required = true;
+                    if (min) { i.minLength = min; i.maxLength = 72; }
+                    l.append(i);
+                    return [l, i];
+                };
+                const [curL, curI] = mkPw('Nåværende', 'current-password', 0);
+                const [newL, newI] = mkPw('Nytt (min. 12 tegn)', 'new-password', 12);
+                const [conL, conI] = mkPw('Bekreft nytt', 'new-password', 12);
+                const btn = node('button', 'Oppdater passord', 'ps-btn ps-btn-primary');
+                btn.type = 'submit';
+                const foot = node('div', undefined, 'ps-form-foot ps-span-full');
+                foot.append(btn, status);
+                form.append(curL, newL, conL, foot);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    if (!form.reportValidity()) return;
+                    if (newI.value !== conI.value) { status.textContent = 'Passordene stemmer ikke overens.'; return; }
+                    btn.disabled = true;
+                    status.textContent = 'Oppdaterer …';
+                    try {
+                        const saved = await request({
+                            action: 'change_password',
+                            id: String(profile.staff.id),
+                            current_password: curI.value,
+                            new_password: newI.value,
+                            confirm_password: conI.value
+                        });
+                        form.reset();
+                        status.textContent = saved.message || 'Passordet ditt er oppdatert.';
+                    } catch (error) {
+                        status.textContent = error.message;
+                    } finally {
+                        btn.disabled = false;
+                    }
+                });
+                pwCard.append(form);
+            } else if (profile.can_manage_password) {
+                const row = node('div', undefined, 'ps-card-row ps-pw-actions');
+                const reqBtn = node('button', 'Forespør passordskifte på e-post', 'ps-btn');
+                reqBtn.type = 'button';
+                reqBtn.addEventListener('click', async () => {
+                    reqBtn.disabled = true;
+                    status.textContent = 'Sender forespørsel …';
+                    try {
+                        const saved = await request({action: 'request_password_reset', id: String(profile.staff.id)});
+                        status.textContent = saved.message || 'Forespørsel om passordskifte er sendt.';
+                    } catch (error) {
+                        status.textContent = error.message;
+                    } finally {
+                        reqBtn.disabled = false;
+                    }
+                });
+                row.append(reqBtn);
 
-            const nextLabel = node('label', 'Nytt passord (minst 12 tegn)');
-            const nextInput = node('input');
-            nextInput.type = 'password';
-            nextInput.autocomplete = 'new-password';
-            nextInput.minLength = 12;
-            nextInput.maxLength = 72;
-            nextInput.required = true;
-            nextLabel.append(nextInput);
-
-            const confirmLabel = node('label', 'Bekreft nytt passord');
-            const confirmInput = node('input');
-            confirmInput.type = 'password';
-            confirmInput.autocomplete = 'new-password';
-            confirmInput.minLength = 12;
-            confirmInput.maxLength = 72;
-            confirmInput.required = true;
-            confirmLabel.append(confirmInput);
-
-            const actions = node('div', undefined, 'staff-wide paw-actions');
-            const btn = node('button', 'Oppdater passord');
-            btn.type = 'submit';
-            actions.append(btn);
-            form.append(currentLabel, nextLabel, confirmLabel, actions);
-
-            form.addEventListener('submit', async event => {
-                event.preventDefault();
-                if (!form.reportValidity()) return;
-                if (nextInput.value !== confirmInput.value) {
-                    status.textContent = 'Passordene stemmer ikke overens.';
-                    return;
-                }
-                btn.disabled = true;
-                status.textContent = 'Oppdaterer passord …';
-                try {
-                    const saved = await request({
-                        action: 'change_password',
-                        id: String(profile.staff.id),
-                        current_password: currentInput.value,
-                        new_password: nextInput.value,
-                        confirm_password: confirmInput.value
-                    });
-                    form.reset();
-                    status.textContent = saved.message || 'Passordet ditt er oppdatert.';
-                } catch (error) {
-                    status.textContent = error.message;
-                } finally {
-                    btn.disabled = false;
-                }
-            });
-            section.append(form, status);
-            return;
-        }
-
-        if (profile.can_manage_password) {
-            const reqActions = node('div', undefined, 'paw-actions portal-staff-reset-row');
-            const reqBtn = node('button', 'Forespør passordskifte på e-post');
-            reqBtn.type = 'button';
-            reqBtn.addEventListener('click', async () => {
-                reqBtn.disabled = true;
-                status.textContent = 'Sender forespørsel om passordskifte …';
-                try {
-                    const saved = await request({
-                        action: 'request_password_reset',
-                        id: String(profile.staff.id)
-                    });
-                    status.textContent = saved.message || 'Forespørsel om passordskifte er sendt.';
-                } catch (error) {
-                    status.textContent = error.message;
-                } finally {
-                    reqBtn.disabled = false;
-                }
-            });
-            reqActions.append(reqBtn);
-
-            const form = node('form', undefined, 'portal-staff-form portal-staff-password-form');
-            const nextLabel = node('label', 'Eller sett nytt passord direkte (minst 12 tegn)', 'staff-wide');
-            const nextInput = node('input');
-            nextInput.type = 'password';
-            nextInput.autocomplete = 'new-password';
-            nextInput.minLength = 12;
-            nextInput.maxLength = 72;
-            nextInput.required = true;
-            nextLabel.append(nextInput);
-            const actions = node('div', undefined, 'staff-wide paw-actions');
-            const setBtn = node('button', 'Sett nytt passord');
-            setBtn.type = 'submit';
-            actions.append(setBtn);
-            form.append(nextLabel, actions);
-
-            form.addEventListener('submit', async event => {
-                event.preventDefault();
-                if (!form.reportValidity()) return;
-                setBtn.disabled = true;
-                status.textContent = 'Lagrer nytt passord …';
-                try {
-                    const saved = await request({
-                        action: 'set_password',
-                        id: String(profile.staff.id),
-                        new_password: nextInput.value
-                    });
-                    form.reset();
-                    status.textContent = saved.message || 'Nytt passord er lagret.';
-                } catch (error) {
-                    status.textContent = error.message;
-                } finally {
-                    setBtn.disabled = false;
-                }
-            });
-            section.append(reqActions, form, status);
+                const details = node('details', undefined, 'ps-details');
+                details.append(node('summary', 'Sett nytt passord direkte'));
+                const form = node('form', undefined, 'ps-inline-form');
+                const nextInput = node('input');
+                nextInput.type = 'password';
+                nextInput.autocomplete = 'new-password';
+                nextInput.placeholder = 'Nytt passord (minst 12 tegn)';
+                nextInput.minLength = 12;
+                nextInput.maxLength = 72;
+                nextInput.required = true;
+                const setBtn = node('button', 'Sett passord', 'ps-btn ps-btn-primary');
+                setBtn.type = 'submit';
+                form.append(nextInput, setBtn);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    if (!form.reportValidity()) return;
+                    setBtn.disabled = true;
+                    status.textContent = 'Lagrer …';
+                    try {
+                        const saved = await request({
+                            action: 'set_password',
+                            id: String(profile.staff.id),
+                            new_password: nextInput.value
+                        });
+                        form.reset();
+                        status.textContent = saved.message || 'Nytt passord er lagret.';
+                    } catch (error) {
+                        status.textContent = error.message;
+                    } finally {
+                        setBtn.disabled = false;
+                    }
+                });
+                details.append(form);
+                pwCard.append(row, details, status);
+            }
+            pane.append(pwCard);
         }
     }
 
-    function formatNorwegianDateTime(raw) {
-        if (!raw) return '';
-        const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-        if (match) return `${match[3]}.${match[2]}.${match[1]} ${match[4]}:${match[5]}`;
-        return String(raw);
-    }
-
-    function renderActivitySection(section, profile) {
-        section.replaceChildren();
+    function renderActivityPane(pane, profile) {
+        pane.replaceChildren();
         if (!profile.viewer_is_supervisor) return;
         const items = Array.isArray(profile.activity) ? profile.activity : [];
         const total = Number(profile.activity_total || items.length);
-        const header = node('div', undefined, 'portal-staff-activity-head');
-        header.append(node('h3', 'Utførte hendelser'));
-        if (total > 0) {
-            const countText = total > items.length
-                ? `Viser nyeste ${items.length} av ${total} hendelser`
-                : `${total} ${total === 1 ? 'hendelse' : 'hendelser'}`;
-            header.append(node('span', countText, 'portal-staff-muted'));
-        }
-        section.append(header);
+
+        const bar = node('div', undefined, 'ps-activity-bar');
+        const countText = total === 0
+            ? 'Ingen registrerte hendelser'
+            : (total > items.length ? `Nyeste ${items.length} av ${total} hendelser` : `${total} ${total === 1 ? 'hendelse' : 'hendelser'}`);
+        bar.append(node('span', countText, 'portal-staff-muted'));
 
         if (!items.length) {
-            section.append(node('p', profile.account
+            pane.append(bar, node('p', profile.account
                 ? 'Ingen registrerte hendelser utført av denne ansatte.'
                 : 'Ingen tilknyttet Super-bruker, så ingen portalhendelser er registrert.', 'portal-staff-muted'));
             return;
@@ -423,21 +446,21 @@
             const visible = selectedModule ? items.filter(item => (item.module || '') === selectedModule) : items;
             for (const entry of visible) {
                 const li = node('li', undefined, 'portal-staff-activity-item');
-                const top = node('div', undefined, 'portal-staff-activity-top');
-                top.append(
-                    node('span', entry.module_label || 'System', 'portal-staff-pill'),
-                    node('time', formatNorwegianDateTime(entry.performed_at), 'portal-staff-muted')
-                );
                 const desc = [entry.action_label || entry.action, entry.resource_name || entry.resource_label]
                     .filter(Boolean).join(' · ');
-                li.append(top, node('p', desc));
+                li.append(
+                    node('span', entry.module_label || 'System', 'portal-staff-pill'),
+                    node('span', desc, 'ps-activity-desc'),
+                    node('time', formatNorwegianDateTime(entry.performed_at), 'ps-activity-time')
+                );
                 list.append(li);
             }
         };
 
         if (modules.length > 1) {
-            const filterWrap = node('label', 'Filtrer på modul', 'portal-staff-activity-filter');
+            const filterWrap = node('div', undefined, 'portal-staff-activity-filter');
             const select = document.createElement('select');
+            select.setAttribute('aria-label', 'Filtrer hendelser på modul');
             const allOpt = document.createElement('option');
             allOpt.value = '';
             allOpt.textContent = 'Alle moduler';
@@ -448,16 +471,13 @@
                 opt.textContent = label;
                 select.append(opt);
             }
-            select.addEventListener('change', () => {
-                selectedModule = select.value;
-                draw();
-            });
+            select.addEventListener('change', () => { selectedModule = select.value; draw(); });
             filterWrap.append(select);
-            section.append(filterWrap);
+            bar.append(filterWrap);
         }
 
         draw();
-        section.append(list);
+        pane.append(bar, list);
     }
 
     let opening = 0;
@@ -480,10 +500,7 @@
         }
 
         let person = profile?.staff || null;
-        const host = node('section', undefined, 'portal-staff-modal');
-        const form = node('form', undefined, 'portal-staff-form');
-        const status = node('p');
-        status.setAttribute('role', 'status');
+        const host = node('section', undefined, 'portal-staff-modal ps-compact');
         const inputs = {};
         let pending = false, baseline = '';
         const signature = () => JSON.stringify(Object.values(inputs).map(input => input.value));
@@ -495,47 +512,124 @@
             onClose: () => {}
         })) return;
 
-        for (const def of fieldDefs) {
-            if (person && !(def.key in person)) continue;
-            const label = node('label', def.label);
+        // Compact header strip for existing staff
+        const headEl = node('header', undefined, 'ps-head');
+        if (profile) {
+            renderHeader(headEl, profile);
+            host.append(headEl);
+        }
+
+        // Tab bar when viewing an existing staff member
+        const tabBar = node('nav', undefined, 'ps-tabs');
+        tabBar.setAttribute('role', 'tablist');
+        const profilePane = node('div', undefined, 'ps-pane');
+        const accessPane = node('div', undefined, 'ps-pane');
+        const activityPane = node('div', undefined, 'ps-pane');
+        accessPane.hidden = true;
+        activityPane.hidden = true;
+
+        const tabs = [];
+        const selectTab = key => {
+            for (const t of tabs) {
+                const active = t.key === key;
+                t.btn.setAttribute('aria-selected', String(active));
+                t.btn.classList.toggle('is-active', active);
+                t.pane.hidden = !active;
+            }
+        };
+
+        const addTab = (key, label, paneEl, badgeText = '') => {
+            const btn = node('button', undefined, 'ps-tab');
+            btn.type = 'button';
+            btn.setAttribute('role', 'tab');
+            btn.append(node('span', label));
+            if (badgeText !== '') btn.append(node('span', badgeText, 'ps-tab-count'));
+            btn.addEventListener('click', () => selectTab(key));
+            tabBar.append(btn);
+            tabs.push({key, btn, pane: paneEl});
+            return btn;
+        };
+
+        // Build compact profile form
+        const form = node('form', undefined, 'portal-staff-form ps-form');
+        const status = node('p', '', 'ps-status');
+        status.setAttribute('role', 'status');
+
+        const mkField = (def, extraClass = '') => {
+            const label = node('label', def.label, ('ps-field ' + extraClass).trim());
             const input = node('input');
             input.name = def.key;
-            input.type = def.type;
+            input.type = def.type || 'text';
             input.maxLength = def.max;
-            input.required = def.required;
+            input.required = Boolean(def.required);
             input.value = person?.[def.key] || '';
             inputs[def.key] = input;
             label.append(input);
-            form.append(label);
+            return label;
+        };
+
+        const contactGrid = node('div', undefined, 'ps-grid ps-grid-2');
+        for (const def of primaryFields) {
+            if (person && !(def.key in person)) continue;
+            contactGrid.append(mkField(def));
+        }
+        form.append(contactGrid);
+
+        const availableAddr = addressFields.filter(def => !person || def.key in person);
+        if (availableAddr.length) {
+            const addrGrid = node('div', undefined, 'ps-addr-grid');
+            for (const def of availableAddr) addrGrid.append(mkField(def, 'ps-addr-' + def.span));
+            form.append(addrGrid);
         }
 
-        const actions = node('div', undefined, 'staff-wide paw-actions');
-        const save = node('button', person ? 'Lagre endringer' : 'Lagre ansatt');
+        const availableEmg = emergencyFields.filter(def => !person || def.key in person);
+        if (availableEmg.length) {
+            const hasEmg = availableEmg.some(def => (person?.[def.key] || '').trim() !== '');
+            const emgDetails = node('details', undefined, 'ps-details');
+            emgDetails.open = hasEmg;
+            emgDetails.append(node('summary', 'Nødkontakt'));
+            const emgGrid = node('div', undefined, 'ps-grid ps-grid-2');
+            for (const def of availableEmg) emgGrid.append(mkField(def));
+            emgDetails.append(emgGrid);
+            form.append(emgDetails);
+        }
+
+        const actions = node('div', undefined, 'ps-form-foot');
+        const save = node('button', person ? 'Lagre endringer' : 'Lagre ansatt', 'ps-btn ps-btn-primary');
         save.type = 'submit';
-        actions.append(save);
-
-        const remove = node('button', 'Inaktiver ansatt');
+        const remove = node('button', 'Inaktiver ansatt', 'ps-btn ps-btn-ghost');
         remove.type = 'button';
+        actions.append(save);
         if (profile?.can_deactivate) actions.append(remove);
-
+        actions.append(status);
         form.append(actions);
-        host.append(form, status);
+        profilePane.append(form);
         baseline = signature();
 
-        const accountSection = node('section', undefined, 'portal-staff-section');
-        const passwordSection = node('section', undefined, 'portal-staff-section');
-        const activitySection = node('section', undefined, 'portal-staff-section');
         if (profile) {
-            const refreshSections = nextProfile => {
+            const rebuildTabs = nextProfile => {
                 profile = nextProfile;
                 person = nextProfile.staff;
-                renderAccountSection(accountSection, profile, refreshSections);
-                renderPasswordSection(passwordSection, profile);
-                renderActivitySection(activitySection, profile);
+                renderHeader(headEl, profile);
+                renderAccessPane(accessPane, profile, rebuildTabs);
+                renderActivityPane(activityPane, profile);
                 if (!profile.can_deactivate && remove.isConnected) remove.remove();
+                const currentKey = tabs.find(t => t.btn.classList.contains('is-active'))?.key || 'profile';
+                tabs.length = 0;
+                tabBar.replaceChildren();
+                addTab('profile', 'Profil', profilePane);
+                addTab('access', 'Tilgang og passord', accessPane);
+                if (profile.viewer_is_supervisor) {
+                    const count = Number(profile.activity_total || (profile.activity || []).length);
+                    addTab('activity', 'Hendelser', activityPane, count > 0 ? String(count) : '');
+                }
+                const targetKey = tabs.some(t => t.key === currentKey) ? currentKey : 'profile';
+                selectTab(targetKey);
             };
-            host.append(accountSection, passwordSection, activitySection);
-            refreshSections(profile);
+            host.append(tabBar, profilePane, accessPane, activityPane);
+            rebuildTabs(profile);
+        } else {
+            host.append(profilePane);
         }
 
         async function persist(action) {
@@ -553,11 +647,12 @@
                 if (state.profile) {
                     profile = state.profile;
                     person = state.profile.staff;
+                    renderHeader(headEl, profile);
                 } else if (state.staff) {
                     person = state.staff.find(row => String(row.id) === String(state.id)) || person;
                 }
                 baseline = signature();
-                status.textContent = state.changed ? 'Ansattendringen er lagret.' : 'Ingen endringer å lagre.';
+                status.textContent = state.changed ? 'Lagret.' : 'Ingen endringer.';
                 if (action === 'deactivate') remove.remove();
                 document.dispatchEvent(new CustomEvent('portal:staff-updated'));
             } catch (error) {

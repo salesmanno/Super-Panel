@@ -126,27 +126,74 @@
 .portal-staff-form button,.portal-staff-toolbar button { padding:9px 14px; border:1px solid #b8cbdc; border-radius:7px; background:#fff; color:#244d7a; cursor:pointer; }
 .portal-staff-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; }
 .portal-staff-toolbar h2 { margin:0; font-size:23px; }
-.portal-staff-section { margin-top:24px; padding-top:20px; border-top:1px solid #d5e1ec; }
-.portal-staff-section h3 { margin:0 0 12px; font-size:18px; color:#203b55; }
-.portal-staff-section h4 { margin:16px 0 8px; font-size:15px; color:#203b55; }
-.portal-staff-muted { color:#5b7186; font-size:13px; margin:6px 0; }
-.portal-staff-account-meta p { margin:4px 0; font-size:14px; color:#203b55; }
-.portal-staff-pill { display:inline-flex; align-items:center; padding:6px 10px; border:1px solid #cad8e5; border-radius:999px; background:#f2f6fa; color:#203b55; font-size:13px; }
-.portal-staff-transfer { margin:14px 0; padding:14px; border:1px solid #e1c79a; border-radius:10px; background:#fffaf0; }
-.portal-staff-transfer p { margin:0 0 10px; font-size:13px; color:#5a3f15; }
-.portal-staff-btn-warn { padding:9px 14px; border:1px solid #c58b2a; border-radius:7px; background:#fff; color:#7a4e08; font-weight:600; cursor:pointer; }
-.portal-staff-btn-warn:hover { background:#fdf1d6; }
-.portal-staff-reset-row { margin-bottom:14px; }
-.portal-staff-password-form { margin-top:8px; }
-.portal-staff-module-bulk { margin:8px 0 4px; }
-.portal-staff-activity-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px; }
-.portal-staff-activity-head h3 { margin:0; }
-.portal-staff-activity-filter { display:grid; gap:6px; max-width:260px; margin-bottom:12px; font-size:13px; color:#34536e; }
-.portal-staff-activity-filter select { padding:8px 10px; border:1px solid #bdcedd; border-radius:7px; background:#fff; color:#203b55; }
-.portal-staff-activity-list { list-style:none; margin:0; padding:0; display:grid; gap:8px; max-height:320px; overflow:auto; }
-.portal-staff-activity-item { padding:10px 12px; border:1px solid #d5e1ec; border-radius:8px; background:#fff; }
-.portal-staff-activity-item p { margin:6px 0 0; font-size:13px; color:#203b55; overflow-wrap:anywhere; }
-.portal-staff-activity-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.ps-compact { display:grid; gap:12px; color:#203b55; }
+.ps-head { display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid #d5e1ec; border-radius:10px; background:#f7fafd; }
+.ps-avatar { flex:0 0 40px; width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:#244d7a; color:#fff; font:700 14px/1 system-ui; }
+.ps-head-info { min-width:0; display:grid; gap:3px; }
+.ps-head-info h3 { margin:0; font-size:16px; line-height:1.25; color:#18334a; }
+.ps-head-info p { margin:0; font-size:12px; color:#5a7186; overflow-wrap:anywhere; }
+.ps-head-badges { display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
+.ps-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; border:1px solid #cbd9e6; background:#fff; color:#2b4a66; font:600 11px/1.4 system-ui; }
+.ps-badge-ok { border-color:#a5d5bc; background:#eef9f2; color:#1f6440; }
+.ps-badge-accent { border-color:#9fc0df; background:#eaf3fc; color:#1e4873; }
+.ps-badge-muted { background:#f2f6fa; color:#5b7186; }
+.ps-tabs { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid #d5e1ec; padding-bottom:8px; }
+.ps-tab { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid #cbd9e6; border-radius:999px; background:#fff; color:#315270; font:600 12px/1.2 system-ui; cursor:pointer; }
+.ps-tab.is-active { background:#244d7a; border-color:#244d7a; color:#fff; }
+.ps-tab-count { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:#e7eff7; color:#244d7a; font-size:11px; }
+.ps-tab.is-active .ps-tab-count { background:#ffffff2e; color:#fff; }
+.ps-pane[hidden] { display:none !important; }
+.ps-pane { display:grid; gap:10px; }
+.ps-form { display:grid; gap:10px; grid-template-columns:1fr; }
+.ps-grid { display:grid; gap:10px; }
+.ps-grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ps-grid-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.ps-addr-grid { display:grid; gap:10px; grid-template-columns:110px 1fr 1fr; }
+.ps-addr-full { grid-column:1/-1; }
+.ps-span-full { grid-column:1/-1; }
+.ps-field { display:grid; gap:4px; color:#34536e; font:600 12px/1.2 system-ui; }
+.ps-field input { width:100%; min-width:0; padding:7px 9px; border:1px solid #bdcedd; border-radius:7px; font:400 13px/1.35 system-ui; color:#18334a; background:#fff; }
+.ps-field input:focus { outline:2px solid #4c7898; outline-offset:1px; border-color:#4c7898; }
+.ps-details { border:1px solid #dde6ef; border-radius:8px; padding:8px 10px; background:#fafcfe; }
+.ps-details summary { cursor:pointer; font:600 12px/1.3 system-ui; color:#2b4a66; }
+.ps-details[open] summary { margin-bottom:8px; }
+.ps-form-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:2px; }
+.ps-btn { padding:7px 13px; border:1px solid #b8cbdc; border-radius:7px; background:#fff; color:#244d7a; font:600 12px/1.3 system-ui; cursor:pointer; }
+.ps-btn:hover { background:#eef4f9; }
+.ps-btn-primary { background:#244d7a; border-color:#244d7a; color:#fff; }
+.ps-btn-primary:hover { background:#1c3d62; }
+.ps-btn-ghost { border-color:transparent; background:transparent; color:#6b7f92; }
+.ps-btn-ghost:hover { background:#f2f5f8; color:#9c3232; }
+.ps-btn-warn { border-color:#c58b2a; background:#fffaf0; color:#7a4e08; }
+.ps-btn-warn:hover { background:#fdf1d6; }
+.ps-link-btn { padding:2px 6px; border:0; background:transparent; color:#244d7a; font:600 12px/1.2 system-ui; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.ps-link-btn:hover { color:#16324f; }
+.ps-status { margin:0; font-size:12px; color:#2d5678; }
+.ps-card { display:grid; gap:8px; padding:11px 12px; border:1px solid #d5e1ec; border-radius:10px; background:#fff; }
+.ps-card strong { font-size:13px; color:#18334a; }
+.ps-card-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.ps-card-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.ps-inline-links { display:flex; gap:6px; }
+.ps-chips { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0; }
+.ps-chip-toggle { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border:1px solid #cbd9e6; border-radius:999px; background:#f8fafc; color:#2b4a66; font:500 12px/1.2 system-ui; cursor:pointer; user-select:none; }
+.ps-chip-toggle input { width:14px; height:14px; margin:0; accent-color:#244d7a; }
+.ps-chip-toggle.is-active { border-color:#244d7a; background:#eaf3fc; color:#183b61; font-weight:600; }
+.portal-staff-pill { display:inline-flex; align-items:center; padding:3px 9px; border:1px solid #cad8e5; border-radius:999px; background:#f2f6fa; color:#203b55; font-size:11px; font-weight:600; }
+.portal-staff-muted { color:#5b7186; font-size:12px; margin:2px 0 0; }
+.ps-pw-actions { margin-top:2px; }
+.ps-inline-form { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ps-inline-form input { flex:1 1 200px; min-width:0; padding:7px 9px; border:1px solid #bdcedd; border-radius:7px; font-size:13px; }
+.ps-activity-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.portal-staff-activity-filter select { padding:5px 8px; border:1px solid #bdcedd; border-radius:7px; background:#fff; color:#203b55; font-size:12px; }
+.portal-staff-activity-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; max-height:300px; overflow:auto; }
+.portal-staff-activity-item { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding:7px 10px; border:1px solid #dce6f0; border-radius:8px; background:#fff; font-size:12px; }
+.ps-activity-desc { min-width:0; color:#1d3850; overflow-wrap:anywhere; }
+.ps-activity-time { color:#61788d; font-variant-numeric:tabular-nums; white-space:nowrap; font-size:11px; }
+@media(max-width:640px) {
+    .ps-grid-2,.ps-grid-3,.ps-addr-grid { grid-template-columns:1fr; }
+    .portal-staff-activity-item { grid-template-columns:auto minmax(0,1fr); }
+    .ps-activity-time { grid-column:1/-1; }
+}
 @media(max-width:600px) {
     /* The wizard already has its own title and guarded close action. Keeping
        the workspace heading as well used nearly half a short phone screen. */
