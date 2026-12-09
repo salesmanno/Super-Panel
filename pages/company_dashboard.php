@@ -93,20 +93,21 @@ try {
     $db = getDBConnection();
     if ($db) {
         // Sjekk om SMTP er konfigurert i email_configs
-        $stmt = $db->prepare("SELECT smtp_host, smtp_port, smtp_username FROM email_configs WHERE company_id = ?");
+        $stmt = $db->prepare("SELECT smtp_host, smtp_address, smtp_port, smtp_username, (smtp_password_encrypted IS NOT NULL AND TRIM(smtp_password_encrypted) != '') AS has_smtp_pw FROM email_configs WHERE company_id = ? LIMIT 1");
         $stmt->execute([$_SESSION['company_id']]);
         $smtpData = $stmt->fetch(PDO::FETCH_ASSOC);
-        
-        if ($smtpData && !empty($smtpData['smtp_host']) && !empty($smtpData['smtp_username'])) {
+        $smtpHost = trim((string) ($smtpData['smtp_address'] ?? $smtpData['smtp_host'] ?? ''));
+
+        if ($smtpData && $smtpHost !== '' && !empty($smtpData['smtp_username']) && !empty($smtpData['has_smtp_pw'])) {
             $smtpConfigured = true;
         }
         
-        // Sjekk om email_accounts har data
-        $stmt = $db->prepare("SELECT COUNT(*) FROM email_accounts WHERE company_id = ?");
+        // Sjekk om email_accounts har aktiv konto
+        $stmt = $db->prepare("SELECT COUNT(*) FROM email_accounts WHERE company_id = ? AND is_active = 1");
         $stmt->execute([$_SESSION['company_id']]);
         $hasAccount = ($stmt->fetchColumn() > 0);
         
-        // Email er kun konfigurert hvis både SMTP og konto finnes
+        // Email er kun konfigurert hvis både aktiv konto (email_accounts) og SMTP-oppsett (email_configs) finnes
         $webmailConfigured = $smtpConfigured && $hasAccount;
     }
 } catch (Exception $e) {

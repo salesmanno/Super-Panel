@@ -8,11 +8,15 @@ try {
         require_once __DIR__.'/../includes/portal_module_access.php';
         $wmKeys = portalModuleKeys($db,(string)$_SESSION['company_id']);
         $wmEventRecipientsAllowed = in_array('events',$wmKeys,true) && (bool)array_intersect(['email','webmail'],$wmKeys);
-        $chkStmt = $db->prepare("SELECT smtp_address, smtp_username FROM email_configs WHERE company_id = ? LIMIT 1");
+        $accStmt = $db->prepare("SELECT COUNT(*) FROM email_accounts WHERE company_id = ? AND is_active = 1");
+        $accStmt->execute([$_SESSION['company_id']]);
+        $hasEmailAccount = ((int) $accStmt->fetchColumn()) > 0;
+        $chkStmt = $db->prepare("SELECT smtp_host, smtp_address, smtp_username, (smtp_password_encrypted IS NOT NULL AND TRIM(smtp_password_encrypted) != '') AS has_smtp_pw FROM email_configs WHERE company_id = ? LIMIT 1");
         $chkStmt->execute([$_SESSION['company_id']]);
         $chkConfig = $chkStmt->fetch(PDO::FETCH_ASSOC);
-        $smtpConfigured = !empty($chkConfig['smtp_address']) && !empty($chkConfig['smtp_username']);
-        $webmailConfigured = $smtpConfigured;
+        $chkHost = trim((string) ($chkConfig['smtp_address'] ?? $chkConfig['smtp_host'] ?? ''));
+        $smtpConfigured = $chkHost !== '' && !empty($chkConfig['smtp_username']) && !empty($chkConfig['has_smtp_pw']);
+        $webmailConfigured = $hasEmailAccount && $smtpConfigured;
     }
 } catch (Exception $e) {}
 ?>

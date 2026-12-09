@@ -49,7 +49,7 @@ try {
     }
 
     $stmt = $db->prepare("
-        SELECT smtp_address, smtp_port, smtp_username, smtp_password_encrypted, email, display_name
+        SELECT smtp_host, smtp_address, smtp_port, smtp_username, smtp_password_encrypted, email, display_name
         FROM email_configs
         WHERE company_id = ?
         LIMIT 1
@@ -57,9 +57,10 @@ try {
     $stmt->execute([$companyId]);
     $config = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$config || empty($config['smtp_address']) || empty($config['smtp_username'])) {
+    $smtpHost = trim((string) ($config['smtp_address'] ?? $config['smtp_host'] ?? ''));
+    if (!$config || $smtpHost === '' || empty($config['smtp_username'])) {
         ob_end_clean();
-        echo json_encode(['success' => false, 'error' => 'SMTP ikke konfigurert (mangler smtp_address)']);
+        echo json_encode(['success' => false, 'error' => 'SMTP ikke konfigurert (mangler SMTP-server eller brukernavn)']);
         exit;
     }
 
@@ -85,7 +86,7 @@ try {
     $fromName  = $config['display_name'] ?? $companyName;
 
     $smtp = new SMTPClient(
-        $config['smtp_address'],
+        $smtpHost,
         $config['smtp_port'] ?? 465,
         $config['smtp_username'],
         $config['smtp_password_encrypted']
