@@ -29,8 +29,13 @@
   };
   const shortOrderNo = value => {
     const raw = String(value ?? '').trim();
-    const match = raw.match(/^([A-Z0-9]+-[A-Z0-9]+-)([A-Za-z0-9]{6,})$/);
-    return match ? `${match[1]}${match[2].slice(0, 5)}` : raw;
+    if (!raw) return '';
+    let token = '';
+    let match = raw.match(/^SVC[_-]SALES-([A-Za-z0-9]{5,})$/i);
+    if (match) token = match[1].slice(0, 5).toUpperCase();
+    else if ((match = raw.match(/^(?:N|S)-\d{8}-([a-f0-9]{32})$/i))) token = match[1].slice(0, 5).toUpperCase();
+    else token = raw.replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase().padStart(5, '0');
+    return `SVC_SALES-${token}`;
   };
   const date = value => {
     if(!value)return '–';

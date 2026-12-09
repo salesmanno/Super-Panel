@@ -6,8 +6,16 @@ require_once __DIR__.'/tenant_customer_contacts.php';
 function salesShortOrderNumber(?string $number): string {
     $raw=trim((string)$number);
     if($raw==='')return '';
-    if(preg_match('/^([A-Z0-9]+-[A-Z0-9]+-)([A-Za-z0-9]{6,})$/',$raw,$m))return $m[1].substr($m[2],0,5);
-    return $raw;
+    if(preg_match('/^SVC[_-]SALES-([A-Za-z0-9]{5,})$/i',$raw,$m)) {
+        $token=strtoupper(substr($m[1],0,5));
+    } elseif(preg_match('/^(?:N|S)-\d{8}-([A-Fa-f0-9]{32})$/',$raw,$m)) {
+        $token=strtoupper(substr($m[1],0,5));
+    } else {
+        $compact=strtoupper(preg_replace('/[^A-Za-z0-9]/','',$raw)??'');
+        $token=substr($compact,-5);
+        if(strlen($token)<5)$token=str_pad($token,5,'0',STR_PAD_LEFT);
+    }
+    return 'SVC_SALES-'.$token;
 }
 function salesFormatWeightGrams(?int $grams): string {
     if($grams===null || $grams<=0)return '';
