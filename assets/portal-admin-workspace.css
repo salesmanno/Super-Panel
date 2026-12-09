@@ -138,6 +138,15 @@
 .portal-staff-btn-warn:hover { background:#fdf1d6; }
 .portal-staff-reset-row { margin-bottom:14px; }
 .portal-staff-password-form { margin-top:8px; }
+.portal-staff-module-bulk { margin:8px 0 4px; }
+.portal-staff-activity-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.portal-staff-activity-head h3 { margin:0; }
+.portal-staff-activity-filter { display:grid; gap:6px; max-width:260px; margin-bottom:12px; font-size:13px; color:#34536e; }
+.portal-staff-activity-filter select { padding:8px 10px; border:1px solid #bdcedd; border-radius:7px; background:#fff; color:#203b55; }
+.portal-staff-activity-list { list-style:none; margin:0; padding:0; display:grid; gap:8px; max-height:320px; overflow:auto; }
+.portal-staff-activity-item { padding:10px 12px; border:1px solid #d5e1ec; border-radius:8px; background:#fff; }
+.portal-staff-activity-item p { margin:6px 0 0; font-size:13px; color:#203b55; overflow-wrap:anywhere; }
+.portal-staff-activity-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 @media(max-width:600px) {
     /* The wizard already has its own title and guarded close action. Keeping
        the workspace heading as well used nearly half a short phone screen. */

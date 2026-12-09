@@ -139,10 +139,58 @@ function portalStaffProfile(PDO $db,string $company,string $staffId): array {
         ];
     }
 
+    $activity=[];
+    $activityTotal=0;
+    if ($viewerIsSupervisor) {
+        $accIdsQuery=$db->prepare('SELECT id FROM tenant_admins WHERE tenant_staff_id=? AND company_id=?');
+        $accIdsQuery->execute([$staffId,$company]);
+        $actorIds=array_values(array_unique(array_filter(array_merge(
+            array_map('strval',$accIdsQuery->fetchAll(PDO::FETCH_COLUMN)),
+            [$staffId]
+        ))));
+        if ($actorIds) {
+            try {
+                require_once __DIR__.'/tenant_audit.php';
+                $placeholders=implode(',',array_fill(0,count($actorIds),'?'));
+                $countQ=$db->prepare("SELECT COUNT(*) FROM audit_logs WHERE company_id=? AND user_id IN ({$placeholders})");
+                $countQ->execute([$company,...$actorIds]);
+                $activityTotal=(int)$countQ->fetchColumn();
+
+                $logQ=$db->prepare("SELECT id,company_id,user_id,user_type,action,resource_type,resource_id,resource_name,old_values,new_values,performed_at,module
+                    FROM audit_logs WHERE company_id=? AND user_id IN ({$placeholders})
+                    ORDER BY performed_at DESC,id DESC LIMIT 50");
+                $logQ->execute([$company,...$actorIds]);
+                $labels=tenantAuditPresentationLabels();
+                foreach ($logQ->fetchAll(PDO::FETCH_ASSOC) as $logRow) {
+                    $pub=tenantAuditPublicRow($logRow);
+                    $modKey=(string)($pub['module']??'');
+                    $actKey=(string)($pub['action']??'');
+                    $resType=(string)($pub['resource_type']??'');
+                    $activity[]=[
+                        'id'=>(string)($pub['id']??''),
+                        'performed_at'=>(string)($pub['performed_at']??''),
+                        'module'=>$modKey,
+                        'module_label'=>$labels['modules'][$modKey] ?? ($modKey !== '' ? $modKey : 'System'),
+                        'action'=>$actKey,
+                        'action_label'=>tenantAuditActionLabel($actKey),
+                        'resource_type'=>$resType,
+                        'resource_label'=>$labels['resources'][$resType] ?? $resType,
+                        'resource_name'=>(string)($pub['resource_name']??''),
+                    ];
+                }
+            } catch (Throwable $ignored) {
+                $activity=[];
+                $activityTotal=0;
+            }
+        }
+    }
+
     return [
         'staff'=>$staff,
         'account'=>$account,
         'modules'=>$modules,
+        'activity'=>$activity,
+        'activity_total'=>$activityTotal,
         'is_self'=>$isSelf,
         'viewer_is_supervisor'=>$viewerIsSupervisor,
         'can_edit'=>true,
@@ -170,14 +218,14 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
     $q->execute([$company]);
 
     $action=(string)($input['action'] ?? '');
-    $allowedActions=['create','update','deactivate','change_password','set_password','request_password_reset','module_grant','module_revoke','transfer_supervisor'];
+    $allowedActions=['create','update','deactivate','change_password','set_password','request_password_reset','module_grant','module_revoke','modules_set','transfer_supervisor'];
     if (!in_array($action,$allowedActions,true)) throw new InvalidArgumentException('Ugyldig ansatthandling.');
 
     $id=(string)($input['id'] ?? '');
     if ($action!=='create' && ($id==='' || strlen($id)>36)) throw new InvalidArgumentException('Velg en gyldig ansatt.');
     $isSelf=$id!=='' && $selfStaffId!=='' && hash_equals($selfStaffId,$id);
 
-    if (in_array($action,['create','deactivate','set_password','request_password_reset','module_grant','module_revoke','transfer_supervisor'],true) && !$isManager) {
+    if (in_array($action,['create','deactivate','set_password','request_password_reset','module_grant','module_revoke','modules_set','transfer_supervisor'],true) && !$isManager) {
         throw new DomainException('Kun firmaveileder kan utføre denne handlingen.');
     }
     if ($action==='update' && !$isManager && !$isSelf) {
@@ -186,11 +234,11 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
     if ($action==='change_password' && !$isSelf) {
         throw new DomainException('Du kan bare bytte ditt eget passord her.');
     }
-    if (in_array($action,['transfer_supervisor','set_password','request_password_reset','module_grant','module_revoke'],true) && !$viewerIsSupervisor) {
+    if (in_array($action,['transfer_supervisor','set_password','request_password_reset','module_grant','module_revoke','modules_set'],true) && !$viewerIsSupervisor) {
         throw new DomainException('Kun firmaveileder kan utføre denne handlingen.');
     }
 
-    if (in_array($action,['change_password','set_password','request_password_reset','module_grant','module_revoke','transfer_supervisor'],true)) {
+    if (in_array($action,['change_password','set_password','request_password_reset','module_grant','module_revoke','modules_set','transfer_supervisor'],true)) {
         $q=$db->prepare('SELECT * FROM tenant_staff WHERE id=? AND company_id=? FOR UPDATE');
         $q->execute([$id,$company]);
         $staff=$q->fetch(PDO::FETCH_ASSOC);
@@ -308,6 +356,71 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
                     (string)$target['username'],[],['operation'=>$action,'module_id'=>$module],'success',[],tenantAuditActor($db,$company));
             }
             return ['id'=>$id,'changed'=>$changed];
+        }
+
+        if ($action==='modules_set') {
+            if ((int)$target['tenant_supervisor']===1) {
+                throw new DomainException('Firmaveiledere har automatisk alle bedriftens aktive moduler.');
+            }
+            $requested=$input['module_ids']??null;
+            if (!is_array($requested)) throw new InvalidArgumentException('Ugyldig modulliste.');
+            $requestedIds=[];
+            foreach ($requested as $mid) {
+                if (!is_string($mid) || $mid==='' || strlen($mid)>36) throw new InvalidArgumentException('Ugyldig modul i listen.');
+                $requestedIds[$mid]=true;
+            }
+            $mq=$db->prepare('SELECT DISTINCT sm.id,sm.module_key FROM system_modules sm
+                JOIN tenant_company_modules cm ON cm.module_id=sm.id
+                WHERE cm.company_id=? AND cm.is_active=1 AND sm.is_active=1');
+            $mq->execute([$company]);
+            $own=array_map('strval',array_column(tenantEffectiveModules($db,(string)$viewer['id']),'id'));
+            $allowed=[];
+            foreach ($mq->fetchAll(PDO::FETCH_ASSOC) as $mod) {
+                $mid=(string)$mod['id'];
+                if (in_array((string)$mod['module_key'],['website','ditt_nettsted'],true)) continue;
+                if (!in_array($mid,$own,true)) continue;
+                $allowed[$mid]=true;
+            }
+            foreach (array_keys($requestedIds) as $mid) {
+                if (!isset($allowed[$mid])) {
+                    throw new DomainException('En eller flere valgte moduler er ikke tilgjengelige i bedriftens modulutvalg.');
+                }
+            }
+            $curQ=$db->prepare('SELECT module_id FROM tenant_admin_modules WHERE tenant_admin_id=? FOR UPDATE');
+            $curQ->execute([$targetId]);
+            $current=array_flip(array_map('strval',$curQ->fetchAll(PDO::FETCH_COLUMN)));
+            $added=[];
+            $removed=[];
+            foreach (array_keys($allowed) as $mid) {
+                $want=isset($requestedIds[$mid]);
+                $has=isset($current[$mid]);
+                if ($want && !$has) {
+                    $db->prepare('INSERT INTO tenant_admin_modules (tenant_admin_id,module_id,granted_by,granted_at) VALUES (?,?,?,CURRENT_TIMESTAMP)')
+                        ->execute([$targetId,$mid,(string)$viewer['id']]);
+                    $added[]=$mid;
+                } elseif (!$want && $has) {
+                    $db->prepare('DELETE FROM tenant_admin_modules WHERE tenant_admin_id=? AND module_id=?')
+                        ->execute([$targetId,$mid]);
+                    $removed[]=$mid;
+                }
+            }
+            $verQ=$db->prepare('SELECT module_id FROM tenant_admin_modules WHERE tenant_admin_id=?');
+            $verQ->execute([$targetId]);
+            $stored=array_flip(array_map('strval',$verQ->fetchAll(PDO::FETCH_COLUMN)));
+            foreach (array_keys($allowed) as $mid) {
+                if (isset($stored[$mid]) !== isset($requestedIds[$mid])) {
+                    throw new RuntimeException('Modultilgangene kunne ikke bekreftes.');
+                }
+            }
+            $changed=count($added)>0 || count($removed)>0;
+            if ($changed) {
+                tenantAuditRecord($db,$company,'company','update','tenant_admins',$targetId,
+                    (string)$target['username'],
+                    ['removed_modules'=>$removed],
+                    ['operation'=>'modules_set','added_modules'=>$added,'module_ids'=>array_keys($requestedIds)],
+                    'success',[],tenantAuditActor($db,$company));
+            }
+            return ['id'=>$id,'changed'=>$changed,'message'=>$changed?'Modultilgangene er oppdatert.':'Ingen endringer i modultilgangene.'];
         }
 
         if ($action==='transfer_supervisor') {

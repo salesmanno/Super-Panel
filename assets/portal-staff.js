@@ -151,24 +151,73 @@
         }
 
         if (profile.can_manage_modules) {
+            const delegatable = (profile.modules || []).filter(m => m.delegatable);
+            if (!delegatable.length) {
+                section.append(node('p', 'Ingen delegerbare moduler tilgjengelig i bedriftens modulutvalg.', 'portal-staff-muted'));
+                return;
+            }
+            const summary = node('p', '', 'portal-staff-muted');
+            const updateSummary = () => {
+                const count = delegatable.filter(m => (account.modules || []).includes(String(m.id))).length;
+                summary.textContent = `Valgt ${count} av ${delegatable.length} tilgjengelige moduler i bedriftens modulutvalg.`;
+            };
+            updateSummary();
+
+            const bulkRow = node('div', undefined, 'paw-actions portal-staff-module-bulk');
+            const grantAllBtn = node('button', 'Tildel alle');
+            grantAllBtn.type = 'button';
+            const revokeAllBtn = node('button', 'Fjern alle');
+            revokeAllBtn.type = 'button';
+            bulkRow.append(grantAllBtn, revokeAllBtn);
+
             const list = node('div', undefined, 'portal-staff-modules');
             const feedback = node('p');
             feedback.setAttribute('role', 'status');
             let busy = false;
-            const delegatable = (profile.modules || []).filter(m => m.delegatable);
-            if (!delegatable.length) {
-                section.append(node('p', 'Ingen delegerbare moduler tilgjengelig for denne bedriften.', 'portal-staff-muted'));
-                return;
-            }
+            const setBusy = flag => {
+                busy = flag;
+                list.querySelectorAll('input').forEach(input => { input.disabled = flag; });
+                grantAllBtn.disabled = flag;
+                revokeAllBtn.disabled = flag;
+            };
+            const checkboxes = new Map();
+
+            const applyBulk = async moduleIds => {
+                if (busy) return;
+                setBusy(true);
+                feedback.textContent = 'Lagrer modultilganger …';
+                try {
+                    const saved = await request({
+                        action: 'modules_set',
+                        id: String(profile.staff.id),
+                        module_ids: moduleIds
+                    });
+                    const nextModules = saved.profile?.account?.modules;
+                    if (!Array.isArray(nextModules)) throw Error('Lagret modultilgang kunne ikke bekreftes.');
+                    account.modules = nextModules;
+                    for (const [mid, cb] of checkboxes.entries()) cb.checked = nextModules.includes(mid);
+                    updateSummary();
+                    feedback.textContent = saved.message || 'Modultilgangene er oppdatert.';
+                    document.dispatchEvent(new CustomEvent('portal:content-committed'));
+                } catch (error) {
+                    feedback.textContent = error.message;
+                } finally {
+                    setBusy(false);
+                }
+            };
+
+            grantAllBtn.addEventListener('click', () => applyBulk(delegatable.map(m => String(m.id))));
+            revokeAllBtn.addEventListener('click', () => applyBulk([]));
+
             for (const mod of delegatable) {
                 const label = node('label');
                 const check = node('input');
                 check.type = 'checkbox';
                 check.checked = (account.modules || []).includes(String(mod.id));
+                checkboxes.set(String(mod.id), check);
                 check.addEventListener('change', async () => {
                     if (busy) return;
-                    busy = true;
-                    list.querySelectorAll('input').forEach(input => { input.disabled = true; });
+                    setBusy(true);
                     const selected = check.checked;
                     feedback.textContent = 'Lagrer modultilgang …';
                     try {
@@ -182,20 +231,20 @@
                             throw Error('Lagret modultilgang samsvarer ikke. Åpne profilen på nytt.');
                         }
                         account.modules = nextModules;
+                        updateSummary();
                         feedback.textContent = mod.name + (selected ? ' er aktivert.' : ' er fjernet.');
                         document.dispatchEvent(new CustomEvent('portal:content-committed'));
                     } catch (error) {
                         check.checked = !selected;
                         feedback.textContent = error.message;
                     } finally {
-                        busy = false;
-                        list.querySelectorAll('input').forEach(input => { input.disabled = false; });
+                        setBusy(false);
                     }
                 });
                 label.append(check, node('span', mod.name));
                 list.append(label);
             }
-            section.append(list, feedback);
+            section.append(summary, bulkRow, list, feedback);
         } else {
             const granted = (profile.modules || []).filter(m => (account.modules || []).includes(String(m.id)));
             if (!granted.length) {
@@ -336,6 +385,81 @@
         }
     }
 
+    function formatNorwegianDateTime(raw) {
+        if (!raw) return '';
+        const match = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+        if (match) return `${match[3]}.${match[2]}.${match[1]} ${match[4]}:${match[5]}`;
+        return String(raw);
+    }
+
+    function renderActivitySection(section, profile) {
+        section.replaceChildren();
+        if (!profile.viewer_is_supervisor) return;
+        const items = Array.isArray(profile.activity) ? profile.activity : [];
+        const total = Number(profile.activity_total || items.length);
+        const header = node('div', undefined, 'portal-staff-activity-head');
+        header.append(node('h3', 'Utførte hendelser'));
+        if (total > 0) {
+            const countText = total > items.length
+                ? `Viser nyeste ${items.length} av ${total} hendelser`
+                : `${total} ${total === 1 ? 'hendelse' : 'hendelser'}`;
+            header.append(node('span', countText, 'portal-staff-muted'));
+        }
+        section.append(header);
+
+        if (!items.length) {
+            section.append(node('p', profile.account
+                ? 'Ingen registrerte hendelser utført av denne ansatte.'
+                : 'Ingen tilknyttet Super-bruker, så ingen portalhendelser er registrert.', 'portal-staff-muted'));
+            return;
+        }
+
+        const modules = [...new Map(items.map(item => [item.module || '', item.module_label || 'System'])).entries()];
+        let selectedModule = '';
+        const list = node('ul', undefined, 'portal-staff-activity-list');
+
+        const draw = () => {
+            list.replaceChildren();
+            const visible = selectedModule ? items.filter(item => (item.module || '') === selectedModule) : items;
+            for (const entry of visible) {
+                const li = node('li', undefined, 'portal-staff-activity-item');
+                const top = node('div', undefined, 'portal-staff-activity-top');
+                top.append(
+                    node('span', entry.module_label || 'System', 'portal-staff-pill'),
+                    node('time', formatNorwegianDateTime(entry.performed_at), 'portal-staff-muted')
+                );
+                const desc = [entry.action_label || entry.action, entry.resource_name || entry.resource_label]
+                    .filter(Boolean).join(' · ');
+                li.append(top, node('p', desc));
+                list.append(li);
+            }
+        };
+
+        if (modules.length > 1) {
+            const filterWrap = node('label', 'Filtrer på modul', 'portal-staff-activity-filter');
+            const select = document.createElement('select');
+            const allOpt = document.createElement('option');
+            allOpt.value = '';
+            allOpt.textContent = 'Alle moduler';
+            select.append(allOpt);
+            for (const [key, label] of modules) {
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.textContent = label;
+                select.append(opt);
+            }
+            select.addEventListener('change', () => {
+                selectedModule = select.value;
+                draw();
+            });
+            filterWrap.append(select);
+            section.append(filterWrap);
+        }
+
+        draw();
+        section.append(list);
+    }
+
     let opening = 0;
     async function open(id = null) {
         const revision = ++opening;
@@ -400,15 +524,17 @@
 
         const accountSection = node('section', undefined, 'portal-staff-section');
         const passwordSection = node('section', undefined, 'portal-staff-section');
+        const activitySection = node('section', undefined, 'portal-staff-section');
         if (profile) {
             const refreshSections = nextProfile => {
                 profile = nextProfile;
                 person = nextProfile.staff;
                 renderAccountSection(accountSection, profile, refreshSections);
                 renderPasswordSection(passwordSection, profile);
+                renderActivitySection(activitySection, profile);
                 if (!profile.can_deactivate && remove.isConnected) remove.remove();
             };
-            host.append(accountSection, passwordSection);
+            host.append(accountSection, passwordSection, activitySection);
             refreshSections(profile);
         }
 

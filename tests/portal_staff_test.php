@@ -46,8 +46,11 @@ $stmt=$db->prepare("INSERT INTO tenant_admins VALUES(?,?,?,?,?,?,?,?,?)");
 $stmt->execute(['admin','a','boss','veileder','boss@example.test',$bossHash,'admin',1,1]);
 $stmt->execute(['account','a','staff','ada','ada@example.test',$adaHash,'admin',1,0]);
 $db->exec("INSERT INTO tenant_admin_sessions VALUES('account','other-sess',1,NULL),('admin','boss-sess',1,NULL);");
-$db->exec("INSERT INTO system_modules VALUES('web','Website','website',1),('site','Ditt Nettsted','ditt_nettsted',1),('sales','Salg','sales',1);
-INSERT INTO tenant_company_modules VALUES('a','web',1),('a','site',1),('a','sales',1);");
+$db->exec("INSERT INTO system_modules VALUES('web','Website','website',1),('site','Ditt Nettsted','ditt_nettsted',1),('sales','Salg','sales',1),('events','Arrangementer','events',1),('rental','Utleie','rental',1);
+INSERT INTO tenant_company_modules VALUES('a','web',1),('a','site',1),('a','sales',1),('a','events',1),('b','rental',1);");
+$db->exec("INSERT INTO audit_logs VALUES
+('log-1','a','account','tenant_admin','ada@example.test','sales.order_created','sales_orders','ord-1','Ordre #1','{}','{}','info','2026-12-09 14:15:00','sales'),
+('log-2','b','account','tenant_admin','ada@example.test','rental.update','rental_objects','r-1','Fremmed firma','{}','{}','info','2026-12-09 14:20:00','rental');");
 $_SESSION=['tenant_admin_id'=>'admin','company_id'=>'a','entity_form_csrf'=>'fixture'];
 $_SERVER['REQUEST_METHOD']='POST';
 function row(PDO $db,string $id): array {
@@ -76,15 +79,22 @@ refuse(fn()=>change($db,['action'=>'update','id'=>'other','version'=>version($db
 refuse(fn()=>change($db,['action'=>'deactivate','id'=>'boss','version'=>version($db,'boss')]),'Supervisor/self removed');
 refuse(fn()=>change($db,['action'=>'create','values'=>array_replace($values,['email'=>'not email'])]),'Invalid email accepted');
 
-// Supervisor views another staff profile: module grant/revoke, password reset request, set password
+// Supervisor views another staff profile: module grant/revoke, bulk modules_set, activity log, password reset request, set password
 $profile=portalStaffProfile($db,'a','staff');
 ok($profile['viewer_is_supervisor'] && !$profile['is_self'] && $profile['can_manage_modules'] && $profile['can_transfer_supervisor'],'Supervisor profile flags wrong');
 ok($profile['account']['tenant_supervisor']===0,'Target supervisor flag wrong');
+ok($profile['activity_total']===1 && count($profile['activity'])===1 && $profile['activity'][0]['id']==='log-1','Supervisor activity log missing or leaked cross-tenant row');
 refuse(fn()=>change($db,['action'=>'module_grant','id'=>'staff','module_id'=>'web']),'Website module delegation allowed');
-$granted=change($db,['action'=>'module_grant','id'=>'staff','module_id'=>'sales']);
-ok($granted['changed'],'Sales module grant failed');
+refuse(fn()=>change($db,['action'=>'modules_set','id'=>'staff','module_ids'=>['sales','rental']]),'Out-of-company module allowed in modules_set');
+refuse(fn()=>change($db,['action'=>'modules_set','id'=>'staff','module_ids'=>['sales','web']]),'Website module allowed in modules_set');
+$bulkGrant=change($db,['action'=>'modules_set','id'=>'staff','module_ids'=>['sales','events']]);
+ok($bulkGrant['changed'],'Bulk modules_set grant failed');
 $profile=portalStaffProfile($db,'a','staff');
-ok(in_array('sales',$profile['account']['modules'],true),'Granted module missing from profile');
+ok(in_array('sales',$profile['account']['modules'],true) && in_array('events',$profile['account']['modules'],true),'Bulk granted modules missing');
+$bulkTrim=change($db,['action'=>'modules_set','id'=>'staff','module_ids'=>['sales']]);
+ok($bulkTrim['changed'],'Bulk modules_set trim failed');
+$profile=portalStaffProfile($db,'a','staff');
+ok($profile['account']['modules']===['sales'],'Bulk trim did not leave only sales');
 $reqReset=change($db,['action'=>'request_password_reset','id'=>'staff']);
 ok($reqReset['changed'] && (int)$db->query("SELECT COUNT(*) FROM email_queue WHERE source_id='account' AND module_source='staff_password_reset'")->fetchColumn()===1,'Password reset request not queued');
 $setPw=change($db,['action'=>'set_password','id'=>'staff','new_password'=>'NewSupervisorPass123!']);
@@ -94,6 +104,7 @@ ok($setPw['changed'] && password_verify('NewSupervisorPass123!',(string)$db->que
 $_SESSION['tenant_admin_id']='account';
 $selfProfile=portalStaffProfile($db,'a','staff');
 ok($selfProfile['is_self'] && !$selfProfile['viewer_is_supervisor'] && !$selfProfile['can_manage_modules'] && !$selfProfile['can_transfer_supervisor'] && $selfProfile['can_change_own_password'],'Self profile flags wrong');
+ok(empty($selfProfile['activity']) && $selfProfile['activity_total']===0,'Non-supervisor received activity logs');
 refuse(fn()=>portalStaffProfile($db,'a','boss'),'Non-supervisor allowed to view boss profile');
 refuse(fn()=>change($db,['action'=>'update','id'=>'boss','version'=>version($db,'boss'),'values'=>$values]),'Non-supervisor allowed to edit boss');
 refuse(fn()=>change($db,['action'=>'module_grant','id'=>'staff','module_id'=>'sales']),'Non-supervisor allowed module_grant');
