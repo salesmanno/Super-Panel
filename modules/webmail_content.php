@@ -182,7 +182,9 @@ try {
     .wm-main-inner { flex-direction: column; }
     .wm-list-pane { width: 100%; border-right: none; border-bottom: 1px solid #dee2e6; max-height: 280px; }
     .wm-content-pane { min-height: 300px; }
-    .wm-automailer-accordion { display: none; }
+    .wm-automailer-accordion { width: 100%; flex: 0 0 100%; }
+    .wm-sidebar .wm-divider { width: 100%; }
+    .wm-automailer-accordion .form-check-label { overflow-wrap: anywhere; }
 }
 </style>
 <?php if (!$webmailConfigured): ?>
@@ -230,13 +232,14 @@ try {
         <div class="accordion wm-automailer-accordion border-0" id="wmAutomailerAccordion">
             <div class="accordion-item border-0 bg-transparent">
                 <h2 class="accordion-header">
-                    <button class="accordion-button collapsed bg-transparent" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#wmAutomailerBody">
+                    <button class="accordion-button bg-transparent" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#wmAutomailerBody"
+                            aria-expanded="true" aria-controls="wmAutomailerBody">
                         <i class="bi bi-envelope-paper me-2 text-muted"></i>
                         <small>AutoMailer</small>
                     </button>
                 </h2>
-                <div id="wmAutomailerBody" class="accordion-collapse collapse" data-bs-parent="#wmAutomailerAccordion">
+                <div id="wmAutomailerBody" class="accordion-collapse collapse show" data-bs-parent="#wmAutomailerAccordion">
                     <div class="accordion-body p-2">
                         <div id="wm-automailer-content">
                             <div class="text-center text-muted py-2"><small>Laster...</small></div>
@@ -249,13 +252,6 @@ try {
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="wm-divider"></div>
-        <div class="px-2 pb-2">
-            <button class="btn btn-outline-secondary btn-sm w-100" onclick="wmRunDbMigration()" id="wm-migrate-btn" title="Legg til module_source-kolonne i email_logs og email_queue">
-                <i class="bi bi-database-gear me-1"></i><small>Kjør DB-migrasjon</small>
-            </button>
-            <div id="wm-migrate-result" class="mt-1" style="display:none;font-size:0.75rem;"></div>
         </div>
     </div>
 
@@ -653,34 +649,6 @@ function wmReplyToIncoming(fromAddr, subject) {
 function wmResetInboxDetail() {
     const d = document.getElementById('wm-inbox-detail');
     if (d) d.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-envelope-open fs-1 d-block mb-3 text-secondary"></i><p>Velg en e-post</p></div>';
-}
-
-async function wmRunDbMigration() {
-    const btn = document.getElementById('wm-migrate-btn');
-    const res = document.getElementById('wm-migrate-result');
-    if (!btn) return;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span><small>Kjører...</small>';
-    res.style.display = 'none';
-    try {
-        const resp = await fetch('/api/run_migrate_email_module_source.php', {method:'POST', credentials:'same-origin'});
-        const data = await resp.json();
-        res.style.display = 'block';
-        if (data.success) {
-            res.className = 'mt-1 text-success';
-            res.textContent = (data.altered || []).join(' | ') || 'Ferdig';
-        } else {
-            res.className = 'mt-1 text-danger';
-            res.textContent = (data.errors || [data.error]).join(' | ');
-        }
-    } catch(e) {
-        res.style.display = 'block';
-        res.className = 'mt-1 text-danger';
-        res.textContent = e.message;
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-database-gear me-1"></i><small>Kjør DB-migrasjon</small>';
-    }
 }
 
 /* ===== COMPOSE ===== */
