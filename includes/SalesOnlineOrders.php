@@ -99,16 +99,27 @@ trait SalesOnlineOrders {
         if($fulfillment==='')$fulfillment='ship';
         $saved=$details?json_decode($details['form_snapshots'],true,32,JSON_THROW_ON_ERROR):[];
         $paymentMethod=$this->resolveOnlinePaymentMethod($row,$ledger,$parsedNotes);
+        $freighter=trim((string)($row['freighter']??'')) ?: ($parsedNotes['shipping_carrier']??null);
+        $shippingReceipts=[];
+        try {
+            $shippingReceipts=$this->q("SELECT id,recipient_email,status,created_at FROM email_queue WHERE company_id=? AND module_source='sales_shipping' AND source_id=? ORDER BY created_at DESC LIMIT 5",
+                [$this->company,$row['id']])->fetchAll(PDO::FETCH_ASSOC);
+        } catch(PDOException $e) {
+            $shippingReceipts=[];
+        }
+        $fulfillmentStatus=$details['fulfillment_status']??'new';
         $view=['id'=>$row['id'],'order_number'=>salesShortOrderNumber($row['order_number']),'order_number_full'=>$row['order_number'],'channel'=>'online',
             'created_at'=>$row['created_at'],'status'=>$row['status'],'payment_status'=>$payment,
             'payment_method'=>$paymentMethod,'fulfillment_type'=>$fulfillment,
-            'shipping_carrier'=>$parsedNotes['shipping_carrier']??null,
+            'freighter'=>$freighter,'shipping_carrier'=>$freighter,
             'shipping_minor'=>$parsedNotes['shipping_minor']??($fulfillment==='ship'?0:null),
             'tax_registered'=>$this->taxRegistered,
             'total_minor'=>SalesMoney::minor($row['total']),'subtotal_minor'=>SalesMoney::minor($row['subtotal']),
             'tax_minor'=>SalesMoney::minor($row['tax_total']),'currency'=>$row['currency'],'notes'=>$parsedNotes['display_notes'],
-            'fulfillment_status'=>$details['fulfillment_status']??'new','tracking_number'=>$details['tracking_number']??'',
+            'fulfillment_status'=>$fulfillmentStatus,'tracking_number'=>$details['tracking_number']??'',
             'shipped_at'=>$details['shipped_at']??null,'shipped_by'=>$details['shipped_by_name']??null,
+            'shipping_receipts'=>$shippingReceipts,
+            'can_send_shipping_receipt'=>$ready && $fulfillmentStatus==='shipped',
             'shipping_available'=>$ready,'shipping_revision'=>salesOnlineShippingRevision($row,$details,$payment),
             'can_ship'=>$ready && in_array($row['status'],['pending','paid','completed'],true),
             'can_change_payment_status'=>$payment==='pending' && $row['status']==='pending',
@@ -156,8 +167,16 @@ trait SalesOnlineOrders {
             $tracking=$data['tracking_number']??'';
             if(!is_string($tracking) || mb_strlen(trim($tracking))>100 || preg_match('/[\x00-\x1f\x7f]/',$tracking))
                 throw new InvalidArgumentException('Sporingsnummeret kan ha maksimalt 100 tegn uten kontrolltegn.');
-            $tracking=trim($tracking);$details=salesOnlineDetails($this->db,$this->company,$id,true);
-            if(($details['fulfillment_status']??'')==='shipped' && ($details['tracking_number']??'')===$tracking)return;
+            $tracking=trim($tracking);
+            $hasFreighterCol=salesOrdersHasFreighterColumn($this->db);
+            $freighterProvided=array_key_exists('freighter',$data);
+            $freighter=$freighterProvided?($data['freighter']??''):((string)($row['freighter']??''));
+            if(!is_string($freighter) || mb_strlen(trim($freighter))>250 || preg_match('/[\x00-\x1f\x7f]/',$freighter))
+                throw new InvalidArgumentException('Fraktør kan ha maksimalt 250 tegn uten kontrolltegn.');
+            $freighter=trim($freighter);
+            $details=salesOnlineDetails($this->db,$this->company,$id,true);
+            $currentFreighter=trim((string)($row['freighter']??''));
+            if(($details['fulfillment_status']??'')==='shipped' && ($details['tracking_number']??'')===$tracking && (!$hasFreighterCol || $currentFreighter===$freighter))return;
             $expected=$data['expected_revision']??null;
             if(!is_string($expected) || !hash_equals(salesOnlineShippingRevision($row,$details,$payment),$expected))
                 throw new SalesConflict('Ordren er endret. Last inn siste versjon før du bekrefter forsendelsen.');
@@ -168,15 +187,116 @@ trait SalesOnlineOrders {
                 $this->q('INSERT INTO sales_online_order_details(order_id,company_id,customer_snapshot,form_snapshots,customer_source) VALUES(?,?,?,?,?)',
                     [$id,$this->company,self::json($customer),self::json($snapshots),$contact['customer_source']]);
             }
-            $before=['fulfillment_status'=>$details['fulfillment_status']??'new','tracking_number'=>$details['tracking_number']??null];
+            $before=['fulfillment_status'=>$details['fulfillment_status']??'new','tracking_number'=>$details['tracking_number']??null,'freighter'=>$currentFreighter?:null];
+            if($hasFreighterCol && $freighterProvided) {
+                $this->q('UPDATE sales_orders SET freighter=?,updated_at=NOW() WHERE company_id=? AND id=?',
+                    [$freighter?:null,$this->company,$id]);
+            }
             $this->q("UPDATE sales_online_order_details SET fulfillment_status='shipped',tracking_number=?,
                 shipped_at=COALESCE(shipped_at,NOW()),shipped_by=COALESCE(shipped_by,?),shipped_by_name=COALESCE(shipped_by_name,?),
                 revision=revision+1,updated_at=NOW() WHERE company_id=? AND order_id=?",
                 [$tracking?:null,$this->admin,$this->actor['name'],$this->company,$id]);
             tenantAuditChange($this->db,$this->company,'sales','update','sales_orders',$id,$row['order_number'],
-                $before,['fulfillment_status'=>'shipped','tracking_number'=>$tracking?:null],[],$this->actor);
+                $before,['fulfillment_status'=>'shipped','tracking_number'=>$tracking?:null,'freighter'=>$freighter?:null],[],$this->actor);
         });
         return ['order'=>$this->orderView($id)];
+    }
+    public function sendOnlineShippingReceipt(array $data): array {
+        $id=self::text($data['order_id']??'',36);
+        $result=$this->transaction(function()use($data,$id) {
+            if(!salesOnlineStorageReady($this->db))throw new DomainException('Installer sql/sales_online_orders.sql før utsendingskvittering kan sendes.');
+            $row=$this->orderRow($id,true);
+            if($row['channel']!=='online')throw new InvalidArgumentException('Bare nettordrer støtter utsendingskvittering.');
+            $details=salesOnlineDetails($this->db,$this->company,$id,true);
+            if(($details['fulfillment_status']??'new')!=='shipped')
+                throw new DomainException('Ordren må merkes som sendt før utsendingskvittering kan sendes.');
+            $view=$this->orderView($id);
+            $to=self::text($data['email']??($view['customer']['email']??''),254);
+            if(!filter_var($to,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Oppgi en gyldig e-postadresse for mottakeren.');
+            $note=self::text($data['message']??'',500);
+            $smtpConfig=$this->q('SELECT * FROM email_configs WHERE company_id=? LIMIT 1',[$this->company])->fetch(PDO::FETCH_ASSOC);
+            if(!$smtpConfig)throw new DomainException('E-post er ikke konfigurert for bedriften. Sett opp e-postkonfigurasjon først.');
+            $fromEmail=trim((string)($smtpConfig['from_email']??$smtpConfig['email']??''));
+            if($fromEmail==='')throw new DomainException('Avsenderadresse mangler i bedriftens e-postoppsett.');
+            $company=$view['company']??[];
+            $companyName=$company['name']?:($company['legal_name']?:'Bedriften');
+            $orderNo=salesShortOrderNumber($row['order_number']);
+            $customerName=$view['customer']['name']??trim(($view['customer']['first_name']??'').' '.($view['customer']['last_name']??''));
+            $freighter=trim((string)($view['freighter']??''));
+            $tracking=trim((string)($view['tracking_number']??''));
+            $shippedAt=$view['shipped_at']?(new DateTimeImmutable($view['shipped_at']))->format('d.m.Y H:i'):date('d.m.Y H:i');
+            $escape=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+            $money=static fn($minor)=>number_format(((int)$minor)/100,2,',',' ').' kr';
+            $rowsHtml='';
+            foreach($view['items'] as $item) {
+                $skuLine=!empty($item['sku'])?' <span style="color:#64748b;font-size:12px">('.$escape($item['sku']).')</span>':'';
+                $weightText=!empty($item['line_weight_g'])?' · '.salesFormatWeightGrams((int)$item['line_weight_g']):'';
+                $rowsHtml.='<tr><td style="padding:8px 6px;border-bottom:1px solid #e2e8f0">'.$escape($item['description']).$skuLine.'</td>'
+                    .'<td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:center">'.(int)$item['quantity'].' '.$escape($item['unit']??'stk.').$escape($weightText).'</td>'
+                    .'<td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:right">'.$money($item['total_minor']).'</td></tr>';
+            }
+            $itemsTable='<table style="width:100%;border-collapse:collapse;margin:12px 0"><thead><tr><th align="left" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Vare</th><th style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Antall</th><th align="right" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Sum</th></tr></thead><tbody>'.$rowsHtml.'</tbody></table>';
+            $totalWeightText=!empty($view['total_weight_g'])?salesFormatWeightGrams((int)$view['total_weight_g']):'';
+            $template=$this->q("SELECT id FROM email_templates WHERE company_id=? AND template_key='sales_shipping_confirmation' AND is_active=1 LIMIT 1",[$this->company])->fetch(PDO::FETCH_ASSOC);
+            if($template) {
+                $mailer=new EmailService($this->db,$this->company);
+                $sent=$mailer->send([
+                    'template'=>'sales_shipping_confirmation',
+                    'to'=>$to,
+                    'module_source'=>'sales_shipping',
+                    'source_id'=>$id,
+                    'data'=>[
+                        'company_name'=>$escape($companyName),
+                        'customer_name'=>$escape($customerName?:'kunde'),
+                        'order_number'=>$escape($orderNo),
+                        'shipped_at'=>$escape($shippedAt),
+                        'freighter'=>$escape($freighter?:'Egen utsending'),
+                        'tracking_number'=>$escape($tracking?:'Ikke oppgitt'),
+                        'total_weight'=>$escape($totalWeightText),
+                        'total_amount'=>$money($view['total_minor']),
+                        'message'=>$escape($note),
+                        'items_table'=>$itemsTable,
+                        'items'=>$itemsTable,
+                    ],
+                ]);
+                if(empty($sent['success']))throw new RuntimeException('Utsendingskvittering ble ikke lagt i kø: '.($sent['message']??'E-postoppsettet kunne ikke brukes'));
+                $queueId=$sent['queue_id'];
+            } else {
+                $subject='Utsendingskvittering for ordre '.$orderNo.' – '.$companyName;
+                $greeting=$customerName?'Hei '.$escape($customerName).',':'Hei,';
+                $shipFacts='<p style="margin:0 0 12px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;line-height:1.6">'
+                    .'<strong>Ordrenummer:</strong> '.$escape($orderNo).'<br>'
+                    .'<strong>Sendt:</strong> '.$escape($shippedAt).'<br>'
+                    .'<strong>Fraktør:</strong> '.$escape($freighter?:'Egen utsending').'<br>'
+                    .($tracking!==''?'<strong>Sporingsnummer:</strong> '.$escape($tracking).'<br>':'')
+                    .($totalWeightText!==''?'<strong>Total vekt:</strong> '.$escape($totalWeightText).'<br>':'')
+                    .'<strong>Ordresum:</strong> '.$money($view['total_minor'])
+                    .'</p>';
+                $noteHtml=$note!==''?'<p style="margin:0 0 12px;padding:10px 12px;border-left:3px solid #176c69;background:#f4f9f8">'.$escape($note).'</p>':'';
+                $body='<p>'.$greeting.'</p>'
+                    .'<p>Din bestilling <strong>'.$escape($orderNo).'</strong> fra '.$escape($companyName).' er nå markert som sendt.</p>'
+                    .$shipFacts
+                    .$noteHtml
+                    .$itemsTable
+                    .'<p style="color:#475569;font-size:13px">Ta gjerne kontakt med oss dersom du har spørsmål om leveransen.</p>';
+                $queueId=bin2hex(random_bytes(18));
+                $stmt=$this->db->prepare("INSERT INTO email_queue (id,company_id,recipient_email,from_email,subject,body,template_id,module_source,source_id,status,priority,scheduled_at,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?,NULL,'sales_shipping',?,'queued',5,NOW(),NOW(),NOW())");
+                $bindings=[$queueId,$this->company,$to,$fromEmail,$subject,$body,$id];
+                if(method_exists($this->db,'withAuditLinks')) {
+                    $this->db->withAuditLinks([
+                        'message_subject_sha256'=>hash('sha256',$subject),
+                        'message_body_sha256'=>hash('sha256',$body),
+                    ],static fn()=>$stmt->execute($bindings));
+                } else {
+                    $stmt->execute($bindings);
+                }
+            }
+            tenantAuditChange($this->db,$this->company,'sales','update','sales_orders',$id,$row['order_number'],
+                [],['shipping_receipt_queued'=>true,'recipient_email'=>$to,'freighter'=>$freighter?:null,'tracking_number'=>$tracking?:null],[],$this->actor);
+            return ['queued'=>true,'queue_id'=>$queueId,'recipient_email'=>$to,'message'=>'Utsendingskvittering er lagt i e-postkøen til '.$to];
+        });
+        return $result+['order'=>$this->orderView($id)];
     }
     public function updateOnlineOrderDetails(array $data): array {
         $id=self::text($data['order_id']??'',36);
@@ -207,9 +327,19 @@ trait SalesOnlineOrders {
                 throw new InvalidArgumentException('Oppgi en gyldig e-postadresse.');
             if($fulfillment==='ship' && (empty($customer['address_street']) || empty($customer['address_zip']) || empty($customer['address_city'])))
                 throw new InvalidArgumentException('Gateadresse, postnummer og poststed må oppgis når varen skal sendes.');
-            $before=['fulfillment_type'=>$row['fulfillment_type']??'','customer'=>$existingContact['customer']];
-            $this->q('UPDATE sales_orders SET fulfillment_type=?,guest_name=?,guest_phone=?,updated_at=NOW() WHERE company_id=? AND id=?',
-                [$fulfillment,$customer['name'],$customer['phone']??'',$this->company,$id]);
+            $hasFreighterCol=salesOrdersHasFreighterColumn($this->db);
+            $freighterProvided=array_key_exists('freighter',$data);
+            $freighter=$freighterProvided?trim((string)($data['freighter']??'')):trim((string)($row['freighter']??''));
+            if(mb_strlen($freighter)>250 || preg_match('/[\x00-\x1f\x7f]/',$freighter))
+                throw new InvalidArgumentException('Fraktør kan ha maksimalt 250 tegn uten kontrolltegn.');
+            $before=['fulfillment_type'=>$row['fulfillment_type']??'','freighter'=>$row['freighter']??null,'customer'=>$existingContact['customer']];
+            if($hasFreighterCol && $freighterProvided) {
+                $this->q('UPDATE sales_orders SET fulfillment_type=?,freighter=?,guest_name=?,guest_phone=?,updated_at=NOW() WHERE company_id=? AND id=?',
+                    [$fulfillment,$freighter?:null,$customer['name'],$customer['phone']??'',$this->company,$id]);
+            } else {
+                $this->q('UPDATE sales_orders SET fulfillment_type=?,guest_name=?,guest_phone=?,updated_at=NOW() WHERE company_id=? AND id=?',
+                    [$fulfillment,$customer['name'],$customer['phone']??'',$this->company,$id]);
+            }
             if(!$details) {
                 $snapshots=[];
                 foreach($items as $item)$snapshots[$item['id']]=$this->productAnswerRows((string)$item['product_id'],$item['form_data']??'{}');

@@ -109,9 +109,11 @@ trait SalesOrders {
             $customerName=$row['customer_name']??$row['guest_name']??'';
             if($customerName==='' && !empty($parsedListNotes['customer']['name']))$customerName=$parsedListNotes['customer']['name'];
             $method=$row['method']?:($parsedListNotes['payment_method']??null);
+            $freighter=trim((string)($row['freighter']??'')) ?: ($parsedListNotes['shipping_carrier']??null);
             return ['id'=>$row['id'],'order_number'=>salesShortOrderNumber($row['order_number']),'order_number_full'=>$row['order_number'],'created_at'=>$row['created_at'],'status'=>$row['status'],
                 'channel'=>$row['channel']??'kiosk','customer_name'=>$customerName,
                 'fulfillment_status'=>$row['fulfillment_status']??'new','tracking_number'=>$row['tracking_number']??'',
+                'freighter'=>$freighter,'shipping_carrier'=>$freighter,
                 'shipping_available'=>$ready,
                 'payment_status'=>$status==='completed'?'paid':$status,'payment_method'=>$method,'provider_state'=>$row['provider_state'],
                 'total_minor'=>SalesMoney::minor($row['total']),'subtotal_minor'=>SalesMoney::minor($row['subtotal']),

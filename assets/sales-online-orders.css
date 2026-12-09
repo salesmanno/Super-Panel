@@ -134,8 +134,14 @@
 .sales-online-shipping-state {margin:.3rem 0 .5rem;color:#84533b;font-size:.82rem;font-weight:750}
 .sales-online-shipping-state.is-shipped {color:#256747}
 .sales-online-ship-form {margin-top:.65rem}
-.sales-online-ship-form>label {display:block;margin-bottom:.35rem;color:#39585c;font-size:.74rem;font-weight:750}
-.sales-online-ship-form>label span {color:#7c8e8b;font-weight:500}
+.sales-online-ship-fields {display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.sales-online-ship-fields label {display:grid;gap:.24rem;color:#39585c;font-size:.73rem;font-weight:750}
+.sales-online-ship-fields label span {color:#7c8e8b;font-weight:500}
+.sales-online-ship-fields input {min-width:0;min-height:42px}
+.sales-online-receipt-box {margin-top:.85rem;padding:.75rem .85rem;border:1px solid #cce2dc;border-radius:10px;background:#fff}
+.sales-online-receipt-head strong {display:block;color:#1b484d;font-size:.82rem}
+.sales-online-receipt-meta {margin-top:.35rem!important}
+.sales-online-receipt-form {margin-top:.6rem}
 .sales-online-ship-controls {display:flex;gap:.5rem}
 .sales-online-ship-controls input {min-width:0;min-height:44px}
 .sales-online-ship-controls button {min-height:44px;flex:0 0 auto;white-space:nowrap}
@@ -158,7 +164,7 @@
 @media(max-width:460px) {
   .sales-online-ship-controls {align-items:stretch;flex-direction:column}
   .sales-online-ship-controls button {width:100%}
-  .sales-online-edit-grid,.sales-online-payment-grid,.sales-customer-kpis {grid-template-columns:1fr}
+  .sales-online-ship-fields,.sales-online-edit-grid,.sales-online-payment-grid,.sales-customer-kpis {grid-template-columns:1fr}
 }
 @media(max-width:767.98px) {
   .portal-expwebpreview #sales-transactions .sales-order-filters {

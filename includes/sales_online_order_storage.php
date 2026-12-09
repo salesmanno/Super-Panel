@@ -28,6 +28,18 @@ function salesOrderItemsHasWeightColumn(PDO $db): bool {
         throw $e;
     }
 }
+function salesOrdersHasFreighterColumn(PDO $db): bool {
+    static $cache=[];
+    $key=spl_object_id($db);
+    if(array_key_exists($key,$cache))return $cache[$key];
+    try {
+        $db->query('SELECT freighter FROM sales_orders LIMIT 0')->closeCursor();
+        return $cache[$key]=true;
+    } catch(PDOException $e) {
+        if((int)($e->errorInfo[1]??0)===1054 || ($e->errorInfo[0]??'')==='42S22')return $cache[$key]=false;
+        throw $e;
+    }
+}
 function salesOnlineParsePublicNotes(?string $notes): array {
     $raw=trim((string)$notes);
     $empty=['is_machine'=>false,'display_notes'=>$raw,'payment_method'=>null,'fulfillment_type'=>null,'shipping_carrier'=>null,'shipping_minor'=>null,'customer'=>[]];
@@ -116,5 +128,5 @@ function salesOnlinePaymentState(array $order,array $items,array $ledger): strin
 }
 function salesOnlineShippingRevision(array $order,?array $details,string $paymentStatus): string {
     return hash('sha256',json_encode([$order['id'],$order['status'],$order['total'],$order['fulfillment_type']??'',
-        $paymentStatus,$details['revision']??0,$details['fulfillment_status']??'new',$details['tracking_number']??null],JSON_THROW_ON_ERROR));
+        $order['freighter']??null,$paymentStatus,$details['revision']??0,$details['fulfillment_status']??'new',$details['tracking_number']??null],JSON_THROW_ON_ERROR));
 }
