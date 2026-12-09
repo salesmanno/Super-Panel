@@ -5,7 +5,7 @@
     if (!node || window.parent === window) return;
     const config = JSON.parse(node.textContent);
     let admin = true, canEdit = false, ready = false, wheel = 0, touch = null, lastWheel = 0;
-    let readingObject = null, canManageStaff = false, staffToolsInParent = false;
+    let readingObject = null, isSupervisor = false, selfStaffId = null;
     let newsStats = null;
     function syncNewsStats() {
         document.querySelectorAll('[data-exp-news-clicks]').forEach(label => {
@@ -71,59 +71,8 @@
             color:text.color,fontFamily:text.fontFamily,borderRadius:style.borderBottomLeftRadius
         }};
     }
-    const fieldButtons = new Map();
-    function syncFields(){
-        for(const card of document.querySelectorAll('[data-exp-type="staff"][data-exp-id]')){
-            let gear=card.querySelector('[data-exp-staff-gear]');
-            if(!gear){
-                gear=document.createElement('button');gear.type='button';
-                gear.dataset.expStaffGear='';
-                gear.setAttribute('aria-label','Administrer ansatt');
-                gear.innerHTML='&#9881;';
-                Object.assign(gear.style,{position:'absolute',right:'8px',top:'8px',width:'32px',height:'32px',
-                    border:'1px solid #bacddd',borderRadius:'50%',background:'#f7fafb',color:'#244d7a',cursor:'pointer',zIndex:'4'});
-                if(getComputedStyle(card).position==='static')card.style.position='relative';
-                card.append(gear);
-            }
-            gear.hidden=!(admin&&canManageStaff)||staffToolsInParent;
-        }
-        for(const node of document.querySelectorAll('[data-exp-edit="address"]')){
-            let button=fieldButtons.get(node);
-            if(!button){
-                button=document.createElement('button');button.type='button';button.setAttribute('aria-label','Endre adresse på kartet');
-                Object.assign(button.style,{position:'absolute',inset:'0',width:'100%',height:'100%',background:'transparent',border:'0',cursor:'pointer',zIndex:'3'});
-                const label=document.createElement('span');label.textContent='Endre adresse';
-                Object.assign(label.style,{position:'absolute',bottom:'10px',right:'10px',padding:'8px 12px',borderRadius:'6px',background:'#fff',color:'#18374c',boxShadow:'0 2px 12px #17365425'});
-                button.appendChild(label);
-                if(getComputedStyle(node).position==='static')node.style.position='relative';
-                node.appendChild(button);fieldButtons.set(node,button);
-            }
-            button.hidden=!(admin&&canEdit&&editor);
-        }
-    }
-    let layoutQueued=false;
-    function reportStaffLayout() {
-        if(layoutQueued)return;
-        layoutQueued=true;
-        requestAnimationFrame(()=>{
-            layoutQueued=false;
-            const anchors=[];
-            if(admin&&canManageStaff) {
-                for(const card of document.querySelectorAll('[data-exp-type="staff"][data-exp-id]')) {
-                    const rect=card.getBoundingClientRect();
-                    if(rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight)
-                        anchors.push({id:card.dataset.expId,x:rect.right-40,y:Math.max(rect.top+8,0)});
-                }
-                const section=document.querySelector('[data-exp-staff-section]');
-                if(section) {
-                    const rect=section.getBoundingClientRect();
-                    if(rect.width&&rect.bottom>0&&rect.top<innerHeight)
-                        anchors.push({id:'__new__',x:rect.right-40,y:Math.max(rect.top+8,0)});
-                }
-            }
-            post('staff-layout',{anchors:anchors.slice(0,100)});
-        });
-    }
+    function syncFields(){}
+    function reportStaffLayout() {}
     addEventListener('scroll',reportStaffLayout,{passive:true,capture:true});
     addEventListener('resize',reportStaffLayout);
     window.displayAdminHeader=()=>{if(admin)post('displayAdminHeader');};
@@ -193,26 +142,21 @@
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault();event.stopImmediatePropagation();post('service-catalogue');return;
         }
-        const gear=event.target.closest('[data-exp-staff-gear]');
-        if(admin&&canManageStaff&&gear) {
-            const person=gear.closest('[data-exp-type="staff"][data-exp-id]');
-            if(person){event.preventDefault();event.stopImmediatePropagation();post('select',{objectType:'staff',id:person.dataset.expId});return;}
-        }
-        if(admin&&canEdit&&event.target.closest('[data-exp-company-settings]')) {
-            event.preventDefault();event.stopImmediatePropagation();post('company-settings');return;
-        }
         const promotion=event.target.closest('[data-exp-promotional-service]');
         if(admin&&promotion&&!readingObject){
             if(editor&&!editor.canLeave()){event.preventDefault();event.stopImmediatePropagation();return;}
             event.preventDefault();event.stopImmediatePropagation();
             post('select',{objectType:'promotional_service',id:'services-top'});return;
         }
-        const field=event.target.closest('[data-exp-edit]');
-        if(admin&&canEdit&&field&&editor){
-            event.preventDefault();event.stopImmediatePropagation();editor.select(field);return;
-        }
         const card = event.target.closest('[data-exp-type][data-exp-id]');
-        if(admin&&card&&['staff','about','company_address'].includes(card.dataset.expType)&&!canEdit)return;
+        if(admin&&card&&['about','company_address'].includes(card.dataset.expType))return;
+        if(admin&&card&&card.dataset.expType==='staff'){
+            const allowed=isSupervisor||(selfStaffId!==null&&card.dataset.expId===selfStaffId);
+            if(!allowed)return;
+            event.preventDefault();event.stopImmediatePropagation();
+            post('select',{objectType:'staff',id:card.dataset.expId});
+            return;
+        }
         const replaying = readingObject && card
             && card.dataset.expType === readingObject.dataset.expType
             && card.dataset.expId === readingObject.dataset.expId;
@@ -251,13 +195,10 @@
             || m.scope !== 'salesman-exp-preview' || m.version !== 1 || m.channel !== config.channel) return;
         if (m.type === 'admin') {
             admin = m.enabled === true;canEdit=m.canEdit===true;
-            canManageStaff=m.canManageStaff===true;
-            staffToolsInParent=m.staffToolsInParent===true;
-            if(!admin||!canEdit)editor?.cancel();
-            syncFields();
+            isSupervisor=m.isSupervisor===true;
+            selfStaffId=typeof m.selfStaffId==='string'&&m.selfStaffId?m.selfStaffId:null;
             syncNotices();
             syncNewsStats();
-            reportStaffLayout();
         }
         if(m.type==='notices'&&Array.isArray(m.services)){
             noticeServices=m.services.filter(s=>s&&typeof s.id==='string'&&s.id.length<=100

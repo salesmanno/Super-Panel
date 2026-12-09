@@ -25,27 +25,48 @@ try {
     require_once __DIR__.'/../includes/company_login.php';
     if (!empty($_SESSION['company_auth_version'])) companyLoginRequire($db);
     $company=(string)$_SESSION['company_id'];
-    tenantRequireCompanyManager($db,$company);
+
+    if ($method==='GET' && isset($_GET['id']) && $_GET['id']!=='') {
+        $profile=portalStaffProfile($db,$company,(string)$_GET['id']);
+        echo json_encode(['success'=>true,'profile'=>$profile],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        exit;
+    }
+
     $result=['changed'=>false];
     if ($method==='POST') {
         $db->beginTransaction();
         $result=portalStaffChange($db,$company,$input);
         $db->commit();
-        if ($result['changed']) header('X-Portal-Changed: 1');
+        if (!empty($result['changed'])) header('X-Portal-Changed: 1');
+        $targetId=(string)($result['id'] ?? $input['id'] ?? '');
+        $response=['success'=>true]+$result;
+        if ($targetId!=='') {
+            try {
+                $response['profile']=portalStaffProfile($db,$company,$targetId);
+            } catch (DomainException $ignored) {
+                // E.g. after transferring supervisor away from self while viewing another staff member.
+                $response['profile']=null;
+            }
+        }
+        $viewer=portalStaffViewer($db,$company);
+        if ((int)$viewer['tenant_supervisor']===1 || tenantCompanyManagerAllowed($db,$company)) {
+            $staff=portalStaffList($db,$company);
+            foreach($staff as &$row) $row['version']=portalStaffRowVersion($db,$company,(string)$row['id']);
+            unset($row);
+            $response['staff']=$staff;
+        }
+        echo json_encode($response,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        exit;
     }
+
     $staff=portalStaffList($db,$company);
-    // The edit version covers the full row, including fields not exposed in UI.
-    foreach($staff as &$row) {
-        $q=$db->prepare('SELECT * FROM tenant_staff WHERE id=? AND company_id=?');
-        $q->execute([$row['id'],$company]);
-        $row['version']=hash('sha256',json_encode($q->fetch(PDO::FETCH_ASSOC),JSON_THROW_ON_ERROR));
-    }
+    foreach($staff as &$row) $row['version']=portalStaffRowVersion($db,$company,(string)$row['id']);
     unset($row);
     echo json_encode(['success'=>true,'staff'=>$staff]+$result,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
 } catch(Throwable $e) {
     if ($db instanceof PDO && $db->inTransaction()) $db->rollBack();
     $expected=$e instanceof DomainException || $e instanceof InvalidArgumentException || $e instanceof JsonException;
-    if (http_response_code()<400) http_response_code($expected?400:500);
-    if (!$expected) error_log('Portal staff: '.get_class($e));
+    if (http_response_code()<400) http_response_code($expected?($e instanceof DomainException?403:400):500);
+    if (!$expected) error_log('Portal staff: '.get_class($e).': '.$e->getMessage());
     echo json_encode(['success'=>false,'message'=>$expected?$e->getMessage():'Ansattendringen kunne ikke bekreftes. Åpne oversikten på nytt før du prøver igjen.'],JSON_UNESCAPED_UNICODE);
 }

@@ -52,8 +52,6 @@
         noticeServices=Array.isArray(event.detail?.services)?event.detail.services:[];
         if(ready)tell('notices',{services:noticeServices});
     });
-    let inlineDirty=false;
-    const inlineRequests = new Map();
     let timeout, expiryTimer, reloadTimer, lastLocation = '/', lastPage = 'home', pendingRefresh = false;
     let refreshing = false, everReady = false;
     let createdDestination = null;
@@ -105,29 +103,16 @@
     root.querySelector('.pwp-account')?.remove();
     const brand = data.company?.header_bg_color;
     const contentEditingAllowed = data.can_manage_company === true;
-    const websiteGear=document.getElementById('exp-preview-website-settings');
-    const staffTools=document.getElementById('exp-preview-staff-tools');
-    let staffAnchors=[];
-    function syncAdminTools() {
-        if(websiteGear) websiteGear.hidden=!ready||disabled;
-        if(!staffTools)return;
-        staffTools.replaceChildren();
-        if(!ready||disabled||!contentEditingAllowed)return;
-        const bounds=frame.getBoundingClientRect();
-        for(const anchor of staffAnchors) {
-            const x=bounds.left+anchor.x,y=bounds.top+anchor.y;
-            if(x<bounds.left||x>bounds.right-32||y<bounds.top||y>Math.min(bounds.bottom,innerHeight)-32)continue;
-            const button=document.createElement('button');button.type='button';
-            button.className='exp-preview-staff-gear';
-            button.style.left=`${x}px`;button.style.top=`${y}px`;
-            button.setAttribute('aria-label',anchor.id==='__new__'?'Legg til ansatt':'Administrer ansatt');
-            button.innerHTML='<i class="bi bi-gear" aria-hidden="true"></i>';
-            button.onclick=()=>window.PortalStaff?.open(anchor.id==='__new__'?null:anchor.id);
-            staffTools.append(button);
-        }
-    }
+    const staffAccessState = () => {
+        const fresh = (() => { try { return JSON.parse(document.getElementById('pwp-data')?.textContent || '{}'); } catch { return data; } })();
+        return {
+            isSupervisor: fresh.is_supervisor === true,
+            selfStaffId: typeof fresh.self_staff_id === 'string' && fresh.self_staff_id ? fresh.self_staff_id : null,
+            canManageCompany: fresh.can_manage_company === true
+        };
+    };
     async function openCompanySettings(key) {
-        if(!contentEditingAllowed)throw new Error('Du trenger firmaveiledertilgang og modulene Website og Ditt Nettsted for å endre designet.');
+        if(!staffAccessState().canManageCompany)throw new Error('Du trenger firmaveiledertilgang og modulene Website og Ditt Nettsted for å endre designet.');
         if(disabled)throw new Error('Trykk Enable for å aktivere administrasjon før du endrer innstillingene.');
         if(!window.PortalWorkspace?.showTemporary || !window.PortalWorkspace?.settings) {
             throw new Error('Innstillingsvinduet er ikke klart. Last administrasjonen på nytt.');
@@ -141,11 +126,8 @@
     }
     const showSettings = key => openCompanySettings(key).catch(error=>
         notify(error.message || 'Kunne ikke åpne innstillingene. Prøv igjen.'));
-    websiteGear?.addEventListener('click',()=>showSettings('website'));
     root.querySelector('[data-pwp-design-settings]')?.addEventListener('click',()=>showSettings('website'));
     document.addEventListener('portal:company-settings',()=>showSettings('company'));
-    addEventListener('resize',syncAdminTools);
-    document.addEventListener('scroll',syncAdminTools,true);
     if (brand && CSS.supports('color', brand)) document.documentElement.style.setProperty('--exp-brand', brand);
     function notifyLoginRender(state) {
         if (window.parent !== window) window.parent.postMessage({
@@ -172,7 +154,6 @@
         finishStage('error');
         ready = false; refreshing = false; pendingRefresh = false;
         busy(false);
-        staffAnchors=[];syncAdminTools();
         document.body.classList.remove('exp-is-ready');
         frame.hidden = true;
         loading.hidden = false;
@@ -188,7 +169,6 @@
     }
     function wait(message, background = false) {
         clearTimeout(timeout);
-        staffAnchors=[];syncAdminTools();
         // Keep layout/animation frames running while the opaque loader covers
         // the customer page. display:none deadlocks bridges awaiting layout.
         frame.hidden = false;
@@ -217,7 +197,6 @@
         connection = null;
         clearTimeout(expiryTimer);
         stageName = 'connection'; stageStartedAt = performance.now();
-        inlineRequests.clear();inlineDirty=false;
         wait('Bekrefter bedrift og oppretter en sikker forbindelse.');
         try {
             const response = await nativeFetch('/api/expwebpreview_start.php', {
@@ -255,13 +234,14 @@
         document.getElementById('pwp-create-menu').hidden = true;
         document.getElementById('pwp-new').setAttribute('aria-expanded','false');
         if (ready) {
-            tell('admin', {enabled:!disabled,canManageStaff:contentEditingAllowed,staffToolsInParent:true,
-                canEdit:!!contentEditingAllowed && window.PortalLivePreview?.editingMode?.()!=='read'});
+            const access = staffAccessState();
+            tell('admin', {enabled:!disabled,canManageStaff:false,staffToolsInParent:false,
+                isSupervisor:access.isSupervisor,selfStaffId:access.selfStaffId,
+                canEdit:access.isSupervisor || Boolean(access.selfStaffId)});
             badge.textContent = disabled ? 'Kundevisning' : 'Admin';
             const trigger = document.getElementById('exp-preview-badge');
             if (trigger instanceof HTMLButtonElement) trigger.disabled = disabled;
         }
-        syncAdminTools();
     }
     function refresh() {
         pendingRefresh = true;
@@ -346,53 +326,15 @@
         if (['ready','layout'].includes(m.type) && m.headerStyle && typeof m.headerStyle === 'object') {
             applyHeaderTheme(m.headerStyle);
         }
-        if (m.type==='staff-layout' && Array.isArray(m.anchors) && m.anchors.length<=100) {
-            staffAnchors=m.anchors.filter(a=>a&&typeof a.id==='string'&&a.id.length<=100
-                &&Number.isFinite(a.x)&&Number.isFinite(a.y));
-            syncAdminTools();
-        }
-        if(m.type==='company-settings'&&ready&&!disabled&&contentEditingAllowed) {
-            await openCompanySettings('company');
-        }
         if (m.type === 'blocked') {
             notify('Innsending er sperret i forhåndsvisningen.');
         }
         if (m.type === 'service-catalogue' && ready && !disabled) {
             await window.PortalServiceCatalogue?.open();
         }
-        if(m.type==='editing-state'){
-            inlineDirty=m.dirty===true;
-            if(m.active===false)inlineRequests.clear();
-        }
         if(m.type==='reload-request'&&ready)refresh();
-        if (m.type === 'edit-field' && ready && !disabled && ['about','address'].includes(m.kind)
-            && typeof m.requestId==='string' && m.requestId.length<=80) {
-            try {
-                if (!contentEditingAllowed) throw new Error('Du har ikke tilgang til bedriftsinnstillingene.');
-                const values = await window.PortalPreviewContent.load();
-                inlineRequests.clear();
-                inlineRequests.set(m.requestId,{kind:m.kind,expires:Date.now()+600000,busy:false});
-                tell('edit-start',{kind:m.kind,requestId:m.requestId,values});
-            } catch(error) {tell('edit-result',{requestId:m.requestId,success:false,message:error.message});}
-        }
-        if (m.type === 'edit-save' && ready && !disabled && ['about','address'].includes(m.kind)
-            && typeof m.requestId==='string' && m.requestId.length<=80 && m.values && typeof m.values==='object') {
-            const active=inlineRequests.get(m.requestId);
-            try {
-                if (!contentEditingAllowed) throw new Error('Du har ikke tilgang til bedriftsinnstillingene.');
-                if(!active||active.kind!==m.kind||active.expires<Date.now())throw new Error('Åpne redigeringen på nytt.');
-                if(active.busy)return;
-                active.busy=true;
-                await window.PortalPreviewContent.save(m.kind,m.values);
-                inlineRequests.delete(m.requestId);
-                tell('edit-result',{requestId:m.requestId,success:true});
-            } catch(error) {
-                if(active)active.busy=false;
-                tell('edit-result',{requestId:m.requestId,success:false,message:error.message});
-            }
-        }
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
-            && ['news','events','rental','membership','sales','reservations','about','company_address','staff','promotional_service'].includes(m.objectType)) {
+            && ['news','events','rental','membership','sales','reservations','staff','promotional_service'].includes(m.objectType)) {
             if (m.objectType === 'promotional_service') {
                 await window.PortalPromotion?.open();
                 return;
@@ -453,19 +395,16 @@
         }
     });
     document.addEventListener('exp-preview:mode',event=>{
-        if (ready) tell('admin',{enabled:!disabled,canManageStaff:contentEditingAllowed,staffToolsInParent:true,
-            canEdit:!!contentEditingAllowed&&event.detail.mode==='edit'});
-    });
-    document.addEventListener('exp-preview:before-mode',event=>{
-        if(event.detail.mode==='edit')return;
-        if(inlineDirty&&!confirm('Du har ulagrede endringer. Vil du forkaste dem?')){event.preventDefault();return;}
-        tell('edit-cancel');
+        if (ready) {
+            const access = staffAccessState();
+            tell('admin',{enabled:!disabled,canManageStaff:false,staffToolsInParent:false,
+                isSupervisor:access.isSupervisor,selfStaffId:access.selfStaffId,
+                canEdit:access.isSupervisor || Boolean(access.selfStaffId)});
+        }
     });
     document.getElementById('exp-preview-disable').addEventListener('click', () => {
         if (document.getElementById('pwp-dialog')?.open) return;
         if (!window.PortalWorkspace?.canLeaveSettings()) return;
-        if(inlineDirty&&!confirm('Du har ulagrede endringer. Vil du forkaste dem?'))return;
-        tell('edit-cancel');
         window.PortalLivePreview?.leaveSettings(lastPage);
         root.querySelector('[data-pwp-admin-close]')?.click();
         enable(false);

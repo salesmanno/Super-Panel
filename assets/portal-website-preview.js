@@ -747,21 +747,12 @@
         window.PortalLivePreview = {
             editingMode:()=>mode,
             async open(type, id) {
-                if (['about','company_address','staff'].includes(type)) {
+                if (type === 'staff') {
                     if (!workspace.canLeaveSettings()) return;
-                    if (mode==='read' && type!=='staff') return;
-                    if (!data.can_manage_company) {
-                        throw new Error('Du har ikke tilgang til disse opplysningene.');
-                    }
-                    // The API checks selected id and current tenant again,
-                    // before any fresh company/staff fields are returned.
-                    if (type==='staff' && window.PortalStaff) return window.PortalStaff.open(String(id));
-                    if (type==='about') {
-                        document.dispatchEvent(new CustomEvent('portal:company-settings'));
-                        return;
-                    }
-                    return window.PortalPreviewContent.open(type,String(id));
+                    if (!window.PortalStaff) throw new Error('Ansattvisning er ikke tilgjengelig.');
+                    return window.PortalStaff.open(String(id));
                 }
+                if (['about','company_address'].includes(type)) return;
                 // Resolve from the server-backed company catalogue, never trust iframe labels.
                 if (type === 'news') {
                     if (!data.news.some(item => String(item.id) === String(id))) throw new Error('Saken finnes ikke i denne bedriftens publiserte nyheter.');

@@ -8,6 +8,10 @@ $previewKeys = array_column($previewData['modules'], 'module_key');
 $previewData['is_supervisor'] = $isSupervisor;
 $previewData['can_manage_company'] = tenantCompanyManagerAllowed($db,(string)$_SESSION['company_id']);
 $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
+$selfStaffQuery = $db->prepare('SELECT tenant_staff_id FROM tenant_admins WHERE id = ? AND company_id = ? LIMIT 1');
+$selfStaffQuery->execute([(string)($_SESSION['tenant_admin_id'] ?? ''), (string)($_SESSION['company_id'] ?? '')]);
+$selfStaffValue = $selfStaffQuery->fetchColumn();
+$previewData['self_staff_id'] = is_string($selfStaffValue) && $selfStaffValue !== '' ? $selfStaffValue : null;
 ?>
 <link rel="stylesheet" href="/assets/portal-website-preview.css?v=<?= filemtime(__DIR__.'/../assets/portal-website-preview.css') ?>">
 <link rel="stylesheet" href="/assets/entity-form-fields.css?v=<?= filemtime(__DIR__.'/../assets/entity-form-fields.css') ?>">
@@ -35,10 +39,6 @@ $previewData['experimental'] = ($portalMode ?? '') === 'expwebpreview';
     </div>
     <button type="button" id="exp-preview-enable" aria-label="Enable – vis kontrolløya og aktiver admin">Enable <span aria-hidden="true">↗</span></button>
     <button type="button" id="exp-preview-badge" data-pwp-admin-open aria-controls="pwp-control-room" aria-expanded="false"><span aria-hidden="true"></span><span id="exp-preview-state">Admin</span></button>
-    <?php if (!empty($previewData['can_manage_company'])): ?>
-    <button type="button" id="exp-preview-website-settings" aria-label="Nettstedsinnstillinger" title="Nettstedsinnstillinger" hidden><i class="bi bi-gear" aria-hidden="true"></i></button>
-    <div id="exp-preview-staff-tools" aria-label="Administrer ansatte"></div>
-    <?php endif; ?>
     <?php endif; ?>
     <?php include __DIR__.'/portal_preview_control_room.php'; ?>
     <header class="pwp-brand">

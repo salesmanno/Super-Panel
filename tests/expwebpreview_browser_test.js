@@ -62,9 +62,8 @@ const portal=https.createServer(tls,(req,res)=>{
     <p class="exp-eyebrow">EKTE KUNDESIDE · FORHÅNDSVISNING</p><h1 id="exp-preview-heading"></h1><p id="exp-preview-status"></p><button id="exp-preview-retry" hidden>Prøv igjen</button><a id="exp-preview-legacy" href="/pages/company_dashboard.php?portal_view=legacy" target="_top" hidden>Åpne i legacy</a></section></div>
     ${header}<div class="pwp-island"><button data-pwp-mode="read">Se på</button><button data-pwp-mode="edit">Rediger</button><button id="pwp-new">＋ Ny</button><button id="exp-preview-disable">Disable</button></div>
     <button id="exp-preview-enable">Enable ↗</button><div id="exp-preview-badge"><span></span><span id="exp-preview-state"></span></div>
-    <button id="exp-preview-website-settings" hidden>Nettstedsinnstillinger</button><div id="exp-preview-staff-tools"></div>
     <div id="pwp-create-menu" hidden></div><button data-pwp-admin-open hidden>Admin</button>
-    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,can_manage_company:true,news:[{id:'news-1',clicks:0}],modules:[],company:{header_bg_color:'#294f87',header_text_color:'#ffffff'}})}</script>
+    <script id="pwp-data" type="application/json">${JSON.stringify({payment_csrf:'fixture',is_supervisor:true,self_staff_id:'staff-1',can_manage_company:true,news:[{id:'news-1',clicks:0}],modules:[],company:{header_bg_color:'#294f87',header_text_color:'#ffffff'}})}</script>
      </section><div id="portal-legacy"><div id="firmaModalTabContent"></div></div>
      <dialog id="pwp-dialog"><div class="pwp-dialog-shell"><header class="pwp-dialog-head"><h2 id="pwp-dialog-title"></h2><button id="pwp-dialog-close">Lukk</button></header><div id="pwp-dialog-body"></div></div></dialog>
      <script>${workspaceClient}
@@ -228,12 +227,7 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('resize',{height:96});await wait(()=>Math.abs(railHeight()-96)<1);
         // Re-assert the actual portal permissions after the fixture's generic message above.
         document.dispatchEvent(new CustomEvent('exp-preview:mode',{detail:{mode:'edit'}}));
-        await wait(()=>!document.getElementById('exp-preview-website-settings').hidden);
-        check(Math.abs(document.getElementById('exp-preview-website-settings').getBoundingClientRect().top-52)<2,'website gear follows preview header bottom, not admin header');
-        document.getElementById('exp-preview-website-settings').click();
-        await wait(()=>settingsOpened.includes('website'));
-        await wait(()=>document.querySelector('#pwp-dialog[open] #firma-webside'));
-        window.PortalWorkspace.close(true);
+        check(!document.getElementById('exp-preview-website-settings'),'header website gear is removed');
         realHeaderOpen();
         await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
         const beforeLogo=settingsOpened.length;
@@ -253,10 +247,9 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(!document.getElementById('exp-preview-notice').hidden,'Logo failures are visible without a toast library');
         window.PortalWorkspace.settings=savedSettings;
         window.PortalWorkspace.close(true);
-        command('staff');await wait(()=>document.querySelector('.exp-preview-staff-gear'));
-        document.querySelector('.exp-preview-staff-gear').click();
-        await wait(()=>staffOpened.length>0);
-        check(staffOpened[0]==='staff-1','staff overlay selected wrong employee');
+        command('staff');
+        await new Promise(r=>setTimeout(r,120));
+        check(!document.querySelector('.exp-preview-staff-gear'),'old floating staff gear overlay is removed');
         command('promotion');await wait(()=>promotions===1);
         command('service-catalogue');await wait(()=>catalogueOpened===1);
         check(selections.length===0,'top service opens dedicated picker, not entity editor');
@@ -320,35 +313,12 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(getComputedStyle(document.getElementById('exp-preview-badge')).borderTopColor==='rgb(182, 77, 80)','customer mode uses a red outline');
         check(enable.height<36,'Enable is compact');
         document.getElementById('exp-preview-enable').click();
-        const checkInline=async()=>{
-        const beforeInline=await metrics();
+        const checkHeaderAndResize=async()=>{
         check(document.getElementById('exp-preview-state').textContent==='Admin','admin mode name is capitalized');
         check(getComputedStyle(document.getElementById('exp-preview-badge')).borderTopColor==='rgb(57, 129, 106)','Admin uses a green outline');
         command('logo');await wait(()=>adminOpened===1);
         command('wheel');await wait(()=>adminOpened===2);
         command('resize');await wait(()=>document.getElementById('portal-website-preview').style.getPropertyValue('--pwp-preview-header-height')==='128px');
-        const report=async()=>{window.testState=null;command('report');await wait(()=>!!window.testState);return testState;};
-        command('about');await wait(async()=>(await report()).editing);
-        const aboutValue='Ny Om oss '+innerWidth;
-        command('type-about',{value:aboutValue});
-        await fetch('/api/change',{method:'POST'});
-        await new Promise(resolve=>setTimeout(resolve,700));
-        check((await metrics()).loads===beforeInline.loads&&(await report()).editing,'automatic reload must wait for active inline editing');
-        check(document.getElementById('exp-preview-loading').hidden,'deferred reload must not cover the active editor with a loading screen');
-        command('save-about');
-        await wait(async()=>!(await report()).editing);
-        await wait(async()=>(await metrics()).loads===beforeInline.loads+1);
-        await wait(()=>document.getElementById('exp-preview-loading').hidden);
-        check((await fetch('/api/portal_preview_content.php').then(r=>r.json())).values.about_us===aboutValue,'inline about text persisted through portal');
-        command('address');await wait(async()=>(await report()).addressFields===4);
-        command('type-address',{values:{address_street:'Ny gate 2',address_zip:'5000',address_city:'REJECT',address_country:'Norge'}});
-        command('save-address');await wait(async()=>(await report()).editStatus==='Kontroller adressen.');
-        check((await report()).addressFields===4,'failed address save keeps editable fields');
-        command('type-address',{values:{address_street:'Ny gate 2',address_zip:'5000',address_city:'Bergen '+innerWidth,address_country:'Norge'}});
-        command('save-address');await wait(async()=>(await report()).addressFields===0);
-        await wait(async()=>(await metrics()).loads===beforeInline.loads+2);
-        await wait(()=>document.getElementById('exp-preview-loading').hidden);
-        check((await fetch('/api/portal_preview_content.php').then(r=>r.json())).values.address_street==='Ny gate 2','map address persisted through portal');
         };
         check(currentPage==='services','Enable preserves current service page and New-menu context');
         check(getComputedStyle(document.getElementById('exp-preview-enable')).display==='none','Enable hides again after activation');
@@ -382,14 +352,17 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         check(document.body.classList.contains('exp-is-disabled'),'disabled state survives XHR-triggered reload');
         check(getComputedStyle(document.querySelector('.pwp-island')).display==='none','island stays hidden after reload');
         document.getElementById('exp-preview-enable').click();
-        await checkInline();
-        check((await metrics()).tracked===0,'inline editing must not write customer counters');
-        for(const objectType of ['about','company_address','staff']){
-            const count=selections.length;
-            command('select-object',{objectType,id:objectType==='staff'?'staff-1':'company'});
-            await wait(()=>selections.length===count+1);
-            check(selections.at(-1).type===objectType,'new customer selection is routed through existing validated channel');
+        await checkHeaderAndResize();
+        const staffCount=selections.length;
+        command('select-object',{objectType:'staff',id:'staff-1'});
+        await wait(()=>selections.length===staffCount+1);
+        check(selections.at(-1).type==='staff'&&selections.at(-1).id==='staff-1','staff selection is routed through validated channel');
+        const beforeIgnored=selections.length;
+        for(const ignoredType of ['about','company_address']){
+            command('select-object',{objectType:ignoredType,id:'company'});
         }
+        await new Promise(r=>setTimeout(r,120));
+        check(selections.length===beforeIgnored,'old about and company_address selections are ignored');
         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'location',page:'about',path:'/?_exp_preview=${channel}&_exp_page=about#map'}}));
         check(currentPage==='about','customer about page is not mapped to home');
         const beforeForged=selections.length;

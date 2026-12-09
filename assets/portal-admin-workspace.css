@@ -126,6 +126,18 @@
 .portal-staff-form button,.portal-staff-toolbar button { padding:9px 14px; border:1px solid #b8cbdc; border-radius:7px; background:#fff; color:#244d7a; cursor:pointer; }
 .portal-staff-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; }
 .portal-staff-toolbar h2 { margin:0; font-size:23px; }
+.portal-staff-section { margin-top:24px; padding-top:20px; border-top:1px solid #d5e1ec; }
+.portal-staff-section h3 { margin:0 0 12px; font-size:18px; color:#203b55; }
+.portal-staff-section h4 { margin:16px 0 8px; font-size:15px; color:#203b55; }
+.portal-staff-muted { color:#5b7186; font-size:13px; margin:6px 0; }
+.portal-staff-account-meta p { margin:4px 0; font-size:14px; color:#203b55; }
+.portal-staff-pill { display:inline-flex; align-items:center; padding:6px 10px; border:1px solid #cad8e5; border-radius:999px; background:#f2f6fa; color:#203b55; font-size:13px; }
+.portal-staff-transfer { margin:14px 0; padding:14px; border:1px solid #e1c79a; border-radius:10px; background:#fffaf0; }
+.portal-staff-transfer p { margin:0 0 10px; font-size:13px; color:#5a3f15; }
+.portal-staff-btn-warn { padding:9px 14px; border:1px solid #c58b2a; border-radius:7px; background:#fff; color:#7a4e08; font-weight:600; cursor:pointer; }
+.portal-staff-btn-warn:hover { background:#fdf1d6; }
+.portal-staff-reset-row { margin-bottom:14px; }
+.portal-staff-password-form { margin-top:8px; }
 @media(max-width:600px) {
     /* The wizard already has its own title and guarded close action. Keeping
        the workspace heading as well used nearly half a short phone screen. */

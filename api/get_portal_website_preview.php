@@ -29,6 +29,10 @@ try {
     );
     $data['is_supervisor'] = tenantIsSupervisor($db, (string)$_SESSION['company_id']);
     $data['can_manage_company'] = tenantCompanyManagerAllowed($db,(string)$_SESSION['company_id']);
+    $selfStaffQuery = $db->prepare('SELECT tenant_staff_id FROM tenant_admins WHERE id = ? AND company_id = ? LIMIT 1');
+    $selfStaffQuery->execute([(string)$_SESSION['tenant_admin_id'], (string)$_SESSION['company_id']]);
+    $selfStaffValue = $selfStaffQuery->fetchColumn();
+    $data['self_staff_id'] = is_string($selfStaffValue) && $selfStaffValue !== '' ? $selfStaffValue : null;
     echo json_encode(['success'=>true] + $data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
 } catch (Throwable $error) {
     error_log('Refresh portal preview: '.$error->getMessage());
