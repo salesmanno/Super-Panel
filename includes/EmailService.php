@@ -197,11 +197,36 @@ class EmailService {
      * @return string Rendered template
      */
     private function renderTemplate($template, $data) {
-        // Add company info to data (always available)
-        $stmt = $this->db->prepare("SELECT name FROM tenant_companies WHERE id = ?");
+        // Add company and website branding defaults (always available across all templates)
+        $stmt = $this->db->prepare("SELECT name, logo_url, contact_email, subdomain FROM tenant_companies WHERE id = ?");
         $stmt->execute([$this->companyId]);
-        $company = $stmt->fetch(PDO::FETCH_ASSOC);
-        $data['company_name'] = $company['name'] ?? 'Firmaet';
+        $company = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $theme = [];
+        try {
+            $themeStmt = $this->db->prepare("SELECT header_bg_color, body_bg_color FROM tenant_website_general WHERE company_id = ? LIMIT 1");
+            $themeStmt->execute([$this->companyId]);
+            $theme = $themeStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) {
+            $theme = [];
+        }
+        $escape = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $headerBg = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($theme['header_bg_color'] ?? '')) ? $theme['header_bg_color'] : '#111827';
+        $bodyBg = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($theme['body_bg_color'] ?? '')) ? $theme['body_bg_color'] : '#f3f4f6';
+        $subdomain = trim((string) ($company['subdomain'] ?? ''));
+        $websiteUrl = $subdomain !== '' ? 'https://' . $subdomain . '.salesman.no' : '';
+        $defaults = [
+            'company_name' => $escape($company['name'] ?? 'Firmaet'),
+            'logo_url' => $escape($company['logo_url'] ?? ''),
+            'contact_email' => $escape($company['contact_email'] ?? ''),
+            'website_url' => $escape($websiteUrl),
+            'header_bg_color' => $headerBg,
+            'body_bg_color' => $bodyBg,
+        ];
+        foreach ($defaults as $k => $v) {
+            if (!array_key_exists($k, $data) || $data[$k] === '' || $data[$k] === null) {
+                $data[$k] = $v;
+            }
+        }
         
         return replaceKnownEmailTemplateTags($template, $data);
     }

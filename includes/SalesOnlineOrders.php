@@ -228,16 +228,38 @@ trait SalesOnlineOrders {
         }
         $itemsTable='<table style="width:100%;border-collapse:collapse;margin:12px 0"><thead><tr><th align="left" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Vare</th><th style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Antall</th><th align="right" style="padding:8px 6px;border-bottom:2px solid #cbd5e1">Sum</th></tr></thead><tbody>'.$rowsHtml.'</tbody></table>';
         $totalWeightText=!empty($view['total_weight_g'])?salesFormatWeightGrams((int)$view['total_weight_g']):'';
+        $customer=$view['customer']??[];
+        $shipName=trim((string)($customer['name']??(($customer['first_name']??'').' '.($customer['last_name']??''))));
+        $shipStreet=trim((string)($customer['address_street']??''));
+        $shipZip=trim((string)($customer['address_zip']??''));
+        $shipCity=trim((string)($customer['address_city']??''));
+        $shipCountry=trim((string)($customer['address_country']??'Norge'));
+        $shipAddressLines=array_values(array_filter([$shipName,$shipStreet,trim($shipZip.' '.$shipCity),$shipCountry]));
+        $payStatus=strtolower(trim((string)($view['payment_status']??$view['status']??'unknown')));
+        $payStatusLabels=['paid'=>'Betalt','pending'=>'Venter på betaling','authorized'=>'Reservert','refunded'=>'Refundert','cancelled'=>'Avbrutt','failed'=>'Betaling feilet','unknown'=>'Uavklart'];
+        $payMethodMap=['vipps'=>'Vipps','cash'=>'Kontant','card'=>'Kort','klarna'=>'Klarna','invoice'=>'Faktura','faktura'=>'Faktura','bank_transfer'=>'Bankoverføring','stripe'=>'Kort (Stripe)','paypal'=>'PayPal'];
+        $payMethodRaw=strtolower(trim((string)($view['payment_method']??'')));
         return [
             'company_name'=>$escape($companyName),
+            'logo_url'=>$escape($company['logo_url']??''),
+            'contact_email'=>$escape($company['contact_email']??''),
             'customer_name'=>$escape($customerName?:'kunde'),
-            'first_name'=>$escape($view['customer']['first_name']??$customerName?:'kunde'),
+            'first_name'=>$escape($customer['first_name']??$customerName?:'kunde'),
             'order_number'=>$escape($orderNo),
             'shipped_at'=>$escape($shippedAt),
             'freighter'=>$escape($freighter?:'Egen utsending'),
-            'tracking_number'=>$escape($tracking?:'Ikke oppgitt'),
+            'tracking_number'=>$escape($tracking),
             'total_weight'=>$escape($totalWeightText),
             'total_amount'=>$money($view['total_minor']),
+            'payment_status'=>$payStatus,
+            'payment_status_label'=>$escape($payStatusLabels[$payStatus]??$payStatus),
+            'payment_method'=>$escape($payMethodMap[$payMethodRaw]??($payMethodRaw?:'Ikke oppgitt')),
+            'shipping_name'=>$escape($shipName),
+            'shipping_street'=>$escape($shipStreet),
+            'shipping_zip'=>$escape($shipZip),
+            'shipping_city'=>$escape($shipCity),
+            'shipping_country'=>$escape($shipCountry),
+            'shipping_address'=>implode('<br />',array_map($escape,$shipAddressLines)),
             'message'=>$escape($note),
             'items_table'=>$itemsTable,
             'items'=>$itemsTable,
