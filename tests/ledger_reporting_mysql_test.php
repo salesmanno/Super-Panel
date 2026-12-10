@@ -14,7 +14,7 @@ $db->exec("CREATE TABLE unified_ledger (
     id VARCHAR(36) PRIMARY KEY,order_id VARCHAR(36),company_id VARCHAR(36),source_id VARCHAR(36),customer_id VARCHAR(36),
     module_source VARCHAR(30),item_name VARCHAR(100),item_type VARCHAR(30),category VARCHAR(30),transaction_type VARCHAR(30),
     selling_price DECIMAL(12,2),cost_price DECIMAL(12,2),quantity INT,payment_method VARCHAR(30),payment_status VARCHAR(30),
-    status VARCHAR(30),transaction_date DATETIME,created_at DATETIME,metadata JSON)");
+    status VARCHAR(30),is_test TINYINT(1) NOT NULL DEFAULT 0,transaction_date DATETIME,created_at DATETIME,metadata JSON)");
 $db->exec("CREATE TABLE economy_configuration_data(company_id VARCHAR(36),gateway_type VARCHAR(20),fee_fixed DECIMAL(12,2),fee_percent DECIMAL(12,2));
     INSERT INTO economy_configuration_data VALUES('company-a','vipps',0,0);
     CREATE TABLE tenant_customers(id VARCHAR(36),company_id VARCHAR(36),first_name VARCHAR(30),last_name VARCHAR(30),email VARCHAR(100),company_name VARCHAR(30),phone VARCHAR(30),customer_code VARCHAR(30),address_street VARCHAR(100),address_city VARCHAR(40),date_of_birth DATE);
@@ -46,7 +46,7 @@ $db->exec("CREATE TABLE economy_configuration_data(company_id VARCHAR(36),gatewa
     INSERT INTO tenant_admin_modules VALUES('admin-a','sales');");
 require_once $root.'/tests/customer_contacts_fixture.php';
 createCustomerContactFixtureTable($db);
-$insert = $db->prepare("INSERT INTO unified_ledger VALUES(" . implode(',', array_fill(0, 16, '?')) . ",NOW(),NOW(),?)");
+$insert = $db->prepare("INSERT INTO unified_ledger VALUES(" . implode(',', array_fill(0, 16, '?')) . ",0,NOW(),NOW(),?)");
 $rows = [
     ['s1','sales',120,3,'completed','active','income',30],
     ['s2','sales',80,2,'completed','active','income',20],

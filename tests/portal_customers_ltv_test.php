@@ -75,6 +75,7 @@ CREATE TABLE unified_ledger (
     payment_method TEXT,
     payment_status TEXT,
     status TEXT DEFAULT 'active',
+    is_test INTEGER DEFAULT 0,
     transaction_type TEXT,
     transaction_date TEXT,
     created_at TEXT,
@@ -273,5 +274,49 @@ try {
     $crossBlocked = true;
 }
 assertTrueValue($crossBlocked, 'compA cannot open compB customer');
+
+// 6. Toggle test transaction (is_test) excludes from LTV, pending_count, and top customers
+assertSameValue(true, $fullDetail['permissions']['can_toggle_test'], 'can_toggle_test is true when is_test column exists');
+$togglePaid = portalCustomerToggleTestTransaction($db, $compA, 'cust-1', 'l1', true, $allMods, $nowTs);
+assertSameValue(true, $togglePaid['is_test'], 'toggle marks l1 as test');
+assertSameValue(500, $togglePaid['detail']['metrics']['ltv'], 'marking 1000kr paid tx as test drops cust-1 LTV to 500');
+assertSameValue(1, $togglePaid['detail']['metrics']['orders'], 'marking l1 as test drops paid orders to 1');
+$l1Row = array_values(array_filter($togglePaid['detail']['history'], static fn($h) => $h['id'] === 'l1'))[0] ?? null;
+assertTrueValue($l1Row !== null && $l1Row['is_test'] === true && $l1Row['is_paid'] === false, 'l1 stays in history with is_test=true and is_paid=false');
+
+$topAfterTest = portalCustomersTop($db, $compA, $allMods, $nowTs);
+assertSameValue(1700, $topAfterTest['summary']['total_ltv'], 'top summary total_ltv drops by 1000 when l1 is test');
+assertSameValue('cust-3', $topAfterTest['customers'][0]['id'], 'cust-3 (700) overtakes cust-1 (500) in Kundetopp');
+
+// Marking pending tx (l3) as test clears pending_count
+$togglePend = portalCustomerToggleTestTransaction($db, $compA, 'cust-1', 'l3', true, $allMods, $nowTs);
+$topAfterPendTest = portalCustomersTop($db, $compA, $allMods, $nowTs);
+$cust1Top = array_values(array_filter($topAfterPendTest['customers'], static fn($c) => $c['id'] === 'cust-1'))[0] ?? null;
+assertTrueValue($cust1Top !== null && $cust1Top['pending_count'] === 0 && $cust1Top['has_pending_payment'] === false, 'marking pending tx as test clears has_pending_payment');
+
+// Module scope and cross-company isolation for toggle
+$wrongModBlocked = false;
+try {
+    portalCustomerToggleTestTransaction($db, $compA, 'cust-1', 'l2', true, ['events'], $nowTs);
+} catch (OutOfBoundsException $e) {
+    $wrongModBlocked = true;
+}
+assertTrueValue($wrongModBlocked, 'events-only admin cannot toggle membership transaction');
+
+$crossToggleBlocked = false;
+try {
+    portalCustomerToggleTestTransaction($db, $compA, 'cust-b', 'lb', true, $allMods, $nowTs);
+} catch (OutOfBoundsException $e) {
+    $crossToggleBlocked = true;
+}
+assertTrueValue($crossToggleBlocked, 'compA cannot toggle compB transaction');
+
+// Unmarking restores original LTV and pending_count
+portalCustomerToggleTestTransaction($db, $compA, 'cust-1', 'l1', false, $allMods, $nowTs);
+$restored = portalCustomerToggleTestTransaction($db, $compA, 'cust-1', 'l3', false, $allMods, $nowTs);
+assertSameValue(1500, $restored['detail']['metrics']['ltv'], 'unmarking l1 restores cust-1 LTV to 1500');
+$topRestored = portalCustomersTop($db, $compA, $allMods, $nowTs);
+assertSameValue(2700, $topRestored['summary']['total_ltv'], 'unmarking restores top summary total_ltv to 2700');
+assertSameValue(1, $topRestored['customers'][0]['pending_count'], 'unmarking l3 restores pending_count to 1');
 
 echo "ALL PORTAL CUSTOMERS LTV TESTS PASSED\n";

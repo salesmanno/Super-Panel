@@ -131,7 +131,7 @@ function portalCustomersAvailablePaymentMethods(PDO $db, string $companyId, arra
     $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
     [$scopeSql, $scopeParams, $blocked] = portalCustomersLedgerScopeClause($allowedSources, 'l');
     if (!$blocked) {
-        $paidSql = portalCustomersPaidLedgerPredicate('l');
+        $paidSql = portalCustomersPaidLedgerPredicate('l', portalCustomersLedgerHasIsTest($db));
         $stmt = $db->prepare("
             SELECT DISTINCT l.payment_method
             FROM unified_ledger l
@@ -200,13 +200,27 @@ function portalCustomersHasEmailAccess(array $moduleKeys): bool {
 }
 
 /**
- * Confirmed/paid customer spend condition for unified_ledger alias `l`.
- * Excludes expenses, refunds, pending/unpaid/declined/draft/cancelled rows.
+ * Check if unified_ledger has the is_test column (cached per PDO instance).
  */
-function portalCustomersPaidLedgerPredicate(string $alias = 'l'): string {
+function portalCustomersLedgerHasIsTest(PDO $db): bool {
+    static $cache = [];
+    $key = spl_object_id($db);
+    if (!array_key_exists($key, $cache)) {
+        $cache[$key] = portalCustomersTableHasColumn($db, 'unified_ledger', 'is_test');
+    }
+    return $cache[$key];
+}
+
+/**
+ * Confirmed/paid customer spend condition for unified_ledger alias `l`.
+ * Excludes expenses, refunds, test transactions, and pending/unpaid/declined/draft/cancelled rows.
+ */
+function portalCustomersPaidLedgerPredicate(string $alias = 'l', bool $excludeTest = true): string {
+    $testSql = $excludeTest ? " AND COALESCE({$alias}.is_test, 0) = 0" : '';
     return "({$alias}.transaction_type IS NULL OR LOWER({$alias}.transaction_type) = 'income')"
         . " AND LOWER(COALESCE({$alias}.payment_status, '')) IN ('completed', 'paid')"
         . " AND LOWER(COALESCE({$alias}.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')"
+        . $testSql
         . " AND COALESCE({$alias}.selling_price, 0) > 0";
 }
 
@@ -360,7 +374,7 @@ function portalCustomersSummary(PDO $db, string $companyId, array $moduleKeys, a
         return null;
     }
     [$filterSql, $filterParams] = portalCustomersFilterClause($filters, 'l');
-    $paidSql = portalCustomersPaidLedgerPredicate('l');
+    $paidSql = portalCustomersPaidLedgerPredicate('l', portalCustomersLedgerHasIsTest($db));
     $stmt = $db->prepare("
         SELECT
             COUNT(*) AS total_customers,
@@ -419,7 +433,9 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
     }
 
     [$filterSql, $filterParams] = portalCustomersFilterClause($filters, 'l');
-    $paidSql = portalCustomersPaidLedgerPredicate('l');
+    $hasIsTest = portalCustomersLedgerHasIsTest($db);
+    $notTestSql = $hasIsTest ? " AND COALESCE(l.is_test, 0) = 0" : '';
+    $paidSql = portalCustomersPaidLedgerPredicate('l', $hasIsTest);
     $emailSql = tenantCustomerContactSql('c', 'email');
     $stmt = $db->prepare("
         SELECT
@@ -485,6 +501,7 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
               AND (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
               AND LOWER(COALESCE(l.payment_status, '')) IN ('pending', 'unpaid', 'initiated', 'declined', 'failed')
               AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')
+              {$notTestSql}
               {$scopeSql}
             GROUP BY l.customer_id
         ");
@@ -565,7 +582,9 @@ function portalCustomersOverview(
 
     $emailSql = tenantCustomerContactSql('c', 'email');
     $phoneSql = tenantCustomerContactSql('c', 'phone');
-    $paidSql = portalCustomersPaidLedgerPredicate('l');
+    $hasIsTest = portalCustomersLedgerHasIsTest($db);
+    $notTestSql = $hasIsTest ? " AND COALESCE(l.is_test, 0) = 0" : '';
+    $paidSql = portalCustomersPaidLedgerPredicate('l', $hasIsTest);
 
     $where = ['c.company_id = ?'];
     $params = [$companyId];
@@ -606,6 +625,7 @@ function portalCustomersOverview(
                 SUM(CASE WHEN (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
                               AND LOWER(COALESCE(l.payment_status, '')) IN ('pending', 'declined', 'failed')
                               AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')
+                              {$notTestSql}
                          THEN 1 ELSE 0 END) AS pending_count
             FROM unified_ledger l
             WHERE l.company_id = ?
@@ -904,7 +924,8 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
     $canSeeMembership = portalCustomersHasMembershipAccess($moduleKeys);
     $canSeeEmail = portalCustomersHasEmailAccess($moduleKeys);
 
-    $paidSql = portalCustomersPaidLedgerPredicate('l');
+    $hasIsTest = portalCustomersLedgerHasIsTest($db);
+    $isTestSelect = $hasIsTest ? 'COALESCE(l.is_test, 0) AS is_test,' : '0 AS is_test,';
     $breakdown = [];
     $history = [];
     $totalLtv = 0.0;
@@ -924,6 +945,7 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
                 l.payment_method,
                 l.payment_status,
                 l.status,
+                {$isTestSelect}
                 l.transaction_type,
                 COALESCE(l.transaction_date, l.created_at) AS event_date
             FROM unified_ledger l
@@ -945,7 +967,9 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
             $price = (float)($row['selling_price'] ?? 0);
             $ps = strtolower(trim((string)($row['payment_status'] ?? '')));
             $st = strtolower(trim((string)($row['status'] ?? 'active')));
-            $isPaid = in_array($ps, ['completed', 'paid'], true)
+            $isTest = !empty($row['is_test']);
+            $isPaid = !$isTest
+                && in_array($ps, ['completed', 'paid'], true)
                 && !in_array($st, ['cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive'], true)
                 && $price > 0;
 
@@ -970,6 +994,7 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
 
             $statusInfo = portalCustomersPaymentStatusLabel($row['payment_status'] ?? null, $row['status'] ?? null);
             $history[] = [
+                'id' => (string)$row['id'],
                 'module' => $normModule,
                 'module_label' => $moduleLabel,
                 'item_name' => (string)($row['item_name'] ?? 'Kjøp'),
@@ -979,6 +1004,7 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
                 'payment_status_label' => $statusInfo['label'],
                 'payment_status_tone' => $statusInfo['tone'],
                 'is_paid' => $isPaid,
+                'is_test' => $isTest,
                 'date_label' => portalCustomersFormatNorwegianDateTime($row['event_date'] ?? null),
             ];
         }
@@ -1060,7 +1086,91 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
             'can_see_membership' => $canSeeMembership,
             'can_see_email' => $canSeeEmail,
             'has_ledger_access' => !$blockedLedger,
+            'can_toggle_test' => !$blockedLedger && $hasIsTest,
         ],
+    ];
+}
+
+/**
+ * Mark or unmark a customer's unified_ledger transaction as a test transaction.
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomerToggleTestTransaction(
+    PDO $db,
+    string $companyId,
+    string $customerId,
+    string $ledgerId,
+    bool $isTest,
+    array $moduleKeys,
+    ?int $nowTs = null
+): array {
+    $customerId = trim($customerId);
+    $ledgerId = trim($ledgerId);
+    if ($customerId === '' || strlen($customerId) > 100 || $ledgerId === '' || strlen($ledgerId) > 100) {
+        throw new InvalidArgumentException('Ugyldig transaksjon eller kunde.');
+    }
+    if (!portalCustomersLedgerHasIsTest($db)) {
+        throw new DomainException('Testmerking krever at kolonnen is_test er opprettet på unified_ledger.');
+    }
+
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blockedLedger] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if ($blockedLedger) {
+        throw new DomainException('Du har ikke tilgang til å endre transaksjoner.');
+    }
+
+    $findStmt = $db->prepare("
+        SELECT l.id, l.item_name, l.module_source, COALESCE(l.is_test, 0) AS is_test
+        FROM unified_ledger l
+        WHERE l.id = ?
+          AND l.company_id = ?
+          AND l.customer_id = ?
+          {$scopeSql}
+        LIMIT 1
+    ");
+    $findStmt->execute(array_merge([$ledgerId, $companyId, $customerId], $scopeParams));
+    $row = $findStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        throw new OutOfBoundsException('Transaksjonen ble ikke funnet for valgt kunde.');
+    }
+
+    $nextVal = $isTest ? 1 : 0;
+    $prevVal = (int)($row['is_test'] ?? 0);
+    if ($nextVal !== $prevVal) {
+        $updStmt = $db->prepare("
+            UPDATE unified_ledger
+            SET is_test = ?
+            WHERE id = ? AND company_id = ? AND customer_id = ?
+        ");
+        $updStmt->execute([$nextVal, $ledgerId, $companyId, $customerId]);
+
+        try {
+            require_once __DIR__ . '/tenant_audit.php';
+            tenantAuditChange(
+                $db,
+                $companyId,
+                (string)($row['module_source'] ?: 'economy'),
+                'update',
+                'unified_ledger',
+                $ledgerId,
+                (string)($row['item_name'] ?? 'Transaksjon'),
+                ['is_test' => $prevVal],
+                ['is_test' => $nextVal]
+            );
+        } catch (Throwable $ignored) {
+            // Minimal test schemas without tenant_audit_logs still succeed.
+        }
+    }
+
+    $detail = portalCustomerDetail($db, $companyId, $customerId, $moduleKeys, $nowTs);
+    return [
+        'message' => $isTest
+            ? 'Transaksjonen er merket som test-transaksjon.'
+            : 'Testmerket er fjernet fra transaksjonen.',
+        'ledger_id' => $ledgerId,
+        'is_test' => $isTest,
+        'detail' => $detail,
     ];
 }
 

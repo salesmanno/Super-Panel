@@ -8,7 +8,7 @@ function economy_transaction_columns(): string {
     return "ul.id AS ledger_id, ul.order_id, ul.customer_id, ul.item_name, ul.item_type,
         ul.module_source, ul.category, ul.transaction_type, ul.quantity,
         ul.selling_price, ul.cost_price, ul.payment_method, ul.payment_status,
-        ul.status AS ledger_status, ul.transaction_date, ul.metadata,
+        ul.status AS ledger_status, COALESCE(ul.is_test, 0) AS is_test, ul.transaction_date, ul.metadata,
         NULLIF(TRIM(CONCAT(COALESCE(tc.first_name,''),' ',COALESCE(tc.last_name,''))), '') AS customer_name,
         {$email} AS customer_email, {$phone} AS customer_phone, tc.customer_code";
 }

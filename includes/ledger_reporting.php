@@ -9,7 +9,7 @@ function ledger_reporting_prefix(string $alias): string {
 }
 function ledger_reporting_paid_sql(string $alias = ''): string {
     $p = ledger_reporting_prefix($alias);
-    return "({$p}status = 'active' AND {$p}payment_status = 'completed')";
+    return "({$p}status = 'active' AND {$p}payment_status = 'completed' AND COALESCE({$p}is_test, 0) = 0)";
 }
 function ledger_reporting_filter_sql(string $filter, string $alias = ''): string {
     $paid = ledger_reporting_paid_sql($alias);
@@ -53,7 +53,7 @@ function ledger_reporting_expense_sql(string $alias = ''): string {
         WHEN COALESCE({$p}cost_price, 0) > 0 THEN {$p}cost_price ELSE ABS({$p}selling_price) END ELSE 0 END";
 }
 function ledger_reporting_amounts(array $row): array {
-    if (($row['status'] ?? null) !== 'active' || ($row['payment_status'] ?? null) !== 'completed') {
+    if (($row['status'] ?? null) !== 'active' || ($row['payment_status'] ?? null) !== 'completed' || !empty($row['is_test'])) {
         return ['counts_as_paid' => false, 'income_amount' => 0.0, 'expense_amount' => 0.0];
     }
     $amount = (float)($row['selling_price'] ?? 0);

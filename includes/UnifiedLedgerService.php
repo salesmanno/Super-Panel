@@ -77,6 +77,10 @@ class UnifiedLedgerService {
             $transactionType = $params['transaction_type'] ?? null;
             $category = $params['category'] ?? null;
             $customerId = $params['customer_id'] ?? null;
+            $paymentMethod = $params['payment_method'] ?? null;
+            $isTest = array_key_exists('is_test', $params)
+                ? ((bool)$params['is_test'] ? 1 : 0)
+                : $this->detectTestMode($paymentMethod);
             
             // Calculate profit
             $profit = $costPrice !== null 
@@ -84,38 +88,74 @@ class UnifiedLedgerService {
                 : null;
             
             // Insert into unified_ledger (uses customer_id FK, not customer_name/email columns)
-            $stmt = $this->db->prepare("
-                INSERT INTO unified_ledger (
-                    id, order_id, company_id,
-                    module_source, item_type, source_id,
-                    item_name, quantity,
-                    selling_price, cost_price,
-                    customer_id,
-                    payment_method, payment_status,
-                    status, transaction_date, transaction_type, category, metadata
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ");
+            if ($this->hasIsTestColumn()) {
+                $stmt = $this->db->prepare("
+                    INSERT INTO unified_ledger (
+                        id, order_id, company_id,
+                        module_source, item_type, source_id,
+                        item_name, quantity,
+                        selling_price, cost_price,
+                        customer_id,
+                        payment_method, payment_status,
+                        status, is_test, transaction_date, transaction_type, category, metadata
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+                $execParams = [
+                    $ledgerId,
+                    $params['order_id'],
+                    $this->companyId,
+                    $params['module_source'],
+                    $params['item_type'],
+                    $params['source_id'],
+                    $params['item_name'],
+                    $quantity,
+                    $params['selling_price'],
+                    $costPrice,
+                    $customerId,
+                    $paymentMethod,
+                    $paymentStatus,
+                    $status,
+                    $isTest,
+                    $transactionDate,
+                    $transactionType,
+                    $category,
+                    $metadata
+                ];
+            } else {
+                $stmt = $this->db->prepare("
+                    INSERT INTO unified_ledger (
+                        id, order_id, company_id,
+                        module_source, item_type, source_id,
+                        item_name, quantity,
+                        selling_price, cost_price,
+                        customer_id,
+                        payment_method, payment_status,
+                        status, transaction_date, transaction_type, category, metadata
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+                $execParams = [
+                    $ledgerId,
+                    $params['order_id'],
+                    $this->companyId,
+                    $params['module_source'],
+                    $params['item_type'],
+                    $params['source_id'],
+                    $params['item_name'],
+                    $quantity,
+                    $params['selling_price'],
+                    $costPrice,
+                    $customerId,
+                    $paymentMethod,
+                    $paymentStatus,
+                    $status,
+                    $transactionDate,
+                    $transactionType,
+                    $category,
+                    $metadata
+                ];
+            }
             
-            $result = $stmt->execute([
-                $ledgerId,
-                $params['order_id'],
-                $this->companyId,
-                $params['module_source'],
-                $params['item_type'],
-                $params['source_id'],
-                $params['item_name'],
-                $quantity,
-                $params['selling_price'],
-                $costPrice,
-                $customerId,
-                $params['payment_method'] ?? null,
-                $paymentStatus,
-                $status,
-                $transactionDate,
-                $transactionType,
-                $category,
-                $metadata
-            ]);
+            $result = $stmt->execute($execParams);
             
             if ($result) {
                 return [
@@ -191,6 +231,61 @@ class UnifiedLedgerService {
         }
     }
     
+    /**
+     * Check whether unified_ledger has the is_test column (handles minimal test fixtures).
+     */
+    private function hasIsTestColumn() {
+        static $cache = [];
+        $key = spl_object_id($this->db);
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
+        }
+        try {
+            $driver = (string)$this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'sqlite') {
+                foreach ($this->db->query('PRAGMA table_info(unified_ledger)')->fetchAll(PDO::FETCH_ASSOC) as $col) {
+                    if (strcasecmp((string)($col['name'] ?? ''), 'is_test') === 0) {
+                        return $cache[$key] = true;
+                    }
+                }
+                return $cache[$key] = false;
+            }
+            $stmt = $this->db->prepare(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'unified_ledger' AND COLUMN_NAME = 'is_test'"
+            );
+            $stmt->execute();
+            return $cache[$key] = ((int)$stmt->fetchColumn() > 0);
+        } catch (Throwable $ignored) {
+            return $cache[$key] = false;
+        }
+    }
+
+    /**
+     * Auto-detect whether a payment method (e.g. Vipps) is currently configured in test_mode.
+     */
+    private function detectTestMode($paymentMethod) {
+        $method = strtolower(trim((string)($paymentMethod ?? '')));
+        if ($method === '' || in_array($method, ['cash', 'kontant', 'bank', 'faktura', 'invoice'], true)) {
+            return 0;
+        }
+        try {
+            $stmt = $this->db->prepare("
+                SELECT test_mode
+                FROM economy_configuration_data
+                WHERE company_id = ? AND LOWER(gateway_type) = ? AND is_active = 1
+                LIMIT 1
+            ");
+            $stmt->execute([$this->companyId, $method]);
+            $val = $stmt->fetchColumn();
+            if ($val !== false) {
+                return (int)$val === 1 ? 1 : 0;
+            }
+        } catch (Throwable $ignored) {
+            // Minimal test schemas may omit economy_configuration_data.
+        }
+        return 0;
+    }
+
     /**
      * Generate UUID (v4)
      */

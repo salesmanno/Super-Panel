@@ -95,6 +95,18 @@ try {
         echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         exit;
     }
+    if ($action === 'toggle_test_transaction') {
+        $result = portalCustomerToggleTestTransaction(
+            $db,
+            $company,
+            (string)($input['customer_id'] ?? ''),
+            (string)($input['ledger_id'] ?? ''),
+            !empty($input['is_test']),
+            $moduleKeys
+        );
+        echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        exit;
+    }
 
     throw new InvalidArgumentException('Ukjent handling.');
 } catch (Throwable $e) {

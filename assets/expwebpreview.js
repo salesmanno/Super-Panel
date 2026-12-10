@@ -207,6 +207,9 @@
                 }
             }
             return pushTopCustomers();
+        },
+        refresh() {
+            return pushTopCustomers();
         }
     };
     async function pushTopCustomers() {

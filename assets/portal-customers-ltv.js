@@ -345,8 +345,16 @@
             return;
         }
 
-        const isPendingEntry = entry => entry.payment_status_tone === 'warn' || entry.payment_status_tone === 'danger';
+        const isPendingEntry = entry => !entry.is_test && (entry.payment_status_tone === 'warn' || entry.payment_status_tone === 'danger');
         const pendingEntries = history.filter(isPendingEntry);
+        const testEntries = history.filter(entry => Boolean(entry.is_test));
+        const canToggleTest = Boolean(detail.permissions?.can_toggle_test);
+        const customerId = detail.customer?.id || '';
+
+        const statusBanner = node('p', options.statusMessage || '', 'ps-status');
+        statusBanner.setAttribute('role', 'status');
+        statusBanner.hidden = !options.statusMessage;
+        pane.append(statusBanner);
 
         if (options.onlyPending) {
             const bannerText = pendingEntries.length
@@ -375,15 +383,20 @@
                 ? history
                 : activeFilter === '__pending__'
                     ? pendingEntries
-                    : history.filter(h => h.module === activeFilter);
+                    : activeFilter === '__test__'
+                        ? testEntries
+                        : history.filter(h => h.module === activeFilter);
             for (const entry of visible) {
-                const li = node('li', undefined, 'pc-history-item');
+                const li = node('li', undefined, entry.is_test ? 'pc-history-item is-test' : 'pc-history-item');
                 const left = node('div', undefined, 'pc-history-main');
                 const titleLine = node('div', undefined, 'pc-history-title');
                 titleLine.append(
                     node('span', entry.module_label, 'portal-staff-pill'),
                     node('strong', entry.quantity > 1 ? `${entry.item_name} × ${entry.quantity}` : entry.item_name)
                 );
+                if (entry.is_test) {
+                    titleLine.append(node('span', 'Test-transaksjon', 'ps-badge ps-badge-muted'));
+                }
                 const subParts = [entry.date_label, entry.payment_method].filter(Boolean);
                 left.append(titleLine);
                 if (subParts.length) {
@@ -392,25 +405,61 @@
 
                 const right = node('div', undefined, 'pc-history-right');
                 right.append(node('strong', formatNok(entry.amount), 'pc-history-amount'));
-                const toneClass = entry.payment_status_tone === 'ok'
-                    ? 'ps-badge ps-badge-ok'
-                    : entry.payment_status_tone === 'warn'
-                        ? 'ps-badge pc-badge-warn'
-                        : entry.payment_status_tone === 'danger'
-                            ? 'ps-badge pc-badge-danger'
-                            : 'ps-badge ps-badge-muted';
-                right.append(node('span', entry.payment_status_label, toneClass));
+                const toneClass = entry.is_test
+                    ? 'ps-badge ps-badge-muted'
+                    : entry.payment_status_tone === 'ok'
+                        ? 'ps-badge ps-badge-ok'
+                        : entry.payment_status_tone === 'warn'
+                            ? 'ps-badge pc-badge-warn'
+                            : entry.payment_status_tone === 'danger'
+                                ? 'ps-badge pc-badge-danger'
+                                : 'ps-badge ps-badge-muted';
+                right.append(node('span', entry.is_test ? 'Test (utelatt)' : entry.payment_status_label, toneClass));
+
+                if (canToggleTest && entry.id && customerId) {
+                    const toggleBtn = node(
+                        'button',
+                        entry.is_test ? 'Fjern testmerke' : 'Merk som test-transaksjon',
+                        'pc-history-toggle-btn'
+                    );
+                    toggleBtn.type = 'button';
+                    toggleBtn.dataset.pcToggleTest = entry.id;
+                    toggleBtn.addEventListener('click', async () => {
+                        toggleBtn.disabled = true;
+                        statusBanner.hidden = true;
+                        try {
+                            const res = await apiPost({
+                                action: 'toggle_test_transaction',
+                                customer_id: customerId,
+                                ledger_id: entry.id,
+                                is_test: !entry.is_test
+                            });
+                            window.PortalTopCustomersFilter?.refresh?.();
+                            if (res.detail && typeof options.onDetailUpdated === 'function') {
+                                options.onDetailUpdated(res.detail, res.message || '');
+                            }
+                        } catch (err) {
+                            toggleBtn.disabled = false;
+                            statusBanner.textContent = err.message || 'Kunne ikke oppdatere transaksjonen.';
+                            statusBanner.hidden = false;
+                        }
+                    });
+                    right.append(toggleBtn);
+                }
 
                 li.append(left, right);
                 listEl.append(li);
             }
         };
 
-        if (uniqueModules.length > 1 || pendingEntries.length > 0) {
+        if (uniqueModules.length > 1 || pendingEntries.length > 0 || testEntries.length > 0) {
             const bar = node('div', undefined, 'pc-filter-bar');
             const pills = [{ key: 'all', label: `Alle (${history.length})` }];
             if (pendingEntries.length > 0) {
                 pills.push({ key: '__pending__', label: `Trenger tilsyn (${pendingEntries.length})` });
+            }
+            if (testEntries.length > 0) {
+                pills.push({ key: '__test__', label: `Test (${testEntries.length})` });
             }
             if (uniqueModules.length > 1) {
                 pills.push(...uniqueModules);
@@ -529,104 +578,116 @@
         host.replaceChildren(node('p', 'Henter kundekort …', 'portal-staff-muted'));
 
         try {
-            const detail = await apiGet({ action: 'detail', id: String(customerId) });
+            const initialDetail = await apiGet({ action: 'detail', id: String(customerId) });
             if (!host.isConnected) return;
-            host.replaceChildren();
 
-            // Navigation back to overview
-            const topBar = node('div', undefined, 'pc-back-bar');
-            const backBtn = node('button',
-                options.returnToOverview ? '← Tilbake til kundesøk' : '← Åpne kundesøk og oversikt',
-                'ps-link-btn');
-            backBtn.type = 'button';
-            backBtn.addEventListener('click', () => {
-                openOverview(options.returnToOverview || {});
-            });
-            topBar.append(backBtn);
-            host.append(topBar);
+            const renderCard = (detail, activeTabKey, historyStatusMessage = '') => {
+                if (!host.isConnected) return;
+                host.replaceChildren();
 
-            // Header (Ansattprofil style)
-            const c = detail.customer || {};
-            const headEl = node('div', undefined, 'ps-head');
-            const avatar = node('div', initialsOf(c.name), 'ps-avatar');
-            avatar.setAttribute('aria-hidden', 'true');
-            const headInfo = node('div', undefined, 'ps-head-info');
-            headInfo.append(node('h3', c.name || 'Kunde'));
-            const sub = [c.email, c.phone].filter(Boolean).join(' · ');
-            if (sub) headInfo.append(node('p', sub));
-
-            const badges = node('div', undefined, 'ps-head-badges');
-            badges.append(node('span', `LTV ${formatNok(detail.metrics?.ltv)}`, 'ps-badge ps-badge-accent'));
-            if (Number(detail.metrics?.orders) > 0) {
-                badges.append(node('span', `${detail.metrics.orders} kjøp`, 'ps-badge'));
-            }
-            const pendingCount = (detail.history || []).filter(h => h.payment_status_tone === 'warn' || h.payment_status_tone === 'danger').length;
-            if (pendingCount > 0) {
-                badges.append(node('span', pendingCount === 1 ? 'Trenger tilsyn' : `Trenger tilsyn (${pendingCount})`, 'ps-badge pc-badge-warn'));
-            }
-            if (detail.membership) {
-                badges.append(node('span', detail.membership.status_label,
-                    detail.membership.is_active ? 'ps-badge ps-badge-ok' : 'ps-badge ps-badge-muted'));
-                if (detail.membership.member_code) {
-                    badges.append(node('span', `Medlem ${detail.membership.member_code}`, 'ps-badge ps-badge-muted'));
-                }
-            }
-            headInfo.append(badges);
-            headEl.append(avatar, headInfo);
-            host.append(headEl);
-
-            // Tabs (Oversikt, Historikk, E-post og bekreftelser)
-            const tabBar = node('div', undefined, 'ps-tabs');
-            tabBar.setAttribute('role', 'tablist');
-            const overviewPane = node('div', undefined, 'ps-pane');
-            const historyPane = node('div', undefined, 'ps-pane');
-            const emailsPane = node('div', undefined, 'ps-pane');
-
-            const tabs = [];
-            const selectTab = key => {
-                for (const t of tabs) {
-                    const active = t.key === key;
-                    t.btn.classList.toggle('is-active', active);
-                    t.btn.setAttribute('aria-selected', String(active));
-                    t.pane.hidden = !active;
-                }
-            };
-            const addTab = (key, label, paneEl, count = 0) => {
-                const btn = node('button', undefined, 'ps-tab');
-                btn.type = 'button';
-                btn.setAttribute('role', 'tab');
-                btn.dataset.pcTab = key;
-                btn.append(node('span', label));
-                const countBadge = count > 0 ? node('span', String(count), 'ps-tab-count') : null;
-                if (countBadge) btn.append(countBadge);
-                btn.addEventListener('click', () => selectTab(key));
-                tabBar.append(btn);
-                tabs.push({ key, btn, pane: paneEl, countBadge });
-                return btn;
-            };
-
-            addTab('overview', 'Oversikt', overviewPane);
-            addTab('history', 'Historikk', historyPane, (detail.history || []).length);
-            const emailTabBtn = addTab('emails', 'E-post og bekreftelser', emailsPane,
-                detail.permissions?.can_see_email ? (detail.emails || []).length : 0);
-
-            renderOverviewPane(overviewPane, detail);
-            renderHistoryPane(historyPane, detail, { onlyPending: Boolean(options.onlyPending) });
-            const refreshEmails = () => {
-                renderEmailsPane(emailsPane, detail, nextEmails => {
-                    const existingBadge = emailTabBtn.querySelector('.ps-tab-count');
-                    if (existingBadge) existingBadge.textContent = String(nextEmails.length);
-                    else if (nextEmails.length > 0) emailTabBtn.append(node('span', String(nextEmails.length), 'ps-tab-count'));
-                    refreshEmails();
+                // Navigation back to overview
+                const topBar = node('div', undefined, 'pc-back-bar');
+                const backBtn = node('button',
+                    options.returnToOverview ? '← Tilbake til kundesøk' : '← Åpne kundesøk og oversikt',
+                    'ps-link-btn');
+                backBtn.type = 'button';
+                backBtn.addEventListener('click', () => {
+                    openOverview(options.returnToOverview || {});
                 });
-            };
-            refreshEmails();
+                topBar.append(backBtn);
+                host.append(topBar);
 
-            host.append(tabBar, overviewPane, historyPane, emailsPane);
+                // Header (Ansattprofil style)
+                const c = detail.customer || {};
+                const headEl = node('div', undefined, 'ps-head');
+                const avatar = node('div', initialsOf(c.name), 'ps-avatar');
+                avatar.setAttribute('aria-hidden', 'true');
+                const headInfo = node('div', undefined, 'ps-head-info');
+                headInfo.append(node('h3', c.name || 'Kunde'));
+                const sub = [c.email, c.phone].filter(Boolean).join(' · ');
+                if (sub) headInfo.append(node('p', sub));
+
+                const badges = node('div', undefined, 'ps-head-badges');
+                badges.append(node('span', `LTV ${formatNok(detail.metrics?.ltv)}`, 'ps-badge ps-badge-accent'));
+                if (Number(detail.metrics?.orders) > 0) {
+                    badges.append(node('span', `${detail.metrics.orders} kjøp`, 'ps-badge'));
+                }
+                const pendingCount = (detail.history || []).filter(
+                    h => !h.is_test && (h.payment_status_tone === 'warn' || h.payment_status_tone === 'danger')
+                ).length;
+                if (pendingCount > 0) {
+                    badges.append(node('span', pendingCount === 1 ? 'Trenger tilsyn' : `Trenger tilsyn (${pendingCount})`, 'ps-badge pc-badge-warn'));
+                }
+                if (detail.membership) {
+                    badges.append(node('span', detail.membership.status_label,
+                        detail.membership.is_active ? 'ps-badge ps-badge-ok' : 'ps-badge ps-badge-muted'));
+                    if (detail.membership.member_code) {
+                        badges.append(node('span', `Medlem ${detail.membership.member_code}`, 'ps-badge ps-badge-muted'));
+                    }
+                }
+                headInfo.append(badges);
+                headEl.append(avatar, headInfo);
+                host.append(headEl);
+
+                // Tabs (Oversikt, Historikk, E-post og bekreftelser)
+                const tabBar = node('div', undefined, 'ps-tabs');
+                tabBar.setAttribute('role', 'tablist');
+                const overviewPane = node('div', undefined, 'ps-pane');
+                const historyPane = node('div', undefined, 'ps-pane');
+                const emailsPane = node('div', undefined, 'ps-pane');
+
+                const tabs = [];
+                const selectTab = key => {
+                    for (const t of tabs) {
+                        const active = t.key === key;
+                        t.btn.classList.toggle('is-active', active);
+                        t.btn.setAttribute('aria-selected', String(active));
+                        t.pane.hidden = !active;
+                    }
+                };
+                const addTab = (key, label, paneEl, count = 0) => {
+                    const btn = node('button', undefined, 'ps-tab');
+                    btn.type = 'button';
+                    btn.setAttribute('role', 'tab');
+                    btn.dataset.pcTab = key;
+                    btn.append(node('span', label));
+                    const countBadge = count > 0 ? node('span', String(count), 'ps-tab-count') : null;
+                    if (countBadge) btn.append(countBadge);
+                    btn.addEventListener('click', () => selectTab(key));
+                    tabBar.append(btn);
+                    tabs.push({ key, btn, pane: paneEl, countBadge });
+                    return btn;
+                };
+
+                addTab('overview', 'Oversikt', overviewPane);
+                addTab('history', 'Historikk', historyPane, (detail.history || []).length);
+                const emailTabBtn = addTab('emails', 'E-post og bekreftelser', emailsPane,
+                    detail.permissions?.can_see_email ? (detail.emails || []).length : 0);
+
+                renderOverviewPane(overviewPane, detail);
+                renderHistoryPane(historyPane, detail, {
+                    onlyPending: Boolean(options.onlyPending) && !historyStatusMessage,
+                    statusMessage: historyStatusMessage,
+                    onDetailUpdated: (nextDetail, msg) => renderCard(nextDetail, 'history', msg)
+                });
+                const refreshEmails = () => {
+                    renderEmailsPane(emailsPane, detail, nextEmails => {
+                        const existingBadge = emailTabBtn.querySelector('.ps-tab-count');
+                        if (existingBadge) existingBadge.textContent = String(nextEmails.length);
+                        else if (nextEmails.length > 0) emailTabBtn.append(node('span', String(nextEmails.length), 'ps-tab-count'));
+                        refreshEmails();
+                    });
+                };
+                refreshEmails();
+
+                host.append(tabBar, overviewPane, historyPane, emailsPane);
+                selectTab(activeTabKey);
+            };
+
             const initialTab = ['overview', 'history', 'emails'].includes(options.initialTab)
                 ? options.initialTab
                 : (options.onlyPending ? 'history' : 'overview');
-            selectTab(initialTab);
+            renderCard(initialDetail, initialTab);
         } catch (error) {
             if (!host.isConnected) return;
             const retryBtn = node('button', 'Prøv igjen', 'ps-btn');

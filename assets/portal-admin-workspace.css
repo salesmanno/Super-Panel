@@ -230,10 +230,15 @@
 .pc-notes { margin:4px 0 0; padding:8px 10px; border-radius:7px; background:#f7fafd; border:1px solid #e1ebf4; font-size:12px; color:#2b4a66; white-space:pre-line; }
 .pc-history-list,.pc-email-list { list-style:none; margin:0; padding:0; display:grid; gap:7px; max-height:340px; overflow:auto; }
 .pc-history-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid #dce6f0; border-radius:9px; background:#fff; }
+.pc-history-item.is-test { background:#f8fafc; border-style:dashed; opacity:.78; }
 .pc-history-main { min-width:0; display:grid; gap:3px; }
 .pc-history-title { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:#18334a; }
-.pc-history-right { display:grid; gap:3px; justify-items:end; white-space:nowrap; }
+.pc-history-right { display:grid; gap:4px; justify-items:end; white-space:nowrap; }
 .pc-history-amount { font-size:13px; color:#18334a; font-variant-numeric:tabular-nums; }
+.pc-history-item.is-test .pc-history-amount { text-decoration:line-through; color:#6b7e91; }
+.pc-history-toggle-btn { margin-top:2px; padding:2px 7px; border:1px solid #cddae7; border-radius:6px; background:#f7fafd; color:#2b4a66; font-size:11px; font-weight:600; cursor:pointer; }
+.pc-history-toggle-btn:hover:not(:disabled) { background:#eaf2fa; border-color:#9db7d0; }
+.pc-history-toggle-btn:disabled { opacity:.55; cursor:wait; }
 .pc-email-item { display:grid; gap:7px; padding:9px 11px; border:1px solid #dce6f0; border-radius:9px; background:#fff; }
 .pc-email-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px; }
 .pc-email-info { min-width:0; display:grid; gap:3px; flex:1 1 220px; }
