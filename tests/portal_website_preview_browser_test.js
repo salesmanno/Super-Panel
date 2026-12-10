@@ -226,12 +226,15 @@ const checks = `(async()=>{
   .replace('</style>',fs.readFileSync('assets/expwebpreview.css','utf8')+'</style>'));
  await chromiumFixture(liveFixture,`(async()=>{
   const assert=(ok,message)=>{if(!ok)throw Error(message)};
+   assert(document.querySelector('#pwp-admin-links [data-pwp-open-setting="staff"]'),'Experimental admin header must expose Ansatte when company management is allowed');
   assert(PortalLivePreview.editingMode()==='read','Se på must be the default island action');
   document.querySelector('[data-pwp-mode="edit"]').click();
   let navigations=0,companyOpened=0;
   document.addEventListener('portal:company-settings',()=>companyOpened++);
   document.addEventListener('exp-preview:page',()=>navigations++);
   window.selected=[];
+   window.openedStaff=[];
+   window.PortalStaff={open:async id=>openedStaff.push(id)};
   window.PortalPreviewContent={open:(type,id)=>selected.push({type,id})};
   PortalLivePreview.setPage('about');
   assert(document.getElementById('portal-website-preview').dataset.page==='about','customer about must stay about');
@@ -240,7 +243,9 @@ const checks = `(async()=>{
   await PortalLivePreview.open('about','company');
   await PortalLivePreview.open('company_address','company');
   await PortalLivePreview.open('staff','staff-1');
-  assert(companyOpened===1&&selected.length===2&&selected[1].id==='staff-1','about opens company settings; address and staff use their own controllers');
+   assert(companyOpened===0&&selected.length===0&&openedStaff[0]==='staff-1','about and address selections stay ignored; staff uses its own controller');
+   await PortalLivePreview.open('staff_create','new');
+   assert(openedStaff.length===2&&openedStaff[0]==='staff-1'&&openedStaff[1]===null,'New staff selection must open the existing create form');
   PortalLivePreview.setPage('services');
   assert(document.getElementById('portal-website-preview').dataset.page==='services','leaving customer about updates page context');
   const benefitsButton=document.querySelector('[data-pwp-mode="benefits"]');

@@ -493,7 +493,7 @@
     const adminLinks = document.getElementById('pwp-admin-links');
     if (adminLinks) {
         const headerKeys = data.experimental
-            ? ['membership','events','rental','email','economy','sales','reservations']
+            ? ['membership','events','rental','staff','email','economy','sales','reservations']
             : ['staff','access','website','email','economy','sales'];
         const headerLabels = data.experimental ? {membership:'Memberships',events:'Events',rental:'Rental',sales:'Sales',reservations:'Services'} : {};
         for (const [key,label] of settingChoices().filter(([key])=>headerKeys.includes(key))
