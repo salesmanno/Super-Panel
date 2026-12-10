@@ -68,7 +68,7 @@
             toolbar.append(node('h2', 'Ansatte'));
             const list = node('div');
             list.id = 'portal-staff-list';
-            if (readData().can_manage_company === true) {
+            if (readData().is_supervisor === true) {
                 const createCard = node('button', undefined, 'portal-staff-card portal-staff-create-card');
                 createCard.type = 'button';
                 createCard.setAttribute('aria-label', 'Opprett ny ansatt');

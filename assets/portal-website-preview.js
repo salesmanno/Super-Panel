@@ -757,7 +757,7 @@
                 if (type === 'staff_create') {
                     if (!workspace.canLeaveSettings()) return;
                     const fresh = (() => { try { return JSON.parse(document.getElementById('pwp-data')?.textContent || '{}'); } catch { return data; } })();
-                    if (fresh.can_manage_company !== true) throw new Error('Du har ikke tilgang til å legge til ansatte.');
+                    if (fresh.is_supervisor !== true) throw new Error('Kun firmaveileder kan legge til nye ansatte.');
                     if (!window.PortalStaff) throw new Error('Ansattvisning er ikke tilgjengelig.');
                     return window.PortalStaff.open(null);
                 }

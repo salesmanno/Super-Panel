@@ -229,9 +229,14 @@ const checks = `(async()=>{
    const tick=()=>new Promise(r=>setTimeout(r,30));
    const staffHost=document.createElement('section');
    document.body.append(staffHost);
+   const previewData=JSON.parse(document.getElementById('pwp-data').textContent);
+   previewData.can_manage_company=false;
+   document.getElementById('pwp-data').textContent=JSON.stringify(previewData);
    await PortalStaff.mount(staffHost);
    const createCard=staffHost.querySelector('.portal-staff-create-card');
-   assert(createCard&&createCard.textContent.includes('Opprett ny ansatt'),'Staff list must render the create card for company managers');
+   assert(createCard&&createCard.textContent.includes('Opprett ny ansatt'),'Staff create card must follow the supervisor declaration, not can_manage_company');
+   previewData.can_manage_company=true;
+   document.getElementById('pwp-data').textContent=JSON.stringify(previewData);
    createCard.click();await tick();
    assert(document.getElementById('pwp-dialog').open&&document.getElementById('pwp-dialog-title').textContent==='Legg til ansatt','Create card must open the existing staff creation form');
    document.getElementById('pwp-dialog-close').click();await tick();
