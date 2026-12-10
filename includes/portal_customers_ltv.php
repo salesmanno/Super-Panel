@@ -1,0 +1,1036 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/tenant_customer_contacts.php';
+
+/**
+ * Customer LTV, overview search, customer card, and email resend service
+ * for the Om oss preview centerpiece and Super customer modals.
+ */
+
+function portalCustomersModuleLabel(string $module): string {
+    $key = strtolower(trim($module));
+    return match ($key) {
+        'events' => 'Arrangementer',
+        'membership' => 'Medlemskap',
+        'rental' => 'Utleie',
+        'sales' => 'Salgsvarer',
+        'reservation', 'reservations', 'services' => 'Timebestilling',
+        'economy', 'invoice', 'invoices' => 'Økonomi / faktura',
+        'email', 'webmail' => 'E-post',
+        default => $module !== '' ? ucfirst($module) : 'Annet',
+    };
+}
+
+function portalCustomersNormalizeModuleKey(string $module): string {
+    $key = strtolower(trim($module));
+    return match ($key) {
+        'reservation', 'services' => 'reservations',
+        'invoice', 'invoices' => 'economy',
+        'webmail' => 'email',
+        default => $key,
+    };
+}
+
+/**
+ * Resolve which unified_ledger.module_source values this admin may inspect.
+ * Returns null if the admin has economy access (full company ledger access),
+ * or a list of allowed lowercase module_source values (possibly empty).
+ *
+ * @param string[] $moduleKeys
+ * @return string[]|null
+ */
+function portalCustomersAllowedLedgerSources(array $moduleKeys): ?array {
+    $norm = array_values(array_unique(array_map('strtolower', $moduleKeys)));
+    if (in_array('economy', $norm, true)) {
+        return null;
+    }
+    $allowed = [];
+    if (in_array('events', $norm, true)) {
+        $allowed[] = 'events';
+    }
+    if (in_array('membership', $norm, true)) {
+        $allowed[] = 'membership';
+    }
+    if (in_array('rental', $norm, true)) {
+        $allowed[] = 'rental';
+    }
+    if (in_array('sales', $norm, true)) {
+        $allowed[] = 'sales';
+    }
+    if (in_array('reservation', $norm, true) || in_array('reservations', $norm, true)) {
+        $allowed[] = 'reservation';
+        $allowed[] = 'reservations';
+        $allowed[] = 'services';
+    }
+    return array_values(array_unique($allowed));
+}
+
+function portalCustomersHasMembershipAccess(array $moduleKeys): bool {
+    $norm = array_map('strtolower', $moduleKeys);
+    return in_array('membership', $norm, true);
+}
+
+function portalCustomersHasEmailAccess(array $moduleKeys): bool {
+    $norm = array_map('strtolower', $moduleKeys);
+    return in_array('email', $norm, true) || in_array('webmail', $norm, true);
+}
+
+/**
+ * Confirmed/paid customer spend condition for unified_ledger alias `l`.
+ * Excludes expenses, refunds, pending/unpaid/declined/draft/cancelled rows.
+ */
+function portalCustomersPaidLedgerPredicate(string $alias = 'l'): string {
+    return "({$alias}.transaction_type IS NULL OR LOWER({$alias}.transaction_type) = 'income')"
+        . " AND LOWER(COALESCE({$alias}.payment_status, '')) IN ('completed', 'paid')"
+        . " AND LOWER(COALESCE({$alias}.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')"
+        . " AND COALESCE({$alias}.selling_price, 0) > 0";
+}
+
+/**
+ * Build optional module_source IN (...) clause + params for unified_ledger.
+ *
+ * @param string[]|null $allowedSources
+ * @return array{0: string, 1: array<int, string>, 2: bool} [sqlFragment, params, blockedAll]
+ */
+function portalCustomersLedgerScopeClause(?array $allowedSources, string $alias = 'l'): array {
+    if ($allowedSources === null) {
+        return ['', [], false];
+    }
+    if ($allowedSources === []) {
+        return [' AND 1 = 0', [], true];
+    }
+    $marks = implode(',', array_fill(0, count($allowedSources), '?'));
+    return [" AND LOWER(COALESCE({$alias}.module_source, '')) IN ({$marks})", $allowedSources, false];
+}
+
+function portalCustomersFormatShortDate(?string $raw, ?int $nowTs = null): ?string {
+    if ($raw === null || trim($raw) === '') {
+        return null;
+    }
+    $ts = strtotime($raw);
+    if ($ts === false) {
+        return null;
+    }
+    $months = [
+        1 => 'jan', 2 => 'feb', 3 => 'mar', 4 => 'apr',
+        5 => 'mai', 6 => 'jun', 7 => 'jul', 8 => 'aug',
+        9 => 'sep', 10 => 'okt', 11 => 'nov', 12 => 'des',
+    ];
+    $day = (int)date('j', $ts);
+    $month = $months[(int)date('n', $ts)] ?? date('M', $ts);
+    $year = (int)date('Y', $ts);
+    $currentYear = (int)date('Y', $nowTs ?? time());
+    if ($year !== $currentYear) {
+        return "{$day}. {$month} {$year}";
+    }
+    return "{$day}. {$month}";
+}
+
+function portalCustomersFormatNorwegianDateTime(?string $raw): ?string {
+    if ($raw === null || trim($raw) === '') {
+        return null;
+    }
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/', $raw, $m)) {
+        return "{$m[3]}.{$m[2]}.{$m[1]} {$m[4]}:{$m[5]}";
+    }
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $raw, $m)) {
+        return "{$m[3]}.{$m[2]}.{$m[1]}";
+    }
+    return $raw;
+}
+
+function portalCustomersFormatDisplayName(array $row): string {
+    $full = trim(((string)($row['first_name'] ?? '')) . ' ' . ((string)($row['last_name'] ?? '')));
+    if ($full !== '') {
+        return $full;
+    }
+    $companyName = trim((string)($row['company_name'] ?? ''));
+    if ($companyName !== '') {
+        return $companyName;
+    }
+    $email = trim((string)($row['email'] ?? ''));
+    if ($email !== '') {
+        return $email;
+    }
+    return 'Ukjent kunde';
+}
+
+function portalCustomersPaymentStatusLabel(?string $paymentStatus, ?string $ledgerStatus = null): array {
+    $ps = strtolower(trim((string)$paymentStatus));
+    $st = strtolower(trim((string)$ledgerStatus));
+    if (in_array($st, ['refunded'], true) || $ps === 'refunded') {
+        return ['label' => 'Refundert', 'tone' => 'muted'];
+    }
+    if (in_array($st, ['cancelled', 'canceled', 'void'], true) || in_array($ps, ['cancelled', 'canceled'], true)) {
+        return ['label' => 'Kansellert', 'tone' => 'muted'];
+    }
+    if (in_array($ps, ['completed', 'paid'], true)) {
+        return ['label' => 'Betalt', 'tone' => 'ok'];
+    }
+    if (in_array($ps, ['pending', 'unpaid', 'initiated', 'draft'], true)) {
+        return ['label' => 'Venter på betaling', 'tone' => 'warn'];
+    }
+    if (in_array($ps, ['declined', 'failed'], true)) {
+        return ['label' => 'Avslått', 'tone' => 'danger'];
+    }
+    return ['label' => 'Registrert', 'tone' => 'muted'];
+}
+
+function portalCustomersUuid(): string {
+    $bytes = random_bytes(16);
+    $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+    $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+}
+
+/**
+ * Fetch active membership map for a set of customer IDs in the company.
+ *
+ * @param string[] $customerIds
+ * @return array<string, array<string, mixed>>
+ */
+function portalCustomersMembershipMap(PDO $db, string $companyId, array $customerIds, string $today): array {
+    if ($customerIds === []) {
+        return [];
+    }
+    $marks = implode(',', array_fill(0, count($customerIds), '?'));
+    $stmt = $db->prepare("
+        SELECT m.customer_id, m.id AS member_id, m.member_code, m.status,
+               m.expiration_date, m.cancellation_active, m.join_date,
+               p.name AS plan_name
+        FROM membership_members m
+        LEFT JOIN membership_plans p ON p.id = m.membership_plan_id AND p.company_id = m.company_id
+        WHERE m.company_id = ?
+          AND m.customer_id IN ({$marks})
+        ORDER BY
+            CASE WHEN LOWER(COALESCE(m.status, '')) = 'active' AND COALESCE(m.cancellation_active, 0) = 0 THEN 0 ELSE 1 END,
+            m.expiration_date DESC,
+            m.created_at DESC
+    ");
+    $stmt->execute(array_merge([$companyId], array_values($customerIds)));
+    $map = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $cid = (string)$row['customer_id'];
+        if (isset($map[$cid])) {
+            continue;
+        }
+        $isActive = strtolower((string)($row['status'] ?? '')) === 'active'
+            && (int)($row['cancellation_active'] ?? 0) === 0
+            && (empty($row['expiration_date']) || (string)$row['expiration_date'] >= $today);
+        $row['is_active_member'] = $isActive;
+        $map[$cid] = $row;
+    }
+    return $map;
+}
+
+/**
+ * Compute company LTV summary (paying customers only, scoped to allowed modules).
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomersSummary(PDO $db, string $companyId, array $moduleKeys): ?array {
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blocked] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if ($blocked) {
+        return null;
+    }
+    $paidSql = portalCustomersPaidLedgerPredicate('l');
+    $stmt = $db->prepare("
+        SELECT
+            COUNT(*) AS total_customers,
+            COALESCE(SUM(t.ltv), 0) AS total_ltv,
+            SUM(CASE WHEN t.orders >= 2 THEN 1 ELSE 0 END) AS repeat_customers
+        FROM (
+            SELECT
+                l.customer_id,
+                SUM(l.selling_price) AS ltv,
+                COUNT(DISTINCT COALESCE(NULLIF(l.order_id, ''), l.id)) AS orders
+            FROM unified_ledger l
+            INNER JOIN tenant_customers c ON c.id = l.customer_id AND c.company_id = l.company_id
+            WHERE l.company_id = ?
+              AND l.customer_id IS NOT NULL
+              AND l.customer_id <> ''
+              AND {$paidSql}
+              {$scopeSql}
+            GROUP BY l.customer_id
+            HAVING SUM(l.selling_price) > 0
+        ) t
+    ");
+    $stmt->execute(array_merge([$companyId], $scopeParams));
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $totalCustomers = (int)($row['total_customers'] ?? 0);
+    if ($totalCustomers <= 0) {
+        return null;
+    }
+    $totalLtv = (int)round((float)($row['total_ltv'] ?? 0));
+    $repeatCustomers = (int)($row['repeat_customers'] ?? 0);
+    return [
+        'total_customers' => $totalCustomers,
+        'total_ltv' => $totalLtv,
+        'avg_ltv' => (int)round($totalLtv / $totalCustomers),
+        'repeat_rate' => (int)round(($repeatCustomers / $totalCustomers) * 100),
+    ];
+}
+
+/**
+ * Top 5 paying customers + summary for the Om oss preview postMessage.
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int $nowTs = null): array {
+    $today = date('Y-m-d', $nowTs ?? time());
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blocked] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if ($blocked) {
+        return ['summary' => null, 'customers' => []];
+    }
+    $summary = portalCustomersSummary($db, $companyId, $moduleKeys);
+    if ($summary === null) {
+        return ['summary' => null, 'customers' => []];
+    }
+
+    $paidSql = portalCustomersPaidLedgerPredicate('l');
+    $emailSql = tenantCustomerContactSql('c', 'email');
+    $stmt = $db->prepare("
+        SELECT
+            c.id,
+            c.first_name,
+            c.last_name,
+            c.company_name,
+            {$emailSql} AS email,
+            SUM(l.selling_price) AS ltv,
+            COUNT(DISTINCT COALESCE(NULLIF(l.order_id, ''), l.id)) AS orders,
+            MAX(COALESCE(l.transaction_date, l.created_at)) AS last_active_at
+        FROM unified_ledger l
+        INNER JOIN tenant_customers c ON c.id = l.customer_id AND c.company_id = l.company_id
+        WHERE l.company_id = ?
+          AND l.customer_id IS NOT NULL
+          AND l.customer_id <> ''
+          AND {$paidSql}
+          {$scopeSql}
+        GROUP BY c.id, c.first_name, c.last_name, c.company_name, c.email
+        HAVING SUM(l.selling_price) > 0
+        ORDER BY ltv DESC, last_active_at DESC
+        LIMIT 5
+    ");
+    $stmt->execute(array_merge([$companyId], $scopeParams));
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $canSeeMembership = portalCustomersHasMembershipAccess($moduleKeys);
+    $memberMap = $canSeeMembership
+        ? portalCustomersMembershipMap($db, $companyId, array_column($rows, 'id'), $today)
+        : [];
+
+    $customers = [];
+    foreach ($rows as $row) {
+        $cid = (string)$row['id'];
+        $entry = [
+            'id' => $cid,
+            'name' => portalCustomersFormatDisplayName($row),
+            'ltv' => (int)round((float)$row['ltv']),
+        ];
+        $orders = (int)($row['orders'] ?? 0);
+        if ($orders > 0) {
+            $entry['orders'] = $orders;
+        }
+        $lastActive = portalCustomersFormatShortDate($row['last_active_at'] ?? null, $nowTs);
+        if ($lastActive !== null) {
+            $entry['last_active'] = $lastActive;
+        }
+        if ($canSeeMembership && !empty($memberMap[$cid]['is_active_member'])) {
+            $entry['badge'] = 'Aktivt medlem';
+        }
+        $customers[] = $entry;
+    }
+
+    return [
+        'summary' => $summary,
+        'customers' => $customers,
+    ];
+}
+
+/**
+ * Searchable customer LTV overview with quick filters:
+ * - highest_ltv (default)
+ * - recent
+ * - needs_followup
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomersOverview(
+    PDO $db,
+    string $companyId,
+    array $moduleKeys,
+    string $query = '',
+    string $filter = 'highest_ltv',
+    int $limit = 50,
+    ?int $nowTs = null
+): array {
+    $now = $nowTs ?? time();
+    $today = date('Y-m-d', $now);
+    $soon30 = date('Y-m-d', strtotime('+30 days', $now));
+    $inactiveCutoff = date('Y-m-d H:i:s', strtotime('-90 days', $now));
+    $limit = max(1, min(100, $limit));
+    if (!in_array($filter, ['highest_ltv', 'recent', 'needs_followup'], true)) {
+        $filter = 'highest_ltv';
+    }
+
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blockedLedger] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    $canSeeMembership = portalCustomersHasMembershipAccess($moduleKeys);
+    $summary = portalCustomersSummary($db, $companyId, $moduleKeys);
+
+    $emailSql = tenantCustomerContactSql('c', 'email');
+    $phoneSql = tenantCustomerContactSql('c', 'phone');
+    $paidSql = portalCustomersPaidLedgerPredicate('l');
+
+    $where = ['c.company_id = ?'];
+    $params = [$companyId];
+
+    $trimmedQuery = trim($query);
+    if ($trimmedQuery !== '') {
+        $like = '%' . mb_strtolower($trimmedQuery, 'UTF-8') . '%';
+        $phoneDigits = preg_replace('/[\s().-]+/u', '', $trimmedQuery) ?? $trimmedQuery;
+        $phoneLike = '%' . $phoneDigits . '%';
+        $searchParts = [
+            "LOWER(COALESCE(c.first_name, '')) LIKE ?",
+            "LOWER(COALESCE(c.last_name, '')) LIKE ?",
+            "LOWER(CONCAT(COALESCE(c.first_name, ''), ' ', COALESCE(c.last_name, ''))) LIKE ?",
+            "LOWER(COALESCE(c.company_name, '')) LIKE ?",
+            "LOWER(COALESCE(c.customer_code, '')) LIKE ?",
+            "LOWER(COALESCE(c.email, '')) LIKE ?",
+            "LOWER(COALESCE(c.phone, '')) LIKE ?",
+            "EXISTS (SELECT 1 FROM tenant_customer_contacts tcc WHERE tcc.customer_id = c.id AND (LOWER(COALESCE(tcc.contact_value, '')) LIKE ? OR LOWER(COALESCE(tcc.normalized_value, '')) LIKE ?))",
+        ];
+        array_push($params, $like, $like, $like, $like, $like, $like, $phoneLike, $like, $phoneLike);
+        if ($canSeeMembership) {
+            $searchParts[] = "EXISTS (SELECT 1 FROM membership_members mm WHERE mm.customer_id = c.id AND mm.company_id = c.company_id AND LOWER(COALESCE(mm.member_code, '')) LIKE ?)";
+            $params[] = $like;
+        }
+        $where[] = '(' . implode(' OR ', $searchParts) . ')';
+    }
+
+    $ledgerJoinParams = [];
+    if ($blockedLedger) {
+        $ledgerSubquery = "SELECT '' AS customer_id, 0 AS ltv, 0 AS orders, NULL AS last_active_at, 0 AS pending_count WHERE 1 = 0";
+    } else {
+        $ledgerSubquery = "
+            SELECT
+                l.customer_id,
+                SUM(CASE WHEN {$paidSql} THEN l.selling_price ELSE 0 END) AS ltv,
+                COUNT(DISTINCT CASE WHEN {$paidSql} THEN COALESCE(NULLIF(l.order_id, ''), l.id) END) AS orders,
+                MAX(CASE WHEN {$paidSql} THEN COALESCE(l.transaction_date, l.created_at) END) AS last_active_at,
+                SUM(CASE WHEN (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
+                              AND LOWER(COALESCE(l.payment_status, '')) IN ('pending', 'declined', 'failed')
+                              AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')
+                         THEN 1 ELSE 0 END) AS pending_count
+            FROM unified_ledger l
+            WHERE l.company_id = ?
+              AND l.customer_id IS NOT NULL
+              AND l.customer_id <> ''
+              {$scopeSql}
+            GROUP BY l.customer_id
+        ";
+        $ledgerJoinParams = array_merge([$companyId], $scopeParams);
+    }
+
+    $allParams = array_merge($ledgerJoinParams, $params);
+
+    $sql = "
+        SELECT
+            c.id,
+            c.customer_code,
+            c.first_name,
+            c.last_name,
+            c.company_name,
+            {$emailSql} AS email,
+            {$phoneSql} AS phone,
+            c.created_at,
+            COALESCE(agg.ltv, 0) AS ltv,
+            COALESCE(agg.orders, 0) AS orders,
+            agg.last_active_at,
+            COALESCE(agg.pending_count, 0) AS pending_count
+        FROM tenant_customers c
+        LEFT JOIN ({$ledgerSubquery}) agg ON agg.customer_id = c.id
+        WHERE " . implode(' AND ', $where);
+
+    if ($filter === 'recent') {
+        $sql .= " ORDER BY (agg.last_active_at IS NULL) ASC, agg.last_active_at DESC, COALESCE(agg.ltv, 0) DESC, c.created_at DESC";
+    } elseif ($filter === 'needs_followup') {
+        $sql .= " ORDER BY COALESCE(agg.pending_count, 0) DESC, COALESCE(agg.ltv, 0) DESC, agg.last_active_at ASC";
+    } else {
+        $sql .= " ORDER BY COALESCE(agg.ltv, 0) DESC, (agg.last_active_at IS NULL) ASC, agg.last_active_at DESC, c.created_at DESC";
+    }
+
+    // Fetch a generous pool when filtering needs_followup so membership expiry rules can be evaluated cleanly in PHP
+    $fetchLimit = $filter === 'needs_followup' ? 250 : $limit;
+    $sql .= " LIMIT " . (int)$fetchLimit;
+
+    $stmt = $db->prepare($sql);
+    $stmt->execute($allParams);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $memberMap = $canSeeMembership
+        ? portalCustomersMembershipMap($db, $companyId, array_column($rows, 'id'), $today)
+        : [];
+
+    $items = [];
+    foreach ($rows as $row) {
+        $cid = (string)$row['id'];
+        $ltv = (int)round((float)($row['ltv'] ?? 0));
+        $orders = (int)($row['orders'] ?? 0);
+        $pendingCount = (int)($row['pending_count'] ?? 0);
+        $lastActiveAt = $row['last_active_at'] ?? null;
+        $member = $memberMap[$cid] ?? null;
+
+        $followupReason = null;
+        if ($pendingCount > 0) {
+            $followupReason = $pendingCount === 1 ? 'Ubetalt / ventende post' : "{$pendingCount} ventende poster";
+        } elseif ($canSeeMembership && $member !== null) {
+            $exp = (string)($member['expiration_date'] ?? '');
+            $isCancelled = (int)($member['cancellation_active'] ?? 0) === 1;
+            if (!$isCancelled && $exp !== '' && $exp < $today) {
+                $followupReason = 'Utløpt medlemskap';
+            } elseif (!$isCancelled && $exp !== '' && $exp >= $today && $exp <= $soon30) {
+                $followupReason = 'Medlemskap utløper snart';
+            }
+        }
+        if ($followupReason === null && $ltv > 0 && $lastActiveAt !== null && (string)$lastActiveAt < $inactiveCutoff) {
+            $followupReason = 'Inaktiv over 90 dager';
+        }
+
+        if ($filter === 'needs_followup' && $followupReason === null) {
+            continue;
+        }
+
+        $badge = null;
+        if ($canSeeMembership && $member !== null && !empty($member['is_active_member'])) {
+            $badge = 'Aktivt medlem';
+        }
+
+        $items[] = [
+            'id' => $cid,
+            'name' => portalCustomersFormatDisplayName($row),
+            'customer_code' => $row['customer_code'] ?: null,
+            'member_code' => ($canSeeMembership && $member !== null) ? ($member['member_code'] ?: null) : null,
+            'email' => $row['email'] ?: null,
+            'phone' => $row['phone'] ?: null,
+            'ltv' => $ltv,
+            'orders' => $orders,
+            'last_active' => portalCustomersFormatShortDate($lastActiveAt, $now),
+            'last_active_full' => portalCustomersFormatNorwegianDateTime($lastActiveAt),
+            'badge' => $badge,
+            'followup_reason' => $followupReason,
+            'pending_count' => $pendingCount,
+        ];
+
+        if (count($items) >= $limit) {
+            break;
+        }
+    }
+
+    return [
+        'summary' => $summary,
+        'customers' => $items,
+        'filter' => $filter,
+        'query' => $trimmedQuery,
+        'can_see_membership' => $canSeeMembership,
+        'can_see_email' => portalCustomersHasEmailAccess($moduleKeys),
+    ];
+}
+
+/**
+ * Check if a table has a given column (works on both MySQL and SQLite).
+ */
+function portalCustomersTableHasColumn(PDO $db, string $table, string $column): bool {
+    $driver = (string)$db->getAttribute(PDO::ATTR_DRIVER_NAME);
+    if ($driver === 'sqlite') {
+        $rows = $db->query("PRAGMA table_info({$table})")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $row) {
+            if (strcasecmp((string)($row['name'] ?? ''), $column) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+    $stmt = $db->prepare("
+        SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+    ");
+    $stmt->execute([$table, $column]);
+    return (int)$stmt->fetchColumn() > 0;
+}
+
+/**
+ * Collect all known normalized email addresses for a customer in this company.
+ *
+ * @return string[]
+ */
+function portalCustomersAllEmails(PDO $db, string $companyId, string $customerId, ?string $primaryEmail = null): array {
+    $emails = [];
+    if ($primaryEmail !== null && trim($primaryEmail) !== '') {
+        $emails[mb_strtolower(trim($primaryEmail), 'UTF-8')] = trim($primaryEmail);
+    }
+    $stmt = $db->prepare("SELECT email FROM tenant_customers WHERE id = ? AND company_id = ? LIMIT 1");
+    $stmt->execute([$customerId, $companyId]);
+    $legacy = trim((string)($stmt->fetchColumn() ?: ''));
+    if ($legacy !== '') {
+        $emails[mb_strtolower($legacy, 'UTF-8')] = $legacy;
+    }
+    try {
+        $cStmt = $db->prepare("
+            SELECT contact_value FROM tenant_customer_contacts
+            WHERE customer_id = ? AND contact_type = 'email' AND TRIM(COALESCE(contact_value, '')) <> ''
+        ");
+        $cStmt->execute([$customerId]);
+        foreach ($cStmt->fetchAll(PDO::FETCH_COLUMN) as $val) {
+            $clean = trim((string)$val);
+            if ($clean !== '') {
+                $emails[mb_strtolower($clean, 'UTF-8')] = $clean;
+            }
+        }
+    } catch (Throwable $ignored) {
+        // Fallback gracefully if contacts table is absent in a minimal test schema.
+    }
+    return array_values($emails);
+}
+
+/**
+ * Fetch sent/queued emails for a customer's email address(es) within this company.
+ *
+ * @param string[] $emails
+ */
+function portalCustomersEmailHistory(PDO $db, string $companyId, array $emails): array {
+    if ($emails === []) {
+        return [];
+    }
+    $lowerEmails = array_values(array_unique(array_map(static fn($e) => mb_strtolower($e, 'UTF-8'), $emails)));
+    $marks = implode(',', array_fill(0, count($lowerEmails), '?'));
+
+    $items = [];
+    $hasModuleSource = portalCustomersTableHasColumn($db, 'email_logs', 'module_source');
+    $moduleCol = $hasModuleSource ? 'module_source' : 'NULL AS module_source';
+    $stmt = $db->prepare("
+        SELECT id, {$moduleCol}, to_email, subject, body_text, body_html, template_used, status, error_message, sent_at
+        FROM email_logs
+        WHERE company_id = ?
+          AND LOWER(TRIM(to_email)) IN ({$marks})
+        ORDER BY sent_at DESC
+        LIMIT 50
+    ");
+    $stmt->execute(array_merge([$companyId], $lowerEmails));
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $previewSource = trim((string)($row['body_text'] ?? ''));
+        if ($previewSource === '' && !empty($row['body_html'])) {
+            $previewSource = trim(preg_replace('/\s+/u', ' ', strip_tags((string)$row['body_html'])) ?? '');
+        }
+        $statusRaw = strtolower((string)($row['status'] ?? 'sent'));
+        $items[] = [
+            'id' => (string)$row['id'],
+            'source' => 'log',
+            'to_email' => (string)$row['to_email'],
+            'subject' => (string)($row['subject'] ?? '(Uten emne)'),
+            'module_source' => $row['module_source'] ?: null,
+            'module_label' => $row['module_source'] ? portalCustomersModuleLabel((string)$row['module_source']) : 'E-post',
+            'template_used' => $row['template_used'] ?: null,
+            'status' => $statusRaw,
+            'status_label' => match ($statusRaw) {
+                'sent', 'delivered' => 'Sendt',
+                'failed', 'error' => 'Feilet',
+                default => ucfirst($statusRaw),
+            },
+            'error_message' => $row['error_message'] ?: null,
+            'sent_at' => $row['sent_at'] ?: null,
+            'sent_at_label' => portalCustomersFormatNorwegianDateTime($row['sent_at'] ?? null),
+            'preview' => mb_substr($previewSource, 0, 280, 'UTF-8'),
+            'can_resend' => true,
+        ];
+    }
+
+    try {
+        $qStmt = $db->prepare("
+            SELECT id, module_source, recipient_email, subject, body, status, error_message, COALESCE(sent_at, scheduled_at, created_at) AS event_at
+            FROM email_queue
+            WHERE company_id = ?
+              AND LOWER(TRIM(recipient_email)) IN ({$marks})
+              AND LOWER(COALESCE(status, '')) IN ('pending', 'failed', 'retry')
+            ORDER BY created_at DESC
+            LIMIT 20
+        ");
+        $qStmt->execute(array_merge([$companyId], $lowerEmails));
+        foreach ($qStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $previewSource = trim(preg_replace('/\s+/u', ' ', strip_tags((string)($row['body'] ?? ''))) ?? '');
+            $statusRaw = strtolower((string)($row['status'] ?? 'pending'));
+            $items[] = [
+                'id' => (string)$row['id'],
+                'source' => 'queue',
+                'to_email' => (string)$row['recipient_email'],
+                'subject' => (string)($row['subject'] ?? '(Uten emne)'),
+                'module_source' => $row['module_source'] ?: null,
+                'module_label' => $row['module_source'] ? portalCustomersModuleLabel((string)$row['module_source']) : 'E-postkø',
+                'template_used' => null,
+                'status' => $statusRaw,
+                'status_label' => $statusRaw === 'failed' ? 'Feilet i kø' : 'I kø',
+                'error_message' => $row['error_message'] ?: null,
+                'sent_at' => $row['event_at'] ?: null,
+                'sent_at_label' => portalCustomersFormatNorwegianDateTime($row['event_at'] ?? null),
+                'preview' => mb_substr($previewSource, 0, 280, 'UTF-8'),
+                'can_resend' => true,
+            ];
+        }
+    } catch (Throwable $ignored) {
+        // email_queue optional in minimal test schemas.
+    }
+
+    usort($items, static fn(array $a, array $b): int => strcmp((string)($b['sent_at'] ?? ''), (string)($a['sent_at'] ?? '')));
+    return $items;
+}
+
+/**
+ * Full customer card data: overview, module breakdown, cross-module history, and email history.
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomerDetail(PDO $db, string $companyId, string $customerId, array $moduleKeys, ?int $nowTs = null): array {
+    $customerId = trim($customerId);
+    if ($customerId === '' || strlen($customerId) > 100) {
+        throw new InvalidArgumentException('Velg en gyldig kunde.');
+    }
+
+    $today = date('Y-m-d', $nowTs ?? time());
+    $emailSql = tenantCustomerContactSql('c', 'email');
+    $phoneSql = tenantCustomerContactSql('c', 'phone');
+    $stmt = $db->prepare("
+        SELECT
+            c.id, c.customer_code, c.first_name, c.last_name, c.company_name,
+            {$emailSql} AS email, {$phoneSql} AS phone,
+            c.date_of_birth, c.address_street, c.address_zip, c.address_city, c.address_country,
+            c.customer_type, c.status, c.notes, c.created_at, c.updated_at
+        FROM tenant_customers c
+        WHERE c.id = ? AND c.company_id = ?
+        LIMIT 1
+    ");
+    $stmt->execute([$customerId, $companyId]);
+    $customer = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$customer) {
+        throw new OutOfBoundsException('Kunden ble ikke funnet i aktiv bedrift.');
+    }
+
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blockedLedger] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    $canSeeMembership = portalCustomersHasMembershipAccess($moduleKeys);
+    $canSeeEmail = portalCustomersHasEmailAccess($moduleKeys);
+
+    $paidSql = portalCustomersPaidLedgerPredicate('l');
+    $breakdown = [];
+    $history = [];
+    $totalLtv = 0.0;
+    $paidOrdersSet = [];
+    $lastActiveAt = null;
+
+    if (!$blockedLedger) {
+        $lStmt = $db->prepare("
+            SELECT
+                l.id,
+                l.order_id,
+                l.module_source,
+                l.item_type,
+                l.item_name,
+                l.quantity,
+                l.selling_price,
+                l.payment_method,
+                l.payment_status,
+                l.status,
+                l.transaction_type,
+                COALESCE(l.transaction_date, l.created_at) AS event_date
+            FROM unified_ledger l
+            WHERE l.company_id = ?
+              AND l.customer_id = ?
+              AND (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
+              {$scopeSql}
+            ORDER BY COALESCE(l.transaction_date, l.created_at) DESC, l.id DESC
+            LIMIT 120
+        ");
+        $lStmt->execute(array_merge([$companyId, $customerId], $scopeParams));
+        $ledgerRows = $lStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $moduleBuckets = [];
+        foreach ($ledgerRows as $row) {
+            $rawModule = (string)($row['module_source'] ?? '');
+            $normModule = portalCustomersNormalizeModuleKey($rawModule);
+            $moduleLabel = portalCustomersModuleLabel($rawModule);
+            $price = (float)($row['selling_price'] ?? 0);
+            $ps = strtolower(trim((string)($row['payment_status'] ?? '')));
+            $st = strtolower(trim((string)($row['status'] ?? 'active')));
+            $isPaid = in_array($ps, ['completed', 'paid'], true)
+                && !in_array($st, ['cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive'], true)
+                && $price > 0;
+
+            $orderKey = trim((string)($row['order_id'] ?? '')) !== '' ? (string)$row['order_id'] : (string)$row['id'];
+            if ($isPaid) {
+                $totalLtv += $price;
+                $paidOrdersSet[$orderKey] = true;
+                if ($lastActiveAt === null && !empty($row['event_date'])) {
+                    $lastActiveAt = (string)$row['event_date'];
+                }
+                if (!isset($moduleBuckets[$normModule])) {
+                    $moduleBuckets[$normModule] = [
+                        'module' => $normModule,
+                        'label' => $moduleLabel,
+                        'amount' => 0.0,
+                        'orders' => [],
+                    ];
+                }
+                $moduleBuckets[$normModule]['amount'] += $price;
+                $moduleBuckets[$normModule]['orders'][$orderKey] = true;
+            }
+
+            $statusInfo = portalCustomersPaymentStatusLabel($row['payment_status'] ?? null, $row['status'] ?? null);
+            $history[] = [
+                'module' => $normModule,
+                'module_label' => $moduleLabel,
+                'item_name' => (string)($row['item_name'] ?? 'Kjøp'),
+                'quantity' => max(1, (int)($row['quantity'] ?? 1)),
+                'amount' => (int)round($price),
+                'payment_method' => $row['payment_method'] ?: null,
+                'payment_status_label' => $statusInfo['label'],
+                'payment_status_tone' => $statusInfo['tone'],
+                'is_paid' => $isPaid,
+                'date_label' => portalCustomersFormatNorwegianDateTime($row['event_date'] ?? null),
+            ];
+        }
+
+        foreach ($moduleBuckets as $bucket) {
+            $amt = (int)round($bucket['amount']);
+            $breakdown[] = [
+                'module' => $bucket['module'],
+                'label' => $bucket['label'],
+                'amount' => $amt,
+                'orders' => count($bucket['orders']),
+                'share' => $totalLtv > 0 ? (int)round(($bucket['amount'] / $totalLtv) * 100) : 0,
+            ];
+        }
+        usort($breakdown, static fn(array $a, array $b): int => $b['amount'] <=> $a['amount']);
+    }
+
+    $membership = null;
+    if ($canSeeMembership) {
+        $map = portalCustomersMembershipMap($db, $companyId, [$customerId], $today);
+        if (isset($map[$customerId])) {
+            $m = $map[$customerId];
+            $membership = [
+                'member_code' => $m['member_code'] ?: null,
+                'plan_name' => $m['plan_name'] ?: null,
+                'is_active' => !empty($m['is_active_member']),
+                'status_label' => !empty($m['is_active_member'])
+                    ? 'Aktivt medlem'
+                    : ((int)($m['cancellation_active'] ?? 0) === 1 ? 'Kansellert medlemskap' : 'Utløpt medlemskap'),
+                'join_date' => portalCustomersFormatNorwegianDateTime($m['join_date'] ?? null),
+                'expiration_date' => portalCustomersFormatNorwegianDateTime($m['expiration_date'] ?? null),
+            ];
+        }
+    }
+
+    $emails = [];
+    if ($canSeeEmail) {
+        $customerEmails = portalCustomersAllEmails($db, $companyId, $customerId, $customer['email'] ?? null);
+        $emails = portalCustomersEmailHistory($db, $companyId, $customerEmails);
+    }
+
+    $paidOrderCount = count($paidOrdersSet);
+    $ltvInt = (int)round($totalLtv);
+
+    return [
+        'customer' => [
+            'id' => (string)$customer['id'],
+            'name' => portalCustomersFormatDisplayName($customer),
+            'first_name' => $customer['first_name'] ?: null,
+            'last_name' => $customer['last_name'] ?: null,
+            'company_name' => $customer['company_name'] ?: null,
+            'customer_code' => $customer['customer_code'] ?: null,
+            'email' => $customer['email'] ?: null,
+            'phone' => $customer['phone'] ?: null,
+            'date_of_birth' => portalCustomersFormatNorwegianDateTime($customer['date_of_birth'] ?? null),
+            'address' => implode(', ', array_filter([
+                trim((string)($customer['address_street'] ?? '')),
+                trim(implode(' ', array_filter([
+                    trim((string)($customer['address_zip'] ?? '')),
+                    trim((string)($customer['address_city'] ?? '')),
+                ]))),
+                trim((string)($customer['address_country'] ?? '')),
+            ])),
+            'notes' => $customer['notes'] ?: null,
+            'created_at' => portalCustomersFormatNorwegianDateTime($customer['created_at'] ?? null),
+        ],
+        'metrics' => [
+            'ltv' => $ltvInt,
+            'orders' => $paidOrderCount,
+            'avg_order' => $paidOrderCount > 0 ? (int)round($ltvInt / $paidOrderCount) : 0,
+            'last_active' => portalCustomersFormatShortDate($lastActiveAt, $nowTs),
+            'last_active_full' => portalCustomersFormatNorwegianDateTime($lastActiveAt),
+        ],
+        'membership' => $membership,
+        'breakdown' => $breakdown,
+        'history' => $history,
+        'emails' => $emails,
+        'permissions' => [
+            'can_see_membership' => $canSeeMembership,
+            'can_see_email' => $canSeeEmail,
+            'has_ledger_access' => !$blockedLedger,
+        ],
+    ];
+}
+
+/**
+ * Resend a previous email (from email_logs or email_queue) to this customer.
+ *
+ * @param string[] $moduleKeys
+ * @param callable|null $sender Optional custom sender for unit tests: fn(string $fromEmail, string $fromName, string $to, string $subject, string $htmlBody): array{success:bool,error?:string}
+ */
+function portalCustomerResendEmail(
+    PDO $db,
+    string $companyId,
+    string $customerId,
+    string $emailId,
+    string $source,
+    array $moduleKeys,
+    ?callable $sender = null
+): array {
+    if (!portalCustomersHasEmailAccess($moduleKeys)) {
+        throw new DomainException('Du trenger tilgang til E-post for å sende bekreftelser på nytt.');
+    }
+    $customerId = trim($customerId);
+    $emailId = trim($emailId);
+    if ($customerId === '' || $emailId === '' || !in_array($source, ['log', 'queue'], true)) {
+        throw new InvalidArgumentException('Ugyldig forespørsel for ny utsendelse.');
+    }
+
+    $customerEmails = portalCustomersAllEmails($db, $companyId, $customerId);
+    if ($customerEmails === []) {
+        throw new OutOfBoundsException('Kunden har ingen registrert e-postadresse.');
+    }
+    $allowedRecipientSet = array_fill_keys(array_map(static fn($e) => mb_strtolower($e, 'UTF-8'), $customerEmails), true);
+
+    if ($source === 'log') {
+        $hasModuleSource = portalCustomersTableHasColumn($db, 'email_logs', 'module_source');
+        $moduleCol = $hasModuleSource ? 'module_source' : 'NULL AS module_source';
+        $stmt = $db->prepare("
+            SELECT id, {$moduleCol}, to_email, to_name, subject, body_text, body_html, template_used
+            FROM email_logs
+            WHERE id = ? AND company_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$emailId, $companyId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw new OutOfBoundsException('E-posten ble ikke funnet i aktiv bedrift.');
+        }
+        $toEmail = trim((string)$row['to_email']);
+        $subject = trim((string)($row['subject'] ?? ''));
+        $htmlBody = (string)($row['body_html'] ?? '');
+        $textBody = (string)($row['body_text'] ?? '');
+        $moduleSource = $row['module_source'] ?: 'webmail';
+        $templateUsed = $row['template_used'] ?: null;
+    } else {
+        $stmt = $db->prepare("
+            SELECT id, module_source, recipient_email, subject, body
+            FROM email_queue
+            WHERE id = ? AND company_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$emailId, $companyId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw new OutOfBoundsException('E-posten ble ikke funnet i e-postkøen.');
+        }
+        $toEmail = trim((string)$row['recipient_email']);
+        $subject = trim((string)($row['subject'] ?? ''));
+        $htmlBody = (string)($row['body'] ?? '');
+        $textBody = '';
+        $moduleSource = $row['module_source'] ?: 'webmail';
+        $templateUsed = null;
+    }
+
+    if (!isset($allowedRecipientSet[mb_strtolower($toEmail, 'UTF-8')])) {
+        throw new DomainException('E-posten tilhører ikke valgt kunde.');
+    }
+    if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL) || $subject === '') {
+        throw new InvalidArgumentException('E-posten mangler gyldig mottaker eller emne.');
+    }
+
+    if (trim($htmlBody) === '') {
+        require_once __DIR__ . '/EmailTemplate.php';
+        $companyStmt = $db->prepare("
+            SELECT tc.name, tc.logo_url, COALESCE(twg.header_bg_color, '#ffffff') AS header_bg_color
+            FROM tenant_companies tc
+            LEFT JOIN tenant_website_general twg ON twg.company_id = tc.id
+            WHERE tc.id = ?
+            LIMIT 1
+        ");
+        $companyStmt->execute([$companyId]);
+        $company = $companyStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $htmlBody = EmailTemplate::wrap(
+            nl2br(htmlspecialchars($textBody, ENT_QUOTES, 'UTF-8')),
+            (string)($company['name'] ?? ''),
+            (string)($company['logo_url'] ?? ''),
+            (string)($company['header_bg_color'] ?? '#ffffff')
+        );
+    }
+
+    if ($sender === null) {
+        $cfgStmt = $db->prepare("
+            SELECT smtp_host, smtp_address, smtp_port, smtp_username, smtp_password_encrypted, email, display_name
+            FROM email_configs
+            WHERE company_id = ?
+            LIMIT 1
+        ");
+        $cfgStmt->execute([$companyId]);
+        $config = $cfgStmt->fetch(PDO::FETCH_ASSOC);
+        $smtpHost = trim((string)($config['smtp_address'] ?? $config['smtp_host'] ?? ''));
+        if (!$config || $smtpHost === '' || empty($config['smtp_username'])) {
+            throw new DomainException('SMTP er ikke konfigurert for denne bedriften.');
+        }
+        require_once __DIR__ . '/SMTPClient.php';
+        $fromEmail = (string)($config['email'] ?: $config['smtp_username']);
+        $fromName = (string)($config['display_name'] ?: '');
+        $smtp = new SMTPClient(
+            $smtpHost,
+            (int)($config['smtp_port'] ?? 465),
+            (string)$config['smtp_username'],
+            (string)$config['smtp_password_encrypted']
+        );
+        $sendResult = $smtp->send($fromEmail, $fromName, $toEmail, $subject, $htmlBody);
+    } else {
+        $fromEmail = 'noreply@salesman.no';
+        $fromName = 'Salesman';
+        $sendResult = $sender($fromEmail, $fromName, $toEmail, $subject, $htmlBody);
+    }
+
+    if (empty($sendResult['success'])) {
+        throw new DomainException((string)($sendResult['error'] ?? 'E-posten kunne ikke sendes på nytt.'));
+    }
+
+    $newLogId = portalCustomersUuid();
+    $nowSql = date('Y-m-d H:i:s');
+    $hasModuleSource = portalCustomersTableHasColumn($db, 'email_logs', 'module_source');
+    if ($hasModuleSource) {
+        $ins = $db->prepare("
+            INSERT INTO email_logs (id, company_id, from_email, from_name, to_email, subject, body_text, body_html, template_used, module_source, status, sent_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?)
+        ");
+        $ins->execute([$newLogId, $companyId, $fromEmail, $fromName, $toEmail, $subject, $textBody !== '' ? $textBody : null, $htmlBody, $templateUsed, $moduleSource, $nowSql]);
+    } else {
+        $ins = $db->prepare("
+            INSERT INTO email_logs (id, company_id, from_email, from_name, to_email, subject, body_text, body_html, template_used, status, sent_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?)
+        ");
+        $ins->execute([$newLogId, $companyId, $fromEmail, $fromName, $toEmail, $subject, $textBody !== '' ? $textBody : null, $htmlBody, $templateUsed, $nowSql]);
+    }
+
+    return [
+        'message' => 'E-posten er sendt på nytt til ' . $toEmail . '.',
+        'log_id' => $newLogId,
+        'emails' => portalCustomersEmailHistory($db, $companyId, $customerEmails),
+    ];
+}

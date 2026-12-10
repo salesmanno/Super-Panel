@@ -49,6 +49,14 @@ const portal=https.createServer(tls,(req,res)=>{
         res.end(JSON.stringify({success:true,entry:customerOrigin+'/__expwebpreview/entry.php',
             origin:customerOrigin,channel,token,expires_at:Math.floor(Date.now()/1000)+1200}));return;
     }
+    if(req.url.startsWith('/api/portal_customers_ltv.php')){
+        res.setHeader('Content-Type','application/json');
+        res.end(JSON.stringify({
+            success:true,
+            summary:{total_customers:12,total_ltv:42000,avg_ltv:3500,repeat_rate:50},
+            customers:[{id:'cust-1',name:'Kari Nordmann',ltv:14850,orders:4,last_active:'14. nov',badge:'Aktivt medlem'}]
+        }));return;
+    }
     if(req.url.startsWith('/api/change') || req.url==='/api/portal_promotion.php'){
         res.setHeader('Content-Type','application/json');
         if(req.url==='/api/change' || req.url==='/api/portal_promotion.php')res.setHeader('X-Portal-Changed','1');
@@ -127,6 +135,9 @@ const customer=https.createServer(tls,(req,res)=>{
     document.getElementById('native-product').onclick=()=>nativeDetail('sales');
     document.getElementById('native-news').onclick=()=>{document.getElementById('customer-news-reader')?.remove();const article=document.createElement('article');article.id='customer-news-reader';const title=document.createElement('h2');title.dataset.expNewsTitle='news-1';title.textContent='Kundesidens egen nyhetsvisning';article.append(title);document.body.appendChild(article);setTimeout(()=>parent.postMessage({testNativeNews:true,testClicks:title.textContent},'${portalOrigin}'),0);};
     window.addEventListener('message',event=>{
+      if(event.origin==='${portalOrigin}'&&event.source===parent&&event.data&&event.data.type==='top-customers'){
+        parent.postMessage({testTopCustomers:event.data},'${portalOrigin}');return;
+      }
       if(event.origin==='${portalOrigin}'&&event.source===parent&&event.data.testCommand==='news-stats')setTimeout(()=>parent.postMessage({testStats:document.querySelector('[data-exp-news-title]')?.textContent},'${portalOrigin}'),0);
       if(event.origin!=='${portalOrigin}'||event.source!==parent)return;
       if(event.data.testCommand==='select')document.getElementById('ordinary').click();
@@ -360,12 +371,24 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select-object',{objectType:'staff_create',id:'new'});
         await wait(()=>selections.length===staffCount+2);
         check(selections.at(-1).type==='staff_create'&&selections.at(-1).id==='new','staff_create selection is routed through validated channel');
+        command('select-object',{objectType:'customers_ltv',id:'overview'});
+        await wait(()=>selections.length===staffCount+3);
+        check(selections.at(-1).type==='customers_ltv'&&selections.at(-1).id==='overview','customers_ltv selection is routed through validated channel');
+        command('select-object',{objectType:'customer',id:'cust-1'});
+        await wait(()=>selections.length===staffCount+4);
+        check(selections.at(-1).type==='customer'&&selections.at(-1).id==='cust-1','customer selection is routed through validated channel');
+        command('select-object',{objectType:'about',id:'company'});
+        await wait(()=>selections.length===staffCount+5);
+        check(selections.at(-1).type==='about'&&selections.at(-1).id==='company','about selection is routed through validated channel');
         const beforeIgnored=selections.length;
-        for(const ignoredType of ['about','company_address']){
-            command('select-object',{objectType:ignoredType,id:'company'});
-        }
+        command('select-object',{objectType:'company_address',id:'company'});
         await new Promise(r=>setTimeout(r,120));
-        check(selections.length===beforeIgnored,'old about and company_address selections are ignored');
+        check(selections.length===beforeIgnored,'company_address selection remains ignored');
+        window.topCustomersSent=[];
+        window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data&&event.data.testTopCustomers)window.topCustomersSent.push(event.data.testTopCustomers);});
+        window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'ready',trackingSuppressed:true,writesBlocked:true,customerTop:true,page:'about',path:'/?_exp_page=about'}}));
+        await wait(()=>window.topCustomersSent.length>=1);
+        check(window.topCustomersSent[0].scope==='salesman-exp-preview'&&window.topCustomersSent[0].version===1&&window.topCustomersSent[0].channel==='${channel}'&&window.topCustomersSent[0].customers[0].id==='cust-1'&&window.topCustomersSent[0].summary.total_customers===12,'ready with customerTop:true posts top-customers payload to iframe');
         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'location',page:'about',path:'/?_exp_preview=${channel}&_exp_page=about#map'}}));
         check(currentPage==='about','customer about page is not mapped to home');
         const beforeForged=selections.length;

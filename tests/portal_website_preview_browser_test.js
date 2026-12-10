@@ -247,7 +247,12 @@ const checks = `(async()=>{
   document.addEventListener('exp-preview:page',()=>navigations++);
   window.selected=[];
    window.openedStaff=[];
+   window.openedCustomers=[];
    window.PortalStaff={open:async id=>openedStaff.push(id)};
+   window.PortalCustomersLtv={
+     openOverview:async()=>openedCustomers.push({kind:'overview'}),
+     openCustomer:async id=>openedCustomers.push({kind:'customer',id})
+   };
   window.PortalPreviewContent={open:(type,id)=>selected.push({type,id})};
   PortalLivePreview.setPage('about');
   assert(document.getElementById('portal-website-preview').dataset.page==='about','customer about must stay about');
@@ -256,7 +261,10 @@ const checks = `(async()=>{
   await PortalLivePreview.open('about','company');
   await PortalLivePreview.open('company_address','company');
   await PortalLivePreview.open('staff','staff-1');
-   assert(companyOpened===0&&selected.length===0&&openedStaff[0]==='staff-1','about and address selections stay ignored; staff uses its own controller');
+  await PortalLivePreview.open('customers_ltv','overview');
+  await PortalLivePreview.open('customer','cust-1');
+   assert(companyOpened===0&&selected.length===1&&selected[0].type==='about'&&selected[0].id==='company'&&openedStaff[0]==='staff-1','about opens PortalPreviewContent, company_address stays ignored, staff uses its own controller');
+   assert(openedCustomers.length===2&&openedCustomers[0].kind==='overview'&&openedCustomers[1].kind==='customer'&&openedCustomers[1].id==='cust-1','customers_ltv and customer selections open PortalCustomersLtv');
    await PortalLivePreview.open('staff_create','new');
    assert(openedStaff.length===2&&openedStaff[0]==='staff-1'&&openedStaff[1]===null,'New staff selection must open the existing create form');
   PortalLivePreview.setPage('services');

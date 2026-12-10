@@ -12,7 +12,8 @@
     const legacy = document.getElementById('exp-preview-legacy');
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
-    let objectReadSupported = false, newsReadResultSupported = false;
+    let objectReadSupported = false, newsReadResultSupported = false, customerTopSupported = false;
+    let topCustomersSerial = 0;
     const readRequests = new Map();
     function clearReadRequests() {
         for (const request of readRequests.values()) {
@@ -146,10 +147,29 @@
         if (!connection) return;
         frame.contentWindow.postMessage({scope:'salesman-exp-preview', version:1, channel:connection.channel, type, ...detail}, connection.origin);
     }
+    async function pushTopCustomers() {
+        if (!ready || disabled || !customerTopSupported || !connection) return;
+        const serial = ++topCustomersSerial;
+        const activeChannel = connection.channel;
+        try {
+            const response = await nativeFetch('/api/portal_customers_ltv.php?action=top', {
+                credentials:'same-origin', cache:'no-store', headers:{Accept:'application/json'}
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) return;
+            if (serial !== topCustomersSerial || !ready || disabled || !customerTopSupported || !connection || connection.channel !== activeChannel) return;
+            const payload = { customers: Array.isArray(result.customers) ? result.customers : [] };
+            if (result.summary && typeof result.summary === 'object') payload.summary = result.summary;
+            tell('top-customers', payload);
+        } catch {
+            // Keep preview responsive if top-customers request fails transiently.
+        }
+    }
     function fail(message) {
         clearReadRequests();
         objectReadSupported = false;
         newsReadResultSupported = false;
+        customerTopSupported = false;
         clearTimeout(timeout); clearTimeout(reloadTimer);
         finishStage('error');
         ready = false; refreshing = false; pendingRefresh = false;
@@ -190,6 +210,7 @@
         clearReadRequests();
         objectReadSupported = false;
         newsReadResultSupported = false;
+        customerTopSupported = false;
         if (starting) return;
         starting = true; ready = false;
         refreshing = false; everReady = false;
@@ -241,6 +262,7 @@
             badge.textContent = disabled ? 'Kundevisning' : 'Admin';
             const trigger = document.getElementById('exp-preview-badge');
             if (trigger instanceof HTMLButtonElement) trigger.disabled = disabled;
+            if (!disabled && customerTopSupported) pushTopCustomers();
         }
     }
     function refresh() {
@@ -267,6 +289,7 @@
             clearTimeout(timeout); ready = true;
             objectReadSupported = m.objectRead === true;
             newsReadResultSupported = m.newsReadResult === true;
+            customerTopSupported = m.customerTop === true;
             loading.hidden = true; frame.hidden = false;
             loading.classList.remove('is-refreshing');
             busy(false);
@@ -334,7 +357,7 @@
         }
         if(m.type==='reload-request'&&ready)refresh();
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
-            && ['news','events','rental','membership','sales','reservations','staff','staff_create','promotional_service'].includes(m.objectType)) {
+            && ['news','events','rental','membership','sales','reservations','staff','staff_create','promotional_service','customers_ltv','customer','about'].includes(m.objectType)) {
             if (m.objectType === 'promotional_service') {
                 await window.PortalPromotion?.open();
                 return;
@@ -384,6 +407,10 @@
         refresh();
         // Update server-scoped object catalogue too (new objects become clickable).
         document.dispatchEvent(new CustomEvent('exp-preview:catalogue-refresh'));
+        pushTopCustomers();
+    });
+    document.addEventListener('portal:surface-closed', () => {
+        pushTopCustomers();
     });
     document.addEventListener('exp-preview:page', event => {
         if (['home','services','about'].includes(event.detail.page)) {

@@ -193,10 +193,65 @@
 .portal-staff-activity-item { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding:7px 10px; border:1px solid #dce6f0; border-radius:8px; background:#fff; font-size:12px; }
 .ps-activity-desc { min-width:0; color:#1d3850; overflow-wrap:anywhere; }
 .ps-activity-time { color:#61788d; font-variant-numeric:tabular-nums; white-space:nowrap; font-size:11px; }
+/* Customer LTV overview & customer card modal */
+.pc-kpi-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.pc-kpi { display:grid; gap:2px; padding:9px 11px; border:1px solid #d5e1ec; border-radius:9px; background:#f7fafd; }
+.pc-kpi-label { font-size:11px; color:#5a7186; font-weight:600; }
+.pc-kpi-value { font-size:15px; color:#18334a; font-variant-numeric:tabular-nums; }
+.pc-controls { display:grid; gap:8px; }
+.pc-search-row { display:flex; gap:8px; }
+.pc-search-input { width:100%; min-width:0; padding:8px 11px; border:1px solid #bdcedd; border-radius:8px; font:400 13px/1.35 system-ui; color:#18334a; background:#fff; }
+.pc-search-input:focus { outline:2px solid #4c7898; outline-offset:1px; border-color:#4c7898; }
+.pc-filter-bar { display:flex; flex-wrap:wrap; gap:6px; }
+.pc-list-host { display:grid; gap:8px; }
+.pc-customer-list { display:grid; gap:6px; max-height:380px; overflow:auto; }
+.pc-customer-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; width:100%; padding:9px 11px; border:1px solid #d5e1ec; border-radius:10px; background:#fff; color:#18334a; text-align:left; cursor:pointer; }
+.pc-customer-row:hover { border-color:#8cb0d1; background:#f5f9fd; }
+.pc-row-avatar { width:34px; height:34px; flex-basis:34px; font-size:12px; }
+.pc-row-main { min-width:0; display:grid; gap:2px; }
+.pc-row-name-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.pc-row-name-line strong { font-size:13px; color:#18334a; }
+.pc-row-meta { font-size:12px; color:#5a7186; overflow-wrap:anywhere; }
+.pc-row-metrics { display:grid; gap:2px; justify-items:end; text-align:right; white-space:nowrap; }
+.pc-row-ltv { font-size:13px; color:#18334a; font-variant-numeric:tabular-nums; }
+.pc-row-sub { font-size:11px; color:#61788d; }
+.pc-badge-warn { border-color:#e2bd73; background:#fff8e8; color:#7a4e08; }
+.pc-badge-danger { border-color:#e2a7a7; background:#fdf0f0; color:#8f2727; }
+.pc-back-bar { display:flex; align-items:center; justify-content:space-between; }
+.pc-breakdown-list { display:grid; gap:8px; }
+.pc-breakdown-item { display:grid; gap:4px; }
+.pc-breakdown-head { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:#2b4a66; }
+.pc-breakdown-head strong { font-size:12px; font-variant-numeric:tabular-nums; }
+.pc-bar-track { height:7px; border-radius:999px; background:#e7eff7; overflow:hidden; }
+.pc-bar-fill { height:100%; border-radius:999px; background:#244d7a; }
+.pc-dl { display:grid; grid-template-columns:130px minmax(0,1fr); gap:6px 12px; margin:0; font-size:12px; }
+.pc-dl dt { color:#5a7186; font-weight:600; }
+.pc-dl dd { margin:0; color:#18334a; overflow-wrap:anywhere; }
+.pc-notes { margin:4px 0 0; padding:8px 10px; border-radius:7px; background:#f7fafd; border:1px solid #e1ebf4; font-size:12px; color:#2b4a66; white-space:pre-line; }
+.pc-history-list,.pc-email-list { list-style:none; margin:0; padding:0; display:grid; gap:7px; max-height:340px; overflow:auto; }
+.pc-history-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid #dce6f0; border-radius:9px; background:#fff; }
+.pc-history-main { min-width:0; display:grid; gap:3px; }
+.pc-history-title { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:#18334a; }
+.pc-history-right { display:grid; gap:3px; justify-items:end; white-space:nowrap; }
+.pc-history-amount { font-size:13px; color:#18334a; font-variant-numeric:tabular-nums; }
+.pc-email-item { display:grid; gap:7px; padding:9px 11px; border:1px solid #dce6f0; border-radius:9px; background:#fff; }
+.pc-email-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px; }
+.pc-email-info { min-width:0; display:grid; gap:3px; flex:1 1 220px; }
+.pc-email-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.pc-email-error { margin:0; font-size:12px; color:#8f2727; }
+.pc-email-preview p { margin:4px 0 0; font-size:12px; color:#315270; white-space:pre-line; }
+.pc-empty { padding:14px 4px; }
 @media(max-width:640px) {
     .ps-grid-2,.ps-grid-3,.ps-addr-grid { grid-template-columns:1fr; }
     .portal-staff-activity-item { grid-template-columns:auto minmax(0,1fr); }
     .ps-activity-time { grid-column:1/-1; }
+    .pc-kpi-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .pc-customer-row { grid-template-columns:auto minmax(0,1fr); }
+    .pc-row-metrics { grid-column:2; justify-items:start; text-align:left; }
+    .pc-dl { grid-template-columns:1fr; gap:2px; }
+    .pc-dl dt { margin-top:4px; }
+    .pc-history-item { flex-direction:column; align-items:flex-start; }
+    .pc-history-right { justify-items:start; }
 }
 @media(max-width:600px) {
     /* The wizard already has its own title and guarded close action. Keeping

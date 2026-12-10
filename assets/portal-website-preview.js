@@ -761,7 +761,22 @@
                     if (!window.PortalStaff) throw new Error('Ansattvisning er ikke tilgjengelig.');
                     return window.PortalStaff.open(null);
                 }
-                if (['about','company_address'].includes(type)) return;
+                if (type === 'customers_ltv') {
+                    if (!workspace.canLeaveSettings()) return;
+                    if (!window.PortalCustomersLtv?.openOverview) throw new Error('Kundeoversikten er ikke tilgjengelig.');
+                    return window.PortalCustomersLtv.openOverview();
+                }
+                if (type === 'customer') {
+                    if (!workspace.canLeaveSettings()) return;
+                    if (!window.PortalCustomersLtv?.openCustomer) throw new Error('Kundekortet er ikke tilgjengelig.');
+                    return window.PortalCustomersLtv.openCustomer(String(id));
+                }
+                if (type === 'about') {
+                    if (!workspace.canLeaveSettings()) return;
+                    if (!window.PortalPreviewContent?.open) throw new Error('Om oss-redigeringen er ikke tilgjengelig.');
+                    return window.PortalPreviewContent.open('about', String(id));
+                }
+                if (type === 'company_address') return;
                 // Resolve from the server-backed company catalogue, never trust iframe labels.
                 if (type === 'news') {
                     if (!data.news.some(item => String(item.id) === String(id))) throw new Error('Saken finnes ikke i denne bedriftens publiserte nyheter.');

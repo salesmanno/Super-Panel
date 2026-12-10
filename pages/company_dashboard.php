@@ -1886,6 +1886,7 @@ try {
     <script src="/assets/portal-membership-overview.js?v=<?= filemtime(__DIR__.'/../assets/portal-membership-overview.js') ?>" defer></script>
     <script src="/assets/portal-admin-workspace.js?v=<?= filemtime(__DIR__.'/../assets/portal-admin-workspace.js') ?>" defer></script>
     <script src="/assets/portal-staff.js?v=<?= filemtime(__DIR__.'/../assets/portal-staff.js') ?>" defer></script>
+    <script src="/assets/portal-customers-ltv.js?v=<?= filemtime(__DIR__.'/../assets/portal-customers-ltv.js') ?>" defer></script>
     <script src="/assets/portal-preview-content.js?v=<?= filemtime(__DIR__.'/../assets/portal-preview-content.js') ?>" defer></script>
     <script src="/assets/portal-website-preview.js?v=<?= filemtime(__DIR__.'/../assets/portal-website-preview.js') ?>" defer></script>
     <script src="/assets/portal-promotion.js?v=<?= filemtime(__DIR__.'/../assets/portal-promotion.js') ?>" defer></script>
