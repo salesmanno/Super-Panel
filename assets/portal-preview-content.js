@@ -26,9 +26,12 @@
             host.replaceChildren();
             for(const [kind,title,fields] of [
                 ['about','Om oss',[['about_us','Om bedriften']]],
-                ['address','Adresse på kartet',[['contact_address','Egen besøksadresse'],['address_street','Gateadresse'],['address_zip','Postnummer'],['address_city','Poststed'],['address_state','Fylke / region'],['address_country','Land']]]
+                ['address','Adresse på kartet',[['contact_address','Egen besøksadresse'],['address_street','Gateadresse'],['address_zip','Postnummer'],['address_city','Poststed'],['address_state','Fylke / region'],['address_country','Land']]],
+                ['company_contact','Kontaktinformasjon',[['contact_email','Kontakt-e-post'],['contact_phone','Telefon'],['website','Nettside'],['address_street','Gateadresse'],['address_zip','Postnummer'],['address_city','Poststed'],['address_state','Fylke / region'],['address_country','Land'],['contact_address','Egen besøksadresse']]],
+                ['company_seo','SEO og deling',[['seo_title','Søketittel (SEO)'],['seo_description','Søkebeskrivelse'],['site_title','Sidetittel'],['site_description','Sidebeskrivelse'],['seo_keywords','Nøkkelord'],['canonical_url','Kanonisk URL']]]
             ]){
                 if(options.kind&&options.kind!==kind)continue;
+                if(!options.kind&&(kind==='company_contact'||kind==='company_seo'))continue;
                 const form=document.createElement('form');
                 form.className='pwp-inline-settings';
                 const heading=document.createElement('h2');heading.textContent=title;form.appendChild(heading);
@@ -36,21 +39,34 @@
                 hint.className='text-muted';
                 hint.textContent=kind==='about'
                     ? (sources.about==='website'?'Nettsiden bruker en egen Om oss-tekst. Det er denne teksten du redigerer. Tømmes den, vises firmaets tekst igjen.':'Nettsiden bruker firmaets Om oss-tekst.')
-                    : (sources.address==='website'?'Kartet bruker egen besøksadresse nedenfor, ikke firmaadressen. Endring av firmaadressen fjerner ikke denne overstyringen.':'Kartet bruker firmaadressen. En egen besøksadresse vil overstyre den.');
+                    : kind==='company_contact'
+                        ? 'Oppdater kontaktinformasjon og adresse som vises til kundene.'
+                        : kind==='company_seo'
+                            ? (sources.has_website_general===false?'Opprett websideinnstillinger før du oppdaterer SEO-feltene.':'Titler og beskrivelser som brukes når nettsiden finnes i søkemotorer og deles.')
+                            : (sources.address==='website'?'Kartet bruker egen besøksadresse nedenfor, ikke firmaadressen. Endring av firmaadressen fjerner ikke denne overstyringen.':'Kartet bruker firmaadressen. En egen besøksadresse vil overstyre den.');
                 form.appendChild(hint);
                 for(const [name,label] of fields){
                     const wrap=document.createElement('label');wrap.textContent=label;
-                    const input=document.createElement(kind==='about'?'textarea':'input');
+                    const multiline=kind==='about'||name==='seo_description'||name==='site_description';
+                    const input=document.createElement(multiline?'textarea':'input');
                     input.name=name;input.value=values[name]||'';input.className='form-control';
                     if(kind==='about')input.rows=10;
+                    else if(multiline)input.rows=3;
+                    if(name==='contact_email')input.type='email';
+                    if(name==='contact_phone')input.type='tel';
+                    if(name==='canonical_url')input.placeholder='https://eksempel.no/';
                     if(name==='contact_address'){
                         input.disabled=sources.has_website_general===false;
                         input.placeholder='Tomt felt bruker firmaadressen';
                         if(input.disabled)wrap.appendChild(document.createTextNode(' – opprett websideinnstillinger først'));
                     }
+                    if(kind==='company_seo'&&sources.has_website_general===false){
+                        input.disabled=true;
+                    }
                     wrap.appendChild(input);form.appendChild(wrap);
                 }
                 const button=document.createElement('button');button.type='submit';button.className='btn btn-primary';button.textContent='Lagre';
+                if(kind==='company_seo'&&sources.has_website_general===false)button.disabled=true;
                 const feedback=document.createElement('p');feedback.setAttribute('role','status');
                 form.append(button,feedback);host.appendChild(form);
                 form.addEventListener('submit',async event=>{
@@ -84,13 +100,14 @@
         const host=document.createElement('div');
         let editor=null,destroyed=false;
         const opened=window.PortalWorkspace.showTemporary(host,
-            {about:'Om oss',company_address:'Firma- og besøksadresse',staff:'Ansatt'}[type],{
+            {about:'Om oss',company_address:'Firma- og besøksadresse',company_contact:'Kontaktinformasjon',company_seo:'SEO og deling',staff:'Ansatt'}[type],{
                 beforeClose:()=>!editor||editor.canClose(),
                 onClose:()=>{destroyed=true;editor?.destroy();}
             });
         if(!opened)return;
         if(type!=='staff'){
-            editor=mount(host,{id,kind:type==='about'?'about':'address',initial:result});
+            const mappedKind={about:'about',company_address:'address',company_contact:'company_contact',company_seo:'company_seo'}[type]||'address';
+            editor=mount(host,{id,kind:mappedKind,initial:result});
             return;
         }
         Promise.resolve(result.values).then(values=>{

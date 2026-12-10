@@ -32,6 +32,129 @@ function portalCustomersNormalizeModuleKey(string $module): string {
     };
 }
 
+function portalCustomersNormalizePaymentMethod(?string $raw): ?string {
+    $val = mb_strtolower(trim((string)$raw), 'UTF-8');
+    if ($val === '') {
+        return null;
+    }
+    return match ($val) {
+        'cash', 'kontant', 'pay_on_arrival', 'oppmote', 'oppmøte', 'betaling ved oppmøte', 'on_arrival' => 'cash',
+        'vipps' => 'vipps',
+        'stripe', 'kort', 'card' => 'stripe',
+        'paypal' => 'paypal',
+        'klarna' => 'klarna',
+        'bank', 'bank_transfer', 'bankoverføring', 'bankoverforing' => 'bank',
+        'faktura', 'invoice' => 'faktura',
+        default => $val,
+    };
+}
+
+/**
+ * Expand canonical payment method keys to all raw values that may appear in unified_ledger.payment_method.
+ *
+ * @param string[] $methods
+ * @return string[]
+ */
+function portalCustomersExpandPaymentMethods(array $methods): array {
+    $map = [
+        'cash' => ['cash', 'kontant', 'pay_on_arrival', 'oppmote', 'oppmøte', 'on_arrival'],
+        'vipps' => ['vipps'],
+        'stripe' => ['stripe', 'kort', 'card'],
+        'paypal' => ['paypal'],
+        'klarna' => ['klarna'],
+        'bank' => ['bank', 'bank_transfer', 'bankoverføring', 'bankoverforing'],
+        'faktura' => ['faktura', 'invoice'],
+    ];
+    $out = [];
+    foreach ($methods as $m) {
+        $norm = portalCustomersNormalizePaymentMethod(is_string($m) ? $m : '');
+        if ($norm === null) {
+            continue;
+        }
+        foreach ($map[$norm] ?? [$norm] as $alias) {
+            $out[$alias] = true;
+        }
+    }
+    return array_keys($out);
+}
+
+/**
+ * Build optional date_from / date_to / payment_methods filter SQL + params for unified_ledger alias `l`.
+ *
+ * @param array{date_from?:string,date_to?:string,payment_methods?:array<int,string>} $filters
+ * @return array{0: string, 1: array<int, string>}
+ */
+function portalCustomersFilterClause(array $filters, string $alias = 'l'): array {
+    $sql = '';
+    $params = [];
+    $dateFrom = trim((string)($filters['date_from'] ?? ''));
+    if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+        $sql .= " AND COALESCE({$alias}.transaction_date, {$alias}.created_at) >= ?";
+        $params[] = $dateFrom . ' 00:00:00';
+    }
+    $dateTo = trim((string)($filters['date_to'] ?? ''));
+    if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+        $sql .= " AND COALESCE({$alias}.transaction_date, {$alias}.created_at) <= ?";
+        $params[] = $dateTo . ' 23:59:59';
+    }
+    if (isset($filters['payment_methods']) && is_array($filters['payment_methods']) && count($filters['payment_methods']) > 0) {
+        $expanded = portalCustomersExpandPaymentMethods($filters['payment_methods']);
+        if ($expanded !== []) {
+            $marks = implode(',', array_fill(0, count($expanded), '?'));
+            $sql .= " AND LOWER(COALESCE({$alias}.payment_method, '')) IN ({$marks})";
+            $params = array_merge($params, $expanded);
+        }
+    }
+    return [$sql, $params];
+}
+
+/**
+ * Collect the company's configured active payment methods plus any methods observed in paid ledger rows.
+ *
+ * @param string[] $moduleKeys
+ * @return string[]
+ */
+function portalCustomersAvailablePaymentMethods(PDO $db, string $companyId, array $moduleKeys): array {
+    $methods = [];
+    try {
+        require_once __DIR__ . '/active_payment_methods.php';
+        foreach (activePaymentMethods($db, $companyId) as $m) {
+            $norm = portalCustomersNormalizePaymentMethod($m['method_type'] ?? null);
+            if ($norm !== null) {
+                $methods[$norm] = true;
+            }
+        }
+    } catch (Throwable $ignored) {
+        // Minimal test schemas without economy_configuration_data still work via ledger methods below.
+    }
+
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blocked] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if (!$blocked) {
+        $paidSql = portalCustomersPaidLedgerPredicate('l');
+        $stmt = $db->prepare("
+            SELECT DISTINCT l.payment_method
+            FROM unified_ledger l
+            WHERE l.company_id = ?
+              AND l.customer_id IS NOT NULL
+              AND l.customer_id <> ''
+              AND l.payment_method IS NOT NULL
+              AND TRIM(l.payment_method) <> ''
+              AND {$paidSql}
+              {$scopeSql}
+        ");
+        $stmt->execute(array_merge([$companyId], $scopeParams));
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $raw) {
+            $norm = portalCustomersNormalizePaymentMethod((string)$raw);
+            if ($norm !== null) {
+                $methods[$norm] = true;
+            }
+        }
+    }
+
+    return array_keys($methods);
+}
+
 /**
  * Resolve which unified_ledger.module_source values this admin may inspect.
  * Returns null if the admin has economy access (full company ledger access),
@@ -225,16 +348,18 @@ function portalCustomersMembershipMap(PDO $db, string $companyId, array $custome
 }
 
 /**
- * Compute company LTV summary (paying customers only, scoped to allowed modules).
+ * Compute company LTV summary (paying customers only, scoped to allowed modules and optional filters).
  *
  * @param string[] $moduleKeys
+ * @param array{date_from?:string,date_to?:string,payment_methods?:array<int,string>} $filters
  */
-function portalCustomersSummary(PDO $db, string $companyId, array $moduleKeys): ?array {
+function portalCustomersSummary(PDO $db, string $companyId, array $moduleKeys, array $filters = []): ?array {
     $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
     [$scopeSql, $scopeParams, $blocked] = portalCustomersLedgerScopeClause($allowedSources, 'l');
     if ($blocked) {
         return null;
     }
+    [$filterSql, $filterParams] = portalCustomersFilterClause($filters, 'l');
     $paidSql = portalCustomersPaidLedgerPredicate('l');
     $stmt = $db->prepare("
         SELECT
@@ -253,11 +378,12 @@ function portalCustomersSummary(PDO $db, string $companyId, array $moduleKeys): 
               AND l.customer_id <> ''
               AND {$paidSql}
               {$scopeSql}
+              {$filterSql}
             GROUP BY l.customer_id
             HAVING SUM(l.selling_price) > 0
         ) t
     ");
-    $stmt->execute(array_merge([$companyId], $scopeParams));
+    $stmt->execute(array_merge([$companyId], $scopeParams, $filterParams));
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     $totalCustomers = (int)($row['total_customers'] ?? 0);
     if ($totalCustomers <= 0) {
@@ -274,22 +400,25 @@ function portalCustomersSummary(PDO $db, string $companyId, array $moduleKeys): 
 }
 
 /**
- * Top 5 paying customers + summary for the Om oss preview postMessage.
+ * Top 5 paying customers + summary + available payment_methods for the Om oss preview postMessage.
  *
  * @param string[] $moduleKeys
+ * @param array{date_from?:string,date_to?:string,payment_methods?:array<int,string>} $filters
  */
-function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int $nowTs = null): array {
+function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int $nowTs = null, array $filters = []): array {
     $today = date('Y-m-d', $nowTs ?? time());
+    $availableMethods = portalCustomersAvailablePaymentMethods($db, $companyId, $moduleKeys);
     $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
     [$scopeSql, $scopeParams, $blocked] = portalCustomersLedgerScopeClause($allowedSources, 'l');
     if ($blocked) {
-        return ['summary' => null, 'customers' => []];
+        return ['summary' => null, 'customers' => [], 'payment_methods' => $availableMethods];
     }
-    $summary = portalCustomersSummary($db, $companyId, $moduleKeys);
+    $summary = portalCustomersSummary($db, $companyId, $moduleKeys, $filters);
     if ($summary === null) {
-        return ['summary' => null, 'customers' => []];
+        return ['summary' => null, 'customers' => [], 'payment_methods' => $availableMethods];
     }
 
+    [$filterSql, $filterParams] = portalCustomersFilterClause($filters, 'l');
     $paidSql = portalCustomersPaidLedgerPredicate('l');
     $emailSql = tenantCustomerContactSql('c', 'email');
     $stmt = $db->prepare("
@@ -309,18 +438,44 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
           AND l.customer_id <> ''
           AND {$paidSql}
           {$scopeSql}
+          {$filterSql}
         GROUP BY c.id, c.first_name, c.last_name, c.company_name, c.email
         HAVING SUM(l.selling_price) > 0
         ORDER BY ltv DESC, last_active_at DESC
         LIMIT 5
     ");
-    $stmt->execute(array_merge([$companyId], $scopeParams));
+    $stmt->execute(array_merge([$companyId], $scopeParams, $filterParams));
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    $customerIds = array_column($rows, 'id');
     $canSeeMembership = portalCustomersHasMembershipAccess($moduleKeys);
     $memberMap = $canSeeMembership
-        ? portalCustomersMembershipMap($db, $companyId, array_column($rows, 'id'), $today)
+        ? portalCustomersMembershipMap($db, $companyId, $customerIds, $today)
         : [];
+
+    // Collect per-customer payment methods for local filtering in the preview bridge
+    $custMethodsMap = [];
+    if ($customerIds !== []) {
+        $cMarks = implode(',', array_fill(0, count($customerIds), '?'));
+        $pmStmt = $db->prepare("
+            SELECT DISTINCT l.customer_id, l.payment_method
+            FROM unified_ledger l
+            WHERE l.company_id = ?
+              AND l.customer_id IN ({$cMarks})
+              AND l.payment_method IS NOT NULL
+              AND TRIM(l.payment_method) <> ''
+              AND {$paidSql}
+              {$scopeSql}
+              {$filterSql}
+        ");
+        $pmStmt->execute(array_merge([$companyId], array_values($customerIds), $scopeParams, $filterParams));
+        foreach ($pmStmt->fetchAll(PDO::FETCH_ASSOC) as $pmRow) {
+            $norm = portalCustomersNormalizePaymentMethod($pmRow['payment_method'] ?? null);
+            if ($norm !== null) {
+                $custMethodsMap[(string)$pmRow['customer_id']][$norm] = true;
+            }
+        }
+    }
 
     $customers = [];
     foreach ($rows as $row) {
@@ -338,6 +493,12 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
         if ($lastActive !== null) {
             $entry['last_active'] = $lastActive;
         }
+        if (!empty($row['last_active_at']) && preg_match('/^(\d{4}-\d{2}-\d{2})/', (string)$row['last_active_at'], $dm)) {
+            $entry['last_active_iso'] = $dm[1];
+        }
+        if (!empty($custMethodsMap[$cid])) {
+            $entry['payment_methods'] = array_keys($custMethodsMap[$cid]);
+        }
         if ($canSeeMembership && !empty($memberMap[$cid]['is_active_member'])) {
             $entry['badge'] = 'Aktivt medlem';
         }
@@ -347,6 +508,7 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
     return [
         'summary' => $summary,
         'customers' => $customers,
+        'payment_methods' => $availableMethods,
     ];
 }
 

@@ -48,7 +48,20 @@ try {
     if ($method === 'GET') {
         $action = trim((string)($_GET['action'] ?? 'top'));
         if ($action === 'top') {
-            $result = portalCustomersTop($db, $company, $moduleKeys);
+            $filters = [];
+            $dateFrom = trim((string)($_GET['date_from'] ?? ''));
+            $dateTo = trim((string)($_GET['date_to'] ?? ''));
+            if ($dateFrom !== '') {
+                $filters['date_from'] = $dateFrom;
+            }
+            if ($dateTo !== '') {
+                $filters['date_to'] = $dateTo;
+            }
+            $rawMethods = trim((string)($_GET['payment_methods'] ?? ''));
+            if ($rawMethods !== '') {
+                $filters['payment_methods'] = array_values(array_filter(array_map('trim', explode(',', $rawMethods))));
+            }
+            $result = portalCustomersTop($db, $company, $moduleKeys, null, $filters);
             echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             exit;
         }

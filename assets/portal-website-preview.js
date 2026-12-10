@@ -771,10 +771,10 @@
                     if (!window.PortalCustomersLtv?.openCustomer) throw new Error('Kundekortet er ikke tilgjengelig.');
                     return window.PortalCustomersLtv.openCustomer(String(id));
                 }
-                if (type === 'about') {
+                if (['about','company_contact','company_seo'].includes(type)) {
                     if (!workspace.canLeaveSettings()) return;
-                    if (!window.PortalPreviewContent?.open) throw new Error('Om oss-redigeringen er ikke tilgjengelig.');
-                    return window.PortalPreviewContent.open('about', String(id));
+                    if (!window.PortalPreviewContent?.open) throw new Error('Redigeringen er ikke tilgjengelig.');
+                    return window.PortalPreviewContent.open(type, String(id));
                 }
                 if (type === 'company_address') return;
                 // Resolve from the server-backed company catalogue, never trust iframe labels.

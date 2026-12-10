@@ -51,10 +51,14 @@ const portal=https.createServer(tls,(req,res)=>{
     }
     if(req.url.startsWith('/api/portal_customers_ltv.php')){
         res.setHeader('Content-Type','application/json');
+        const u=new URL(req.url,portalOrigin);
+        const dateFrom=u.searchParams.get('date_from')||'';
+        const methods=u.searchParams.get('payment_methods')||'';
         res.end(JSON.stringify({
             success:true,
-            summary:{total_customers:12,total_ltv:42000,avg_ltv:3500,repeat_rate:50},
-            customers:[{id:'cust-1',name:'Kari Nordmann',ltv:14850,orders:4,last_active:'14. nov',badge:'Aktivt medlem'}]
+            payment_methods:['vipps','cash'],
+            summary:{total_customers:dateFrom?1:12,total_ltv:dateFrom?500:42000,avg_ltv:dateFrom?500:3500,repeat_rate:50},
+            customers:[{id:dateFrom?'cust-2':'cust-1',name:dateFrom?'Ola Hansen':'Kari Nordmann',ltv:dateFrom?500:14850,orders:4,last_active:'14. nov',last_active_iso:dateFrom||'2026-11-14',payment_methods:methods?methods.split(','):['vipps'],badge:'Aktivt medlem'}]
         }));return;
     }
     if(req.url.startsWith('/api/change') || req.url==='/api/portal_promotion.php'){
@@ -380,6 +384,12 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         command('select-object',{objectType:'about',id:'company'});
         await wait(()=>selections.length===staffCount+5);
         check(selections.at(-1).type==='about'&&selections.at(-1).id==='company','about selection is routed through validated channel');
+        command('select-object',{objectType:'company_contact',id:'company'});
+        await wait(()=>selections.length===staffCount+6);
+        check(selections.at(-1).type==='company_contact'&&selections.at(-1).id==='company','company_contact selection is routed through validated channel');
+        command('select-object',{objectType:'company_seo',id:'company'});
+        await wait(()=>selections.length===staffCount+7);
+        check(selections.at(-1).type==='company_seo'&&selections.at(-1).id==='company','company_seo selection is routed through validated channel');
         const beforeIgnored=selections.length;
         command('select-object',{objectType:'company_address',id:'company'});
         await new Promise(r=>setTimeout(r,120));
@@ -388,7 +398,11 @@ const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolv
         window.addEventListener('message',event=>{if(event.origin==='${customerOrigin}'&&event.data&&event.data.testTopCustomers)window.topCustomersSent.push(event.data.testTopCustomers);});
         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'ready',trackingSuppressed:true,writesBlocked:true,customerTop:true,page:'about',path:'/?_exp_page=about'}}));
         await wait(()=>window.topCustomersSent.length>=1);
-        check(window.topCustomersSent[0].scope==='salesman-exp-preview'&&window.topCustomersSent[0].version===1&&window.topCustomersSent[0].channel==='${channel}'&&window.topCustomersSent[0].customers[0].id==='cust-1'&&window.topCustomersSent[0].summary.total_customers===12,'ready with customerTop:true posts top-customers payload to iframe');
+        check(window.topCustomersSent[0].scope==='salesman-exp-preview'&&window.topCustomersSent[0].version===1&&window.topCustomersSent[0].channel==='${channel}'&&window.topCustomersSent[0].customers[0].id==='cust-1'&&window.topCustomersSent[0].summary.total_customers===12&&Array.isArray(window.topCustomersSent[0].payment_methods),'ready with customerTop:true posts top-customers payload with payment_methods to iframe');
+        const beforeFilterCount=window.topCustomersSent.length;
+        window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'top-customers-filter',preset:'30d',dateFrom:'2026-12-01',dateTo:'2026-12-31',paymentMethods:['cash']}}));
+        await wait(()=>window.topCustomersSent.length>beforeFilterCount);
+        check(window.topCustomersSent.at(-1).customers[0].id==='cust-2'&&window.topCustomersSent.at(-1).summary.total_ltv===500,'top-customers-filter re-fetches and posts filtered top-customers payload');
         window.dispatchEvent(new MessageEvent('message',{origin:'${customerOrigin}',source:frame.contentWindow,data:{scope:'salesman-exp-preview',version:1,channel:'${channel}',type:'location',page:'about',path:'/?_exp_preview=${channel}&_exp_page=about#map'}}));
         check(currentPage==='about','customer about page is not mapped to home');
         const beforeForged=selections.length;

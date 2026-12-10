@@ -259,11 +259,13 @@ const checks = `(async()=>{
   assert(document.getElementById('portal-website-preview').dataset.settingsOpen==='false','customer about must not expose internal settings');
   assert(getComputedStyle(document.getElementById('pwp-content')).display==='none','internal content must not cover the real about page');
   await PortalLivePreview.open('about','company');
+  await PortalLivePreview.open('company_contact','company');
+  await PortalLivePreview.open('company_seo','company');
   await PortalLivePreview.open('company_address','company');
   await PortalLivePreview.open('staff','staff-1');
   await PortalLivePreview.open('customers_ltv','overview');
   await PortalLivePreview.open('customer','cust-1');
-   assert(companyOpened===0&&selected.length===1&&selected[0].type==='about'&&selected[0].id==='company'&&openedStaff[0]==='staff-1','about opens PortalPreviewContent, company_address stays ignored, staff uses its own controller');
+   assert(companyOpened===0&&selected.length===3&&selected[0].type==='about'&&selected[1].type==='company_contact'&&selected[2].type==='company_seo'&&openedStaff[0]==='staff-1','about, company_contact and company_seo open PortalPreviewContent, company_address stays ignored, staff uses its own controller');
    assert(openedCustomers.length===2&&openedCustomers[0].kind==='overview'&&openedCustomers[1].kind==='customer'&&openedCustomers[1].id==='cust-1','customers_ltv and customer selections open PortalCustomersLtv');
    await PortalLivePreview.open('staff_create','new');
    assert(openedStaff.length===2&&openedStaff[0]==='staff-1'&&openedStaff[1]===null,'New staff selection must open the existing create form');

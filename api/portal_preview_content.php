@@ -44,7 +44,7 @@ try {
     if ($selectedId !== null && (!is_string($selectedId) || !hash_equals($company,$selectedId))) {
         throw new DomainException('Valget tilhører ikke aktiv bedrift.');
     }
-    $fields = 'about_us,address_street,address_zip,address_city,address_state,address_country';
+    $fields = 'about_us,contact_email,contact_phone,website,address_street,address_zip,address_city,address_state,address_country';
     $changed = false;
     $values = $method === 'POST' ? previewContentValues($input) : [];
     if ($method === 'POST') $db->beginTransaction();
@@ -56,12 +56,12 @@ try {
     $query = $db->prepare('SELECT about_us_content FROM tenant_website_config WHERE company_id = ?'.$lock);
     $query->execute([$company]);
     $config = $query->fetch(PDO::FETCH_ASSOC) ?: null;
-    $query = $db->prepare('SELECT contact_address FROM tenant_website_general WHERE company_id = ?'.$lock);
+    $query = $db->prepare('SELECT contact_address,seo_title,seo_description,site_title,site_description,seo_keywords,canonical_url FROM tenant_website_general WHERE company_id = ?'.$lock);
     $query->execute([$company]);
     $general = $query->fetch(PDO::FETCH_ASSOC) ?: null;
     $projection = previewContentProjection($row,$config,$general);
     if ($method === 'POST') {
-        if (isset($input['expected_source']) && $input['expected_source'] !== $projection['sources'][$kind]) {
+        if (isset($input['expected_source']) && isset($projection['sources'][$kind]) && $input['expected_source'] !== $projection['sources'][$kind]) {
             http_response_code(409); throw new DomainException('Nettsidens datakilde er endret. Lukk og åpne redigeringen på nytt.');
         }
         // SQL identifiers are exclusively server-owned constants.
@@ -71,13 +71,22 @@ try {
             $column = $table === 'tenant_website_config' ? 'about_us_content' : 'about_us';
             $before = $table === 'tenant_website_config' ? $config[$column] : $row[$column];
             if ((string)$before !== $values['about_us']) $updates[$table][$column] = $values['about_us'];
+        } elseif ($kind === 'company_seo') {
+            if ($general === null) {
+                throw new InvalidArgumentException('Opprett websideinnstillinger før du oppdaterer SEO-feltene.');
+            }
+            foreach ($values as $field=>$value) {
+                if ((string)($general[$field] ?? '') !== $value) {
+                    $updates['tenant_website_general'][$field] = $value;
+                }
+            }
         } else {
             foreach ($values as $field=>$value) {
                 if ($field === 'contact_address') {
                     if ($general === null && $value !== '') {
                         throw new InvalidArgumentException('Opprett websideinnstillinger før du setter en egen besøksadresse.');
                     }
-                    if ((string)($general[$field] ?? '') !== $value) $updates['tenant_website_general'][$field] = $value;
+                    if ($general !== null && (string)($general[$field] ?? '') !== $value) $updates['tenant_website_general'][$field] = $value;
                 } elseif ((string)($row[$field] ?? '') !== $value) {
                     $updates['tenant_companies'][$field] = $value;
                 }

@@ -191,7 +191,20 @@ assertSameValue('cust-1', $top['customers'][0]['id'], 'top #1 is cust-1');
 assertSameValue(1500, $top['customers'][0]['ltv'], 'cust-1 confirmed LTV is 1500');
 assertSameValue(2, $top['customers'][0]['orders'], 'cust-1 confirmed orders is 2');
 assertSameValue('14. nov', $top['customers'][0]['last_active'], 'cust-1 Norwegian short date');
+assertSameValue('2026-11-14', $top['customers'][0]['last_active_iso'], 'cust-1 ISO date for local bridge filtering');
+assertTrueValue(in_array('vipps', $top['payment_methods'], true) && in_array('cash', $top['payment_methods'], true), 'top includes available payment_methods');
+assertTrueValue(in_array('vipps', $top['customers'][0]['payment_methods'], true), 'customer row includes its payment_methods');
 assertSameValue('Aktivt medlem', $top['customers'][0]['badge'], 'cust-1 has Aktivt medlem badge');
+
+// 1b. Date range and payment_methods filters
+$filteredDate = portalCustomersTop($db, $compA, $allMods, $nowTs, ['date_from' => '2026-12-01', 'date_to' => '2026-12-31']);
+assertSameValue(1, count($filteredDate['customers']), 'date_from/date_to filters to December paying customers only');
+assertSameValue('cust-2', $filteredDate['customers'][0]['id'], 'December filter returns cust-2');
+assertSameValue(500, $filteredDate['summary']['total_ltv'], 'filtered summary reflects December LTV only');
+
+$filteredMethod = portalCustomersTop($db, $compA, $allMods, $nowTs, ['payment_methods' => ['cash']]);
+assertSameValue(1, count($filteredMethod['customers']), 'payment_methods=cash returns only cash customer');
+assertSameValue('cust-2', $filteredMethod['customers'][0]['id'], 'payment_methods=cash returns cust-2');
 assertSameValue('cust-3', $top['customers'][1]['id'], 'top #2 is cust-3 (700)');
 assertTrueValue(!array_key_exists('badge', $top['customers'][1]), 'non-member omits badge');
 assertSameValue(1, $top['customers'][2]['orders'], 'cust-2 grouped 2 line items under same order_id as 1 order');

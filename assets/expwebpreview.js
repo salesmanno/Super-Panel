@@ -13,7 +13,7 @@
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
     let objectReadSupported = false, newsReadResultSupported = false, customerTopSupported = false;
-    let topCustomersSerial = 0;
+    let topCustomersSerial = 0, topCustomersFilter = null;
     const readRequests = new Map();
     function clearReadRequests() {
         for (const request of readRequests.values()) {
@@ -152,7 +152,13 @@
         const serial = ++topCustomersSerial;
         const activeChannel = connection.channel;
         try {
-            const response = await nativeFetch('/api/portal_customers_ltv.php?action=top', {
+            const params = new URLSearchParams({action:'top'});
+            if (topCustomersFilter?.date_from) params.set('date_from', topCustomersFilter.date_from);
+            if (topCustomersFilter?.date_to) params.set('date_to', topCustomersFilter.date_to);
+            if (Array.isArray(topCustomersFilter?.payment_methods) && topCustomersFilter.payment_methods.length) {
+                params.set('payment_methods', topCustomersFilter.payment_methods.join(','));
+            }
+            const response = await nativeFetch('/api/portal_customers_ltv.php?' + params.toString(), {
                 credentials:'same-origin', cache:'no-store', headers:{Accept:'application/json'}
             });
             const result = await response.json();
@@ -160,6 +166,7 @@
             if (serial !== topCustomersSerial || !ready || disabled || !customerTopSupported || !connection || connection.channel !== activeChannel) return;
             const payload = { customers: Array.isArray(result.customers) ? result.customers : [] };
             if (result.summary && typeof result.summary === 'object') payload.summary = result.summary;
+            if (Array.isArray(result.payment_methods)) payload.payment_methods = result.payment_methods;
             tell('top-customers', payload);
         } catch {
             // Keep preview responsive if top-customers request fails transiently.
@@ -211,6 +218,7 @@
         objectReadSupported = false;
         newsReadResultSupported = false;
         customerTopSupported = false;
+        topCustomersFilter = null;
         if (starting) return;
         starting = true; ready = false;
         refreshing = false; everReady = false;
@@ -356,8 +364,23 @@
             await window.PortalServiceCatalogue?.open();
         }
         if(m.type==='reload-request'&&ready)refresh();
+        if (m.type === 'top-customers-filter' && ready && !disabled) {
+            const rawFrom = typeof m.date_from === 'string' ? m.date_from : (typeof m.dateFrom === 'string' ? m.dateFrom : '');
+            const rawTo = typeof m.date_to === 'string' ? m.date_to : (typeof m.dateTo === 'string' ? m.dateTo : '');
+            const rawMethods = Array.isArray(m.payment_methods) ? m.payment_methods : (Array.isArray(m.paymentMethods) ? m.paymentMethods : []);
+            const cleanDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : '';
+            const cleanMethods = rawMethods
+                .filter(v => typeof v === 'string' && v.trim() !== '' && v.trim().length <= 40)
+                .map(v => v.trim().toLowerCase());
+            topCustomersFilter = {
+                date_from: cleanDate(rawFrom),
+                date_to: cleanDate(rawTo),
+                payment_methods: cleanMethods
+            };
+            pushTopCustomers();
+        }
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
-            && ['news','events','rental','membership','sales','reservations','staff','staff_create','promotional_service','customers_ltv','customer','about'].includes(m.objectType)) {
+            && ['news','events','rental','membership','sales','reservations','staff','staff_create','promotional_service','customers_ltv','customer','about','company_contact','company_seo'].includes(m.objectType)) {
             if (m.objectType === 'promotional_service') {
                 await window.PortalPromotion?.open();
                 return;
