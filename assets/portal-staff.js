@@ -65,12 +65,21 @@
         try {
             const result = await request();
             const toolbar = node('div', undefined, 'portal-staff-toolbar');
-            const add = node('button', 'Legg til ansatt');
-            add.type = 'button';
-            add.onclick = () => open();
-            toolbar.append(node('h2', 'Ansatte'), add);
+            toolbar.append(node('h2', 'Ansatte'));
             const list = node('div');
             list.id = 'portal-staff-list';
+            if (readData().can_manage_company === true) {
+                const createCard = node('button', undefined, 'portal-staff-card portal-staff-create-card');
+                createCard.type = 'button';
+                createCard.setAttribute('aria-label', 'Opprett ny ansatt');
+                createCard.append(
+                    node('span', '+', 'portal-staff-create-icon'),
+                    node('strong', 'Opprett ny ansatt'),
+                    node('p', 'Legg til en ansatt i bedriften.')
+                );
+                createCard.onclick = () => open();
+                list.append(createCard);
+            }
             for (const person of result.staff || []) {
                 const card = node('article', undefined, 'portal-staff-card');
                 const name = [person.first_name, person.last_name].filter(Boolean).join(' ');
@@ -89,7 +98,7 @@
                 list.append(card);
             }
             if (!(result.staff || []).length) {
-                list.append(node('p', 'Ingen ansatte registrert. Legg til den første ansatte ovenfor.'));
+                list.append(node('p', 'Ingen ansatte registrert.'));
             }
             host.replaceChildren(toolbar, list);
         } catch (error) {

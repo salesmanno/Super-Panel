@@ -114,6 +114,10 @@
 }
 #portal-staff-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
 .portal-staff-card { position:relative; padding:20px 52px 20px 18px; border:1px solid #cad8e5; border-radius:12px; background:#fff; }
+.portal-staff-create-card { display:flex; min-height:150px; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:18px; color:#31587d; text-align:center; cursor:pointer; }
+.portal-staff-create-card:hover,.portal-staff-create-card:focus-visible { border-color:#477ca1; background:#f2f7fb; }
+.portal-staff-create-card p { margin:0; }
+.portal-staff-create-icon { display:grid; width:38px; height:38px; place-items:center; border:1px solid #b9cbdd; border-radius:50%; background:#f0f5f9; font-size:24px; line-height:1; }
 .portal-staff-card h3 { font-size:17px; margin:0 0 8px; }
 .portal-staff-card p { margin:4px 0; color:#60758a; font-size:13px; overflow-wrap:anywhere; }
 .portal-staff-gear { position:absolute; right:10px; top:10px; width:34px; height:34px; border:1px solid #b9cbdd; border-radius:50%; color:#31587d; background:#f0f5f9; cursor:pointer; }

@@ -493,7 +493,7 @@
     const adminLinks = document.getElementById('pwp-admin-links');
     if (adminLinks) {
         const headerKeys = data.experimental
-            ? ['membership','events','rental','staff','email','economy','sales','reservations']
+            ? ['membership','events','rental','email','economy','sales','reservations']
             : ['staff','access','website','email','economy','sales'];
         const headerLabels = data.experimental ? {membership:'Memberships',events:'Events',rental:'Rental',sales:'Sales',reservations:'Services'} : {};
         for (const [key,label] of settingChoices().filter(([key])=>headerKeys.includes(key))
@@ -757,7 +757,7 @@
                 if (type === 'staff_create') {
                     if (!workspace.canLeaveSettings()) return;
                     const fresh = (() => { try { return JSON.parse(document.getElementById('pwp-data')?.textContent || '{}'); } catch { return data; } })();
-                    if (fresh.is_supervisor !== true) throw new Error('Kun firmaveileder kan legge til nye ansatte.');
+                    if (fresh.can_manage_company !== true) throw new Error('Du har ikke tilgang til å legge til ansatte.');
                     if (!window.PortalStaff) throw new Error('Ansattvisning er ikke tilgjengelig.');
                     return window.PortalStaff.open(null);
                 }

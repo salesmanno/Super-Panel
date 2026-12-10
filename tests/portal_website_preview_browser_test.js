@@ -74,7 +74,7 @@ document.getElementById('member-plan-filter').addEventListener('change',event=>{
 document.getElementById('fixture-members').textContent=event.target.value==='plan-member'?'Medlem ordinær':'Medlem ordinær, Medlem Styre';
 });
 document.querySelectorAll('#news-create-tab,#subtabs-events a,[data-bs-target="#createPlanModal"],#sales-new-product').forEach(b=>b.onclick=e=>{e.preventDefault();actions.push(b.id||b.getAttribute('href')||b.dataset.bsTarget)});
-</script><script>${fs.readFileSync('assets/portal-preview-control-room.js','utf8')}</script><script>${fs.readFileSync('assets/portal-preview-workspace.js','utf8')}</script><script>${fs.readFileSync('assets/portal-website-preview.js','utf8')}</script>`);
+</script><script>${fs.readFileSync('assets/portal-preview-control-room.js','utf8')}</script><script>${fs.readFileSync('assets/portal-preview-workspace.js','utf8')}</script><script>${fs.readFileSync('assets/portal-website-preview.js','utf8')}</script><script>${fs.readFileSync('assets/portal-staff.js','utf8')}</script>`);
 const checks = `(async()=>{
  const assert=(v,m)=>{if(!v)throw Error(m)};
  const click=s=>document.querySelector(s).click();
@@ -226,7 +226,15 @@ const checks = `(async()=>{
   .replace('</style>',fs.readFileSync('assets/expwebpreview.css','utf8')+'</style>'));
  await chromiumFixture(liveFixture,`(async()=>{
   const assert=(ok,message)=>{if(!ok)throw Error(message)};
-   assert(document.querySelector('#pwp-admin-links [data-pwp-open-setting="staff"]'),'Experimental admin header must expose Ansatte when company management is allowed');
+   const tick=()=>new Promise(r=>setTimeout(r,30));
+   const staffHost=document.createElement('section');
+   document.body.append(staffHost);
+   await PortalStaff.mount(staffHost);
+   const createCard=staffHost.querySelector('.portal-staff-create-card');
+   assert(createCard&&createCard.textContent.includes('Opprett ny ansatt'),'Staff list must render the create card for company managers');
+   createCard.click();await tick();
+   assert(document.getElementById('pwp-dialog').open&&document.getElementById('pwp-dialog-title').textContent==='Legg til ansatt','Create card must open the existing staff creation form');
+   document.getElementById('pwp-dialog-close').click();await tick();
   assert(PortalLivePreview.editingMode()==='read','Se på must be the default island action');
   document.querySelector('[data-pwp-mode="edit"]').click();
   let navigations=0,companyOpened=0;
