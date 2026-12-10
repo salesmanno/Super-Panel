@@ -251,7 +251,8 @@ const checks = `(async()=>{
    window.PortalStaff={open:async id=>openedStaff.push(id)};
    window.PortalCustomersLtv={
      openOverview:async()=>openedCustomers.push({kind:'overview'}),
-     openCustomer:async id=>openedCustomers.push({kind:'customer',id})
+     openFilterModal:async()=>openedCustomers.push({kind:'filter'}),
+     openCustomer:async(id,opts)=>openedCustomers.push({kind:'customer',id,opts:opts||null})
    };
   window.PortalPreviewContent={open:(type,id)=>selected.push({type,id})};
   PortalLivePreview.setPage('about');
@@ -264,9 +265,11 @@ const checks = `(async()=>{
   await PortalLivePreview.open('company_address','company');
   await PortalLivePreview.open('staff','staff-1');
   await PortalLivePreview.open('customers_ltv','overview');
+  await PortalLivePreview.open('customers_ltv_filter','filter');
   await PortalLivePreview.open('customer','cust-1');
+  await PortalLivePreview.open('customer_pending_payment','cust-1');
    assert(companyOpened===0&&selected.length===3&&selected[0].type==='about'&&selected[1].type==='company_contact'&&selected[2].type==='company_seo'&&openedStaff[0]==='staff-1','about, company_contact and company_seo open PortalPreviewContent, company_address stays ignored, staff uses its own controller');
-   assert(openedCustomers.length===2&&openedCustomers[0].kind==='overview'&&openedCustomers[1].kind==='customer'&&openedCustomers[1].id==='cust-1','customers_ltv and customer selections open PortalCustomersLtv');
+   assert(openedCustomers.length===4&&openedCustomers[0].kind==='overview'&&openedCustomers[1].kind==='filter'&&openedCustomers[2].kind==='customer'&&openedCustomers[2].id==='cust-1'&&openedCustomers[3].kind==='customer'&&openedCustomers[3].id==='cust-1'&&openedCustomers[3].opts?.initialTab==='history'&&openedCustomers[3].opts?.onlyPending===true,'customers_ltv, customers_ltv_filter, customer and customer_pending_payment route to PortalCustomersLtv');
    await PortalLivePreview.open('staff_create','new');
    assert(openedStaff.length===2&&openedStaff[0]==='staff-1'&&openedStaff[1]===null,'New staff selection must open the existing create form');
   PortalLivePreview.setPage('services');

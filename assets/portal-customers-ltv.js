@@ -333,7 +333,7 @@
         }
     }
 
-    function renderHistoryPane(pane, detail) {
+    function renderHistoryPane(pane, detail, options = {}) {
         pane.replaceChildren();
         const history = Array.isArray(detail.history) ? detail.history : [];
         if (!detail.permissions?.has_ledger_access) {
@@ -345,6 +345,18 @@
             return;
         }
 
+        const isPendingEntry = entry => entry.payment_status_tone === 'warn' || entry.payment_status_tone === 'danger';
+        const pendingEntries = history.filter(isPendingEntry);
+
+        if (options.onlyPending) {
+            const bannerText = pendingEntries.length
+                ? `Viser ${pendingEntries.length} ${pendingEntries.length === 1 ? 'post' : 'poster'} som trenger tilsyn (venter på betaling eller avslått).`
+                : 'Ingen ventende eller avslåtte betalinger funnet for denne kunden.';
+            const banner = node('p', bannerText, 'ps-status');
+            banner.setAttribute('role', 'status');
+            pane.append(banner);
+        }
+
         const uniqueModules = [];
         const seen = new Set();
         for (const item of history) {
@@ -354,12 +366,16 @@
             }
         }
 
-        let activeModule = 'all';
+        let activeFilter = (options.onlyPending && pendingEntries.length > 0) ? '__pending__' : 'all';
         const listEl = node('ul', undefined, 'pc-history-list');
 
         const draw = () => {
             listEl.replaceChildren();
-            const visible = activeModule === 'all' ? history : history.filter(h => h.module === activeModule);
+            const visible = activeFilter === 'all'
+                ? history
+                : activeFilter === '__pending__'
+                    ? pendingEntries
+                    : history.filter(h => h.module === activeFilter);
             for (const entry of visible) {
                 const li = node('li', undefined, 'pc-history-item');
                 const left = node('div', undefined, 'pc-history-main');
@@ -390,16 +406,23 @@
             }
         };
 
-        if (uniqueModules.length > 1) {
+        if (uniqueModules.length > 1 || pendingEntries.length > 0) {
             const bar = node('div', undefined, 'pc-filter-bar');
-            const pills = [{ key: 'all', label: `Alle (${history.length})` }, ...uniqueModules];
+            const pills = [{ key: 'all', label: `Alle (${history.length})` }];
+            if (pendingEntries.length > 0) {
+                pills.push({ key: '__pending__', label: `Trenger tilsyn (${pendingEntries.length})` });
+            }
+            if (uniqueModules.length > 1) {
+                pills.push(...uniqueModules);
+            }
             const buttons = [];
             for (const p of pills) {
                 const btn = node('button', p.label, 'ps-tab');
                 btn.type = 'button';
-                btn.classList.toggle('is-active', p.key === activeModule);
+                btn.dataset.pcHistoryFilter = p.key;
+                btn.classList.toggle('is-active', p.key === activeFilter);
                 btn.addEventListener('click', () => {
-                    activeModule = p.key;
+                    activeFilter = p.key;
                     buttons.forEach(b => b.classList.toggle('is-active', b === btn));
                     draw();
                 });
@@ -537,6 +560,10 @@
             if (Number(detail.metrics?.orders) > 0) {
                 badges.append(node('span', `${detail.metrics.orders} kjøp`, 'ps-badge'));
             }
+            const pendingCount = (detail.history || []).filter(h => h.payment_status_tone === 'warn' || h.payment_status_tone === 'danger').length;
+            if (pendingCount > 0) {
+                badges.append(node('span', pendingCount === 1 ? 'Trenger tilsyn' : `Trenger tilsyn (${pendingCount})`, 'ps-badge pc-badge-warn'));
+            }
             if (detail.membership) {
                 badges.append(node('span', detail.membership.status_label,
                     detail.membership.is_active ? 'ps-badge ps-badge-ok' : 'ps-badge ps-badge-muted'));
@@ -568,6 +595,7 @@
                 const btn = node('button', undefined, 'ps-tab');
                 btn.type = 'button';
                 btn.setAttribute('role', 'tab');
+                btn.dataset.pcTab = key;
                 btn.append(node('span', label));
                 const countBadge = count > 0 ? node('span', String(count), 'ps-tab-count') : null;
                 if (countBadge) btn.append(countBadge);
@@ -583,7 +611,7 @@
                 detail.permissions?.can_see_email ? (detail.emails || []).length : 0);
 
             renderOverviewPane(overviewPane, detail);
-            renderHistoryPane(historyPane, detail);
+            renderHistoryPane(historyPane, detail, { onlyPending: Boolean(options.onlyPending) });
             const refreshEmails = () => {
                 renderEmailsPane(emailsPane, detail, nextEmails => {
                     const existingBadge = emailTabBtn.querySelector('.ps-tab-count');
@@ -595,7 +623,10 @@
             refreshEmails();
 
             host.append(tabBar, overviewPane, historyPane, emailsPane);
-            selectTab('overview');
+            const initialTab = ['overview', 'history', 'emails'].includes(options.initialTab)
+                ? options.initialTab
+                : (options.onlyPending ? 'history' : 'overview');
+            selectTab(initialTab);
         } catch (error) {
             if (!host.isConnected) return;
             const retryBtn = node('button', 'Prøv igjen', 'ps-btn');
@@ -605,5 +636,209 @@
         }
     }
 
-    window.PortalCustomersLtv = { fetchTop, openOverview, openCustomer };
+    const paymentMethodLabels = {
+        vipps: 'Vipps',
+        stripe: 'Kort (Stripe)',
+        cash: 'Kontant',
+        paypal: 'PayPal',
+        klarna: 'Klarna',
+        bank: 'Bankoverføring',
+        faktura: 'Faktura'
+    };
+
+    const formatIsoDate = date => {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    };
+
+    async function openFilterModal() {
+        const workspace = window.PortalWorkspace;
+        if (!workspace?.showTemporary) {
+            throw new Error('Filtermodalen er ikke tilgjengelig.');
+        }
+
+        const state = window.PortalTopCustomersFilter?.getState?.() || { filter: null, availableMethods: [] };
+        let availableMethods = Array.isArray(state.availableMethods) ? [...state.availableMethods] : [];
+        const current = state.filter || {};
+
+        let selectedPreset = current.preset || '';
+        let dateFrom = current.date_from || '';
+        let dateTo = current.date_to || '';
+        const selectedMethods = new Set(Array.isArray(current.payment_methods) ? current.payment_methods : []);
+
+        const host = node('form', undefined, 'ps-compact ps-form pc-filter-modal');
+        const opened = workspace.showTemporary(host, 'Filtrer kundetopp');
+        if (!opened) return;
+
+        if (!availableMethods.length) {
+            try {
+                const top = await apiGet({ action: 'top' });
+                if (!host.isConnected) return;
+                if (Array.isArray(top.payment_methods)) {
+                    availableMethods = top.payment_methods;
+                }
+            } catch {
+                // Continue with date filters even if payment method lookup fails.
+            }
+        }
+
+        // Period presets
+        const periodCard = node('div', undefined, 'ps-card');
+        periodCard.append(node('strong', 'Tidsrom'));
+        const presetBar = node('div', undefined, 'pc-filter-bar');
+        const presets = [
+            { key: '', label: 'Alle perioder' },
+            { key: '30d', label: 'Siste 30 dager' },
+            { key: '90d', label: 'Siste 90 dager' },
+            { key: 'ytd', label: 'I år' }
+        ];
+        const presetButtons = new Map();
+
+        const dateGrid = node('div', undefined, 'ps-grid ps-grid-2');
+        const fromLabel = node('label', 'Fra dato', 'ps-field');
+        const fromInput = node('input');
+        fromInput.type = 'date';
+        fromInput.name = 'date_from';
+        fromInput.value = dateFrom;
+        fromLabel.append(fromInput);
+
+        const toLabel = node('label', 'Til dato', 'ps-field');
+        const toInput = node('input');
+        toInput.type = 'date';
+        toInput.name = 'date_to';
+        toInput.value = dateTo;
+        toLabel.append(toInput);
+        dateGrid.append(fromLabel, toLabel);
+
+        const syncPresetButtons = () => {
+            const activeKey = selectedPreset || (!fromInput.value && !toInput.value ? '' : '__custom__');
+            for (const [key, btn] of presetButtons.entries()) {
+                const isActive = key === activeKey;
+                btn.classList.toggle('is-active', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
+            }
+        };
+
+        for (const preset of presets) {
+            const btn = node('button', preset.label, 'ps-tab');
+            btn.type = 'button';
+            btn.dataset.pcPreset = preset.key;
+            btn.addEventListener('click', () => {
+                selectedPreset = preset.key;
+                const today = new Date();
+                if (preset.key === '') {
+                    fromInput.value = '';
+                    toInput.value = '';
+                } else if (preset.key === '30d') {
+                    const start = new Date(today.getTime());
+                    start.setDate(start.getDate() - 30);
+                    fromInput.value = formatIsoDate(start);
+                    toInput.value = formatIsoDate(today);
+                } else if (preset.key === '90d') {
+                    const start = new Date(today.getTime());
+                    start.setDate(start.getDate() - 90);
+                    fromInput.value = formatIsoDate(start);
+                    toInput.value = formatIsoDate(today);
+                } else if (preset.key === 'ytd') {
+                    fromInput.value = `${today.getFullYear()}-01-01`;
+                    toInput.value = formatIsoDate(today);
+                }
+                syncPresetButtons();
+            });
+            presetButtons.set(preset.key, btn);
+            presetBar.append(btn);
+        }
+
+        const onManualDateChange = () => {
+            selectedPreset = '';
+            syncPresetButtons();
+        };
+        fromInput.addEventListener('change', onManualDateChange);
+        toInput.addEventListener('change', onManualDateChange);
+        syncPresetButtons();
+
+        periodCard.append(presetBar, dateGrid);
+        host.append(periodCard);
+
+        // Payment methods
+        const methodsToShow = [...new Set([...availableMethods, ...selectedMethods])];
+        if (methodsToShow.length > 0) {
+            const methodCard = node('div', undefined, 'ps-card');
+            methodCard.append(node('strong', 'Betalingsmetode'));
+            const chips = node('div', undefined, 'ps-chips');
+            for (const methodKey of methodsToShow) {
+                const label = node('label', undefined, 'ps-chip-toggle');
+                const cb = node('input');
+                cb.type = 'checkbox';
+                cb.name = 'payment_methods';
+                cb.value = methodKey;
+                cb.checked = selectedMethods.has(methodKey);
+                label.classList.toggle('is-active', cb.checked);
+                cb.addEventListener('change', () => {
+                    if (cb.checked) selectedMethods.add(methodKey);
+                    else selectedMethods.delete(methodKey);
+                    label.classList.toggle('is-active', cb.checked);
+                });
+                const textLabel = paymentMethodLabels[methodKey] || (methodKey.charAt(0).toUpperCase() + methodKey.slice(1));
+                label.append(cb, document.createTextNode(textLabel));
+                chips.append(label);
+            }
+            methodCard.append(chips);
+            host.append(methodCard);
+        }
+
+        const statusEl = node('p', '', 'ps-status');
+        statusEl.setAttribute('role', 'status');
+
+        const foot = node('div', undefined, 'ps-form-foot');
+        const applyBtn = node('button', 'Bruk filter', 'ps-btn ps-btn-primary');
+        applyBtn.type = 'submit';
+        const resetBtn = node('button', 'Nullstill', 'ps-btn');
+        resetBtn.type = 'button';
+        resetBtn.addEventListener('click', async () => {
+            applyBtn.disabled = true;
+            resetBtn.disabled = true;
+            statusEl.textContent = 'Nullstiller filter …';
+            try {
+                await window.PortalTopCustomersFilter?.apply?.(null);
+                workspace.close(true);
+            } catch (error) {
+                statusEl.textContent = error.message || 'Kunne ikke nullstille filteret.';
+                applyBtn.disabled = false;
+                resetBtn.disabled = false;
+            }
+        });
+        foot.append(applyBtn, resetBtn);
+        host.append(statusEl, foot);
+
+        host.addEventListener('submit', async event => {
+            event.preventDefault();
+            const nextFrom = fromInput.value.trim();
+            const nextTo = toInput.value.trim();
+            if (nextFrom && nextTo && nextFrom > nextTo) {
+                statusEl.textContent = 'Fra-dato kan ikke være etter til-dato.';
+                return;
+            }
+            applyBtn.disabled = true;
+            resetBtn.disabled = true;
+            statusEl.textContent = 'Oppdaterer kundetopp …';
+            try {
+                await window.PortalTopCustomersFilter?.apply?.({
+                    date_from: nextFrom,
+                    date_to: nextTo,
+                    preset: selectedPreset,
+                    payment_methods: [...selectedMethods]
+                });
+                workspace.close(true);
+            } catch (error) {
+                statusEl.textContent = error.message || 'Kunne ikke oppdatere filteret.';
+                applyBtn.disabled = false;
+                resetBtn.disabled = false;
+            }
+        });
+    }
+
+    window.PortalCustomersLtv = { fetchTop, openOverview, openCustomer, openFilterModal };
 })();

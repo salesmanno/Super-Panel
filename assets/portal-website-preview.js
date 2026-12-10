@@ -766,10 +766,20 @@
                     if (!window.PortalCustomersLtv?.openOverview) throw new Error('Kundeoversikten er ikke tilgjengelig.');
                     return window.PortalCustomersLtv.openOverview();
                 }
+                if (type === 'customers_ltv_filter') {
+                    if (!workspace.canLeaveSettings()) return;
+                    if (!window.PortalCustomersLtv?.openFilterModal) throw new Error('Filtermodalen for kundetopp er ikke tilgjengelig.');
+                    return window.PortalCustomersLtv.openFilterModal();
+                }
                 if (type === 'customer') {
                     if (!workspace.canLeaveSettings()) return;
                     if (!window.PortalCustomersLtv?.openCustomer) throw new Error('Kundekortet er ikke tilgjengelig.');
                     return window.PortalCustomersLtv.openCustomer(String(id));
+                }
+                if (type === 'customer_pending_payment') {
+                    if (!workspace.canLeaveSettings()) return;
+                    if (!window.PortalCustomersLtv?.openCustomer) throw new Error('Kundekortet er ikke tilgjengelig.');
+                    return window.PortalCustomersLtv.openCustomer(String(id), { initialTab: 'history', onlyPending: true });
                 }
                 if (['about','company_contact','company_seo'].includes(type)) {
                     if (!workspace.canLeaveSettings()) return;

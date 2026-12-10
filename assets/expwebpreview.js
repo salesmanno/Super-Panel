@@ -13,7 +13,7 @@
     const badge = document.getElementById('exp-preview-state');
     let connection = null, ready = false, disabled = false, starting = false;
     let objectReadSupported = false, newsReadResultSupported = false, customerTopSupported = false;
-    let topCustomersSerial = 0, topCustomersFilter = null;
+    let topCustomersSerial = 0, topCustomersFilter = null, topCustomersAvailableMethods = [];
     const readRequests = new Map();
     function clearReadRequests() {
         for (const request of readRequests.values()) {
@@ -147,6 +147,68 @@
         if (!connection) return;
         frame.contentWindow.postMessage({scope:'salesman-exp-preview', version:1, channel:connection.channel, type, ...detail}, connection.origin);
     }
+    function formatTopCustomersFilterLabel(filter) {
+        if (!filter || typeof filter !== 'object') return '';
+        if (typeof filter.label === 'string' && filter.label.trim()) return filter.label.trim();
+        const parts = [];
+        const fmtNoDate = iso => {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+            return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
+        };
+        if (filter.preset === '30d') parts.push('Siste 30 dager');
+        else if (filter.preset === '90d') parts.push('Siste 90 dager');
+        else if (filter.preset === 'ytd') parts.push('I år');
+        else if (filter.date_from && filter.date_to) parts.push(`${fmtNoDate(filter.date_from)}–${fmtNoDate(filter.date_to)}`);
+        else if (filter.date_from) parts.push(`Fra ${fmtNoDate(filter.date_from)}`);
+        else if (filter.date_to) parts.push(`Til ${fmtNoDate(filter.date_to)}`);
+        const methodLabels = {vipps:'Vipps',stripe:'Kort',cash:'Kontant',paypal:'PayPal',klarna:'Klarna',bank:'Bank',faktura:'Faktura'};
+        const methods = Array.isArray(filter.payment_methods) ? filter.payment_methods : [];
+        if (methods.length === 1 || methods.length === 2) {
+            parts.push(methods.map(m => methodLabels[m] || m.charAt(0).toUpperCase() + m.slice(1)).join(', '));
+        } else if (methods.length > 2) {
+            parts.push(`${methods.length} metoder`);
+        }
+        return parts.join(' · ');
+    }
+    window.PortalTopCustomersFilter = {
+        getState() {
+            return {
+                filter: topCustomersFilter ? {
+                    date_from: topCustomersFilter.date_from || '',
+                    date_to: topCustomersFilter.date_to || '',
+                    preset: topCustomersFilter.preset || '',
+                    payment_methods: Array.isArray(topCustomersFilter.payment_methods) ? [...topCustomersFilter.payment_methods] : [],
+                    label: formatTopCustomersFilterLabel(topCustomersFilter)
+                } : null,
+                availableMethods: [...topCustomersAvailableMethods]
+            };
+        },
+        apply(nextFilter) {
+            if (!nextFilter || typeof nextFilter !== 'object') {
+                topCustomersFilter = null;
+            } else {
+                const cleanDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : '';
+                const cleanMethods = Array.isArray(nextFilter.payment_methods)
+                    ? [...new Set(nextFilter.payment_methods.filter(v => typeof v === 'string' && v.trim() !== '' && v.trim().length <= 40).map(v => v.trim().toLowerCase()))]
+                    : [];
+                const dateFrom = cleanDate(nextFilter.date_from || '');
+                const dateTo = cleanDate(nextFilter.date_to || '');
+                const preset = ['30d','90d','ytd'].includes(nextFilter.preset) ? nextFilter.preset : '';
+                if (!dateFrom && !dateTo && !cleanMethods.length) {
+                    topCustomersFilter = null;
+                } else {
+                    topCustomersFilter = {
+                        date_from: dateFrom,
+                        date_to: dateTo,
+                        preset,
+                        payment_methods: cleanMethods,
+                        label: typeof nextFilter.label === 'string' ? nextFilter.label.trim().slice(0, 80) : ''
+                    };
+                }
+            }
+            return pushTopCustomers();
+        }
+    };
     async function pushTopCustomers() {
         if (!ready || disabled || !customerTopSupported || !connection) return;
         const serial = ++topCustomersSerial;
@@ -164,7 +226,13 @@
             const result = await response.json();
             if (!response.ok || !result.success) return;
             if (serial !== topCustomersSerial || !ready || disabled || !customerTopSupported || !connection || connection.channel !== activeChannel) return;
-            const payload = { customers: Array.isArray(result.customers) ? result.customers : [] };
+            if (Array.isArray(result.payment_methods)) {
+                topCustomersAvailableMethods = [...result.payment_methods];
+            }
+            const payload = {
+                customers: Array.isArray(result.customers) ? result.customers : [],
+                filter_label: formatTopCustomersFilterLabel(topCustomersFilter)
+            };
             if (result.summary && typeof result.summary === 'object') payload.summary = result.summary;
             if (Array.isArray(result.payment_methods)) payload.payment_methods = result.payment_methods;
             tell('top-customers', payload);
@@ -380,7 +448,7 @@
             pushTopCustomers();
         }
         if (m.type === 'select' && ready && !disabled && typeof m.id === 'string' && m.id.length <= 100
-            && ['news','events','rental','membership','sales','reservations','staff','staff_create','promotional_service','customers_ltv','customer','about','company_contact','company_seo'].includes(m.objectType)) {
+            && ['news','events','rental','membership','sales','reservations','staff','staff_create','promotional_service','customers_ltv','customers_ltv_filter','customer','customer_pending_payment','about','company_contact','company_seo'].includes(m.objectType)) {
             if (m.objectType === 'promotional_service') {
                 await window.PortalPromotion?.open();
                 return;

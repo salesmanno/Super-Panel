@@ -453,8 +453,9 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
         ? portalCustomersMembershipMap($db, $companyId, $customerIds, $today)
         : [];
 
-    // Collect per-customer payment methods for local filtering in the preview bridge
+    // Collect per-customer payment methods and pending-payment counts for the preview bridge
     $custMethodsMap = [];
+    $pendingCountMap = [];
     if ($customerIds !== []) {
         $cMarks = implode(',', array_fill(0, count($customerIds), '?'));
         $pmStmt = $db->prepare("
@@ -475,15 +476,34 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
                 $custMethodsMap[(string)$pmRow['customer_id']][$norm] = true;
             }
         }
+
+        $pendStmt = $db->prepare("
+            SELECT l.customer_id, COUNT(*) AS pending_count
+            FROM unified_ledger l
+            WHERE l.company_id = ?
+              AND l.customer_id IN ({$cMarks})
+              AND (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
+              AND LOWER(COALESCE(l.payment_status, '')) IN ('pending', 'unpaid', 'initiated', 'declined', 'failed')
+              AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')
+              {$scopeSql}
+            GROUP BY l.customer_id
+        ");
+        $pendStmt->execute(array_merge([$companyId], array_values($customerIds), $scopeParams));
+        foreach ($pendStmt->fetchAll(PDO::FETCH_ASSOC) as $pRow) {
+            $pendingCountMap[(string)$pRow['customer_id']] = (int)($pRow['pending_count'] ?? 0);
+        }
     }
 
     $customers = [];
     foreach ($rows as $row) {
         $cid = (string)$row['id'];
+        $pendingCount = (int)($pendingCountMap[$cid] ?? 0);
         $entry = [
             'id' => $cid,
             'name' => portalCustomersFormatDisplayName($row),
             'ltv' => (int)round((float)$row['ltv']),
+            'pending_count' => $pendingCount,
+            'has_pending_payment' => $pendingCount > 0,
         ];
         $orders = (int)($row['orders'] ?? 0);
         if ($orders > 0) {

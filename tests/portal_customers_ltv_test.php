@@ -194,6 +194,10 @@ assertSameValue('14. nov', $top['customers'][0]['last_active'], 'cust-1 Norwegia
 assertSameValue('2026-11-14', $top['customers'][0]['last_active_iso'], 'cust-1 ISO date for local bridge filtering');
 assertTrueValue(in_array('vipps', $top['payment_methods'], true) && in_array('cash', $top['payment_methods'], true), 'top includes available payment_methods');
 assertTrueValue(in_array('vipps', $top['customers'][0]['payment_methods'], true), 'customer row includes its payment_methods');
+assertSameValue(1, $top['customers'][0]['pending_count'], 'cust-1 has 1 pending payment');
+assertSameValue(true, $top['customers'][0]['has_pending_payment'], 'cust-1 has_pending_payment is true');
+assertSameValue(0, $top['customers'][1]['pending_count'], 'cust-3 has 0 pending payments');
+assertSameValue(false, $top['customers'][1]['has_pending_payment'], 'cust-3 has_pending_payment is false');
 assertSameValue('Aktivt medlem', $top['customers'][0]['badge'], 'cust-1 has Aktivt medlem badge');
 
 // 1b. Date range and payment_methods filters
