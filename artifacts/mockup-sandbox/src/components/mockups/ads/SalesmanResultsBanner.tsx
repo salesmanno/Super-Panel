@@ -78,14 +78,14 @@ export default function SalesmanResultsBanner() {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '16px',
-              marginBottom: '26px',
+              marginBottom: '22px',
             }}
           >
             <img
               src={logoSrc}
               alt="Salesman.no"
               style={{
-                height: '52px',
+                height: '76px',
                 width: 'auto',
                 objectFit: 'contain',
                 display: 'block',
@@ -232,29 +232,26 @@ export default function SalesmanResultsBanner() {
         </div>
       </div>
 
-      {/* Right: Anonymized Live Results Panel */}
+      {/* Right: Platform Results Panel */}
       <div
         style={{
-          padding: '40px 42px 34px',
+          padding: '44px 42px 40px',
           backgroundColor: '#0D2C4D',
           color: '#FFFFFF',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'space-between',
+          justifyContent: 'center',
         }}
       >
         <div>
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
               marginBottom: '20px',
             }}
           >
             <span
               style={{
-                fontSize: '11.5px',
+                fontSize: '12px',
                 fontWeight: 700,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
@@ -263,33 +260,9 @@ export default function SalesmanResultsBanner() {
             >
               Dokumenterte plattformtall
             </span>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                color: '#A7F3D0',
-                backgroundColor: '#133C5E',
-                padding: '4px 10px',
-                borderRadius: '999px',
-              }}
-            >
-              <span
-                style={{
-                  width: '7px',
-                  height: '7px',
-                  borderRadius: '50%',
-                  backgroundColor: '#34D399',
-                  display: 'inline-block',
-                }}
-              />
-              100 % anonymisert
-            </span>
           </div>
 
-          <div style={{ display: 'grid', gap: '12px' }}>
+          <div style={{ display: 'grid', gap: '14px' }}>
             {METRICS.map((m) => (
               <div
                 key={m.label}
@@ -297,7 +270,7 @@ export default function SalesmanResultsBanner() {
                   backgroundColor: '#14395F',
                   border: '1px solid #224E7A',
                   borderRadius: '12px',
-                  padding: '14px 16px',
+                  padding: '16px 18px',
                 }}
               >
                 <div
@@ -310,7 +283,7 @@ export default function SalesmanResultsBanner() {
                 >
                   <span
                     style={{
-                      fontSize: '24px',
+                      fontSize: '25px',
                       fontWeight: 800,
                       letterSpacing: '-0.02em',
                       color: '#FFFFFF',
@@ -343,20 +316,6 @@ export default function SalesmanResultsBanner() {
               </div>
             ))}
           </div>
-        </div>
-
-        <div
-          style={{
-            marginTop: '16px',
-            paddingTop: '12px',
-            borderTop: '1px solid #1E4770',
-            fontSize: '11px',
-            lineHeight: 1.4,
-            color: '#9AB8D6',
-          }}
-        >
-          Aggregerte resultattall på tvers av plattformen — helt uten personopplysninger eller
-          kundedata.
         </div>
       </div>
     </div>
