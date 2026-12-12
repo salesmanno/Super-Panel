@@ -133,8 +133,7 @@ export default function SalesmanResultsBanner() {
               maxWidth: '540px',
             }}
           >
-            En norsk startup bygget tett på ekte bedrifter, klubber og foreninger — så du kan
-            bruke tiden på kundene, ikke administrasjon.
+            Bedre oversikt. Mindre papirarbeid.
           </p>
 
           {/* Concrete benefits */}
