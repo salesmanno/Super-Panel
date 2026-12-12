@@ -106,7 +106,7 @@ export default function SalesmanResultsBanner() {
                 textTransform: 'uppercase',
               }}
             >
-              Norsk alt-i-ett-portal
+              Norsk startup · Alt-i-ett-portal
             </span>
           </div>
 
@@ -133,8 +133,8 @@ export default function SalesmanResultsBanner() {
               maxWidth: '540px',
             }}
           >
-            Samle drift, betaling og kundeoppfølging på ett sted — bygget for norske bedrifter,
-            klubber og foreninger som vil bruke tiden på kundene, ikke administrasjon.
+            En norsk startup bygget tett på ekte bedrifter, klubber og foreninger — så du kan
+            bruke tiden på kundene, ikke administrasjon.
           </p>
 
           {/* Concrete benefits */}
@@ -283,11 +283,12 @@ export default function SalesmanResultsBanner() {
                 >
                   <span
                     style={{
-                      fontSize: '25px',
+                      fontSize: '23px',
                       fontWeight: 800,
                       letterSpacing: '-0.02em',
                       color: '#FFFFFF',
                       fontVariantNumeric: 'tabular-nums',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {m.value}
