@@ -4,7 +4,7 @@ const METRICS = [
   {
     value: '145 000+ kr',
     label: 'Håndtert i felles hovedbok',
-    sub: '419 gjennomførte betalinger via Vipps, faktura og kasse',
+    sub: '419 gjennomførte betalinger via Vipps, faktura og kontant',
   },
   {
     value: '1 500+',
@@ -14,7 +14,7 @@ const METRICS = [
   {
     value: '11 moduler',
     label: 'Samlet i én portal',
-    sub: 'Arrangementer, medlemskap, utleie, kasse, timebestilling og økonomi',
+    sub: 'Arrangementer, medlemskap, utleie, timebestilling, e-post og økonomi',
   },
   {
     value: '180+ medlemmer',
@@ -25,7 +25,7 @@ const METRICS = [
 
 const BENEFITS = [
   {
-    title: 'Vipps, faktura og kasse i én hovedbok',
+    title: 'Vipps, faktura og kontant i én hovedbok',
     detail: 'Slutt på regneark og manuell avstemming mellom systemer.',
   },
   {
