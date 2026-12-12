@@ -26,3 +26,4 @@ replit.md
 # Generated browser profiles from URL-based test fixtures, never application files.
 /http:/
 /https:/
+/generated-artifacts/
