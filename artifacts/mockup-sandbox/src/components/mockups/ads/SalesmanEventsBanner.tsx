@@ -158,7 +158,6 @@ export default function SalesmanEventsBanner() {
               <span style={{ width: 8, height: 8, background: '#df7653', borderRadius: 50 }} />
               <span style={{ color: '#536965', fontSize: 11, fontWeight: 700 }}>19 arrangementer i drift</span>
             </div>
-            <span style={{ color: '#8a978c', fontSize: 10, fontWeight: 700, letterSpacing: '.05em' }}>SALESMAN.NO</span>
           </div>
         </div>
         <div style={{
@@ -188,10 +187,7 @@ export default function SalesmanEventsBanner() {
         alignItems: 'center',
         gap: 18,
       }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: '#df7652', color: '#fffaf2', padding: '11px 16px', borderRadius: 3, fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap' }}>
-          Se Salesman.no <span aria-hidden="true">→</span>
-        </span>
-        <span style={{ color: '#e4ede3', fontSize: 12, fontWeight: 600 }}>For et enklere arrangørarbeid.</span>
+        <span style={{ color: '#e4ede3', fontSize: 13, fontWeight: 700 }}>For et enklere arrangørarbeid.</span>
       </footer>
     </main>
   );
