@@ -463,12 +463,32 @@ function portalOverviewEvent(PDO $db, string $company, string $eventId, string $
         throw new InvalidArgumentException('Arrangementet ble ikke funnet i valgt bedrift.');
     }
 
-    $q = $db->prepare("SELECT COUNT(*) AS total_tickets,
-            SUM(CASE WHEN checked_in = 1 THEN 1 ELSE 0 END) AS checked_in_count,
-            MAX(created_at) AS latest_ticket_at
-        FROM events_checkin
-        WHERE event_id = ?");
-    $q->execute([$eventId]);
+    $testExcludeSql = portalOverviewHasIsTestColumn($db)
+        ? " AND NOT EXISTS (
+                SELECT 1 FROM unified_ledger ul
+                WHERE ul.company_id = ?
+                  AND ul.module_source = 'events'
+                  AND COALESCE(ul.is_test, 0) = 1
+                  AND (ul.source_id = ec.id OR (ec.registration_id IS NOT NULL AND ul.source_id = ec.registration_id))
+            )"
+        : '';
+
+    $q = $db->prepare("SELECT
+            COUNT(*) AS total_tickets,
+            SUM(CASE WHEN ec.checked_in = 1 THEN 1 ELSE 0 END) AS checked_in_count,
+            COALESCE(SUM(CASE WHEN LOWER(COALESCE(ec.payment_status, '')) IN ('paid', 'completed', 'betalt') THEN COALESCE(ec.ticket_price, 0) ELSE 0 END), 0) AS paid_income,
+            COALESCE(SUM(COALESCE(ec.ticket_price, 0)), 0) AS projected_income,
+            MAX(ec.created_at) AS latest_ticket_at
+        FROM events_checkin ec
+        LEFT JOIN event_registrations er ON er.id = ec.registration_id AND er.company_id = ?
+        WHERE ec.event_id = ?
+          AND LOWER(COALESCE(ec.payment_status, '')) NOT IN ('cancelled', 'canceled', 'refunded', 'failed')
+          AND LOWER(COALESCE(er.approval_status, '')) NOT IN ('rejected', 'cancelled', 'canceled'){$testExcludeSql}");
+    $checkinParams = [$company, $eventId];
+    if ($testExcludeSql !== '') {
+        $checkinParams[] = $company;
+    }
+    $q->execute($checkinParams);
     $checkin = $q->fetch(PDO::FETCH_ASSOC) ?: [];
 
     $q = $db->prepare("SELECT
@@ -480,19 +500,10 @@ function portalOverviewEvent(PDO $db, string $company, string $eventId, string $
     $q->execute([$company, $eventId]);
     $regs = $q->fetch(PDO::FETCH_ASSOC) ?: [];
 
-    $testSql = portalOverviewLedgerTestSql($db, 'ul');
-    $q = $db->prepare("SELECT
-            COALESCE(SUM(CASE WHEN LOWER(COALESCE(ul.payment_status,'')) IN ('completed','paid') THEN ul.selling_price ELSE 0 END), 0) AS paid_income,
-            COALESCE(SUM(CASE WHEN LOWER(COALESCE(ul.payment_status,'')) IN ('completed','paid','pending') THEN ul.selling_price ELSE 0 END), 0) AS projected_income
-        FROM unified_ledger ul
-        WHERE ul.company_id = ? AND ul.module_source = 'events' AND ul.status = 'active'{$testSql}
-          AND (ul.source_id = ? OR ul.source_id IN (SELECT id FROM events_checkin WHERE event_id = ?)
-               OR ul.source_id IN (SELECT id FROM event_registrations WHERE company_id = ? AND event_id = ?))");
-    $q->execute([$company, $eventId, $eventId, $company, $eventId]);
-    $fin = $q->fetch(PDO::FETCH_ASSOC) ?: [];
-
     $registered = (int)($checkin['total_tickets'] ?? 0);
     $checkedIn = (int)($checkin['checked_in_count'] ?? 0);
+    $paidIncome = round((float)($checkin['paid_income'] ?? 0), 2);
+    $projectedIncome = round((float)($checkin['projected_income'] ?? 0), 2);
     $pendingCount = (int)($regs['pending_count'] ?? 0);
     $capacity = isset($ev['max_attendees']) && (int)$ev['max_attendees'] > 0 ? (int)$ev['max_attendees'] : null;
     $fillPct = $capacity !== null ? min(100.0, round(($registered / $capacity) * 100, 1)) : null;
@@ -524,8 +535,8 @@ function portalOverviewEvent(PDO $db, string $company, string $eventId, string $
             'pending_count' => $pendingCount,
             'capacity' => $capacity,
             'fill_pct' => $fillPct,
-            'paid_income' => round((float)($fin['paid_income'] ?? 0), 2),
-            'projected_income' => round((float)($fin['projected_income'] ?? 0), 2),
+            'paid_income' => $paidIncome,
+            'projected_income' => $projectedIncome,
             'latest_signup_at' => $latest,
             'is_active' => (int)($ev['is_active'] ?? 1) === 1,
         ],

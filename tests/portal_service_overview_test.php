@@ -29,6 +29,9 @@ CREATE TABLE membership_members_renew (id TEXT, company_id TEXT, membership_memb
 CREATE TABLE sales_products (id TEXT, company_id TEXT, name TEXT, price REAL, stock_quantity INT, visibility TEXT);
 CREATE TABLE sales_orders (id TEXT, company_id TEXT, status TEXT, created_at TEXT);
 CREATE TABLE sales_orders_items (id TEXT, order_id TEXT, product_id TEXT, quantity INT, line_total REAL);
+CREATE TABLE events_eventdata (id TEXT, company_id TEXT, title TEXT, start_date TEXT, end_date TEXT, start_time TEXT, end_time TEXT, ticket_price REAL, max_attendees INT, is_active INT);
+CREATE TABLE event_registrations (id TEXT, company_id TEXT, event_id TEXT, approval_status TEXT, number_of_attendees INT, created_at TEXT);
+CREATE TABLE events_checkin (id TEXT, registration_id TEXT, event_id TEXT, ticket_price REAL, payment_status TEXT, checked_in INT, created_at TEXT);
 CREATE TABLE unified_ledger (id TEXT, company_id TEXT, module_source TEXT, source_id TEXT, order_id TEXT, selling_price REAL, payment_status TEXT, status TEXT, is_test INT);
 ");
 
@@ -113,5 +116,27 @@ $sales = portalOverviewSales($db, 'c1', 'sp1', $today);
 assertSameValue(1, $sales['tot']['order_count'], 'sales excludes test order');
 assertSameValue(2, $sales['tot']['units_sold'], 'sales units_sold excludes test');
 assertSameValue(900.0, $sales['tot']['revenue'], 'sales revenue excludes test');
+
+// 4. Events fixture: paid + pending + cancelled + rejected + test ticket
+$db->exec("INSERT INTO events_eventdata VALUES ('e1','c1','Romjulsdans','2026-12-28','2026-12-28','20:00','23:59',400,180,1)");
+$db->exec("INSERT INTO event_registrations VALUES
+    ('er1','c1','e1','approved',1,'2026-12-01 10:00:00'),
+    ('er2','c1','e1','approved',1,'2026-12-02 10:00:00'),
+    ('er3','c1','e1','rejected',1,'2026-12-03 10:00:00'),
+    ('er4','c1','e1','approved',1,'2026-12-04 10:00:00')
+");
+$db->exec("INSERT INTO events_checkin VALUES
+    ('ec1','er1','e1',1,'paid',0,'2026-12-01 10:00:00'),
+    ('ec2','er2','e1',400,'pending',0,'2026-12-02 10:00:00'),
+    ('ec3',NULL,'e1',350,'cancelled',0,'2026-12-02 11:00:00'),
+    ('ec4','er3','e1',400,'pending',0,'2026-12-03 10:00:00'),
+    ('ec5','er4','e1',999,'paid',0,'2026-12-04 10:00:00')
+");
+$db->exec("INSERT INTO unified_ledger VALUES ('le1','c1','events','ec5',NULL,999,'completed','active',1)");
+
+$ev = portalOverviewEvent($db, 'c1', 'e1', $today);
+assertSameValue(2, $ev['tot']['registered_count'], 'event excludes cancelled, rejected, and test tickets');
+assertSameValue(1.0, $ev['tot']['paid_income'], 'event paid_income sums active paid tickets');
+assertSameValue(401.0, $ev['tot']['projected_income'], 'event projected_income sums paid + pending ticket prices');
 
 echo "ALL PORTAL SERVICE OVERVIEW TESTS PASSED\n";
