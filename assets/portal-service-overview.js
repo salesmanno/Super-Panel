@@ -277,7 +277,7 @@
                     <div class="pso-kpi is-accent">
                         <span class="pso-kpi-label">Aktive medlemmer</span>
                         <span class="pso-kpi-val">${esc(t.active_members)}</span>
-                        <span class="pso-kpi-sub">${esc(t.new_last_30_days)} nye siste 30 dager</span>
+                        <span class="pso-kpi-sub">${esc(t.new_this_year)} nye i ${esc(t.current_year)}</span>
                     </div>
                     <div class="pso-kpi">
                         <span class="pso-kpi-label">Fornyelser totalt</span>

@@ -322,6 +322,8 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
 
     $planPrice = (float)($plan['price'] ?? 0);
     $dToday = new DateTimeImmutable($today);
+    $currentYear = substr($today, 0, 4);
+    $dYearStart = $currentYear . '-01-01';
     $dMinus30 = $dToday->modify('-30 days')->format('Y-m-d');
     $dPlus30 = $dToday->modify('+30 days')->format('Y-m-d');
     $dPlus60 = $dToday->modify('+60 days')->format('Y-m-d');
@@ -339,6 +341,7 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
     $expiringSoon30 = 0;
     $expiredCount = 0;
     $newLast30 = 0;
+    $newThisYear = 0;
     $latestSignupAt = null;
     $pendingMembers = 0;
 
@@ -362,6 +365,9 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
         }
         if ($join !== '' && $join >= $dMinus30) {
             $newLast30++;
+        }
+        if ($join !== '' && $join >= $dYearStart && $join <= $today) {
+            $newThisYear++;
         }
 
         if ($exp === '' || $exp >= $today) {
@@ -432,6 +438,8 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
             'expired_members' => $expiredCount,
             'total_members' => count($members),
             'new_last_30_days' => $newLast30,
+            'new_this_year' => $newThisYear,
+            'current_year' => (int)$currentYear,
             'total_renewals' => $totalRenewals,
             'unique_renewed_members' => count($uniqueRenewed),
             'latest_signup_at' => $latestSignupAt,

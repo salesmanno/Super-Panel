@@ -96,6 +96,8 @@ assertSameValue(3, $mem['tot']['active_members'], 'membership active_members');
 assertSameValue(1, $mem['tot']['expiring_soon_30'], 'membership expiring_soon_30');
 assertSameValue(1, $mem['tot']['expired_members'], 'membership expired_members');
 assertSameValue(1, $mem['tot']['new_last_30_days'], 'membership new_last_30_days');
+assertSameValue(3, $mem['tot']['new_this_year'], 'membership new_this_year');
+assertSameValue(2026, $mem['tot']['current_year'], 'membership current_year');
 assertSameValue(3, $mem['tot']['total_renewals'], 'membership total_renewals');
 assertSameValue(2, $mem['tot']['unique_renewed_members'], 'membership unique_renewed_members');
 assertSameValue(1, $mem['pending_count'], 'membership pending_count');
