@@ -17,6 +17,7 @@ if (!isset($_SESSION['tenant_admin_id']) || !isset($_SESSION['company_id'])) {
 }
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/membership_renewal_guard.php';
 
 $company_id = $_SESSION['company_id'];
 $data       = json_decode(file_get_contents('php://input'), true);
@@ -34,6 +35,37 @@ if ($id === '' || !in_array($status, $allowed, true)) {
 
 try {
     $db = getDBConnection();
+
+    if ($status === 'completed') {
+        $infoStmt = $db->prepare("
+            SELECT membership_member_id, membership_plan_id
+            FROM membership_members_renew
+            WHERE id = ? AND company_id = ?
+            LIMIT 1
+        ");
+        $infoStmt->execute([$id, $company_id]);
+        $rowInfo = $infoStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$rowInfo) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Rad ikke funnet']);
+            exit;
+        }
+        $existing = membershipFindRecentCompletedRenewal(
+            $db,
+            (string)$company_id,
+            (string)$rowInfo['membership_member_id'],
+            (string)$rowInfo['membership_plan_id'],
+            $id
+        );
+        if ($existing) {
+            http_response_code(409);
+            echo json_encode([
+                'success' => false,
+                'message' => 'Medlemmet har allerede en fullført fornyelse i inneværende periode (' . ($existing['order_id'] ?: $existing['id']) . ').'
+            ]);
+            exit;
+        }
+    }
 
     $completed_at = ($status === 'completed') ? 'NOW()' : 'NULL';
 

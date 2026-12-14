@@ -105,6 +105,24 @@ try {
     ]);
 
     if ($renewal_id !== '') {
+        if ($renewal_status === 'completed') {
+            require_once __DIR__ . '/../includes/membership_renewal_guard.php';
+            $planStmt = $db->prepare("SELECT membership_plan_id FROM membership_members_renew WHERE id = ? AND membership_member_id = ? AND company_id = ? LIMIT 1");
+            $planStmt->execute([$renewal_id, $member_id, $company_id]);
+            $planId = (string)($planStmt->fetchColumn() ?: '');
+            if ($planId !== '') {
+                $existing = membershipFindRecentCompletedRenewal($db, (string)$company_id, (string)$member_id, $planId, $renewal_id);
+                if ($existing) {
+                    $db->rollBack();
+                    http_response_code(409);
+                    echo json_encode([
+                        'success' => false,
+                        'message' => 'Medlemmet har allerede en fullført fornyelse i inneværende periode (' . ($existing['order_id'] ?: $existing['id']) . ').'
+                    ]);
+                    exit;
+                }
+            }
+        }
         $completed_at = $renewal_status === 'completed' ? 'NOW()' : 'NULL';
         $renewalUpdateStmt = $db->prepare("
             UPDATE membership_members_renew

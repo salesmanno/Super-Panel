@@ -9,6 +9,7 @@ if (!isset($_SESSION['tenant_admin_id'])) {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/UnifiedLedgerService.php';
+require_once __DIR__ . '/../includes/membership_renewal_guard.php';
 
 $body      = json_decode(file_get_contents('php://input'), true);
 $invoiceId = $body['invoice_id'] ?? null;
@@ -136,6 +137,22 @@ try {
         if (!$member) {
             $db->rollBack();
             echo json_encode(['success' => false, 'error' => 'Membre ikke funnet — kan ikke fornye']);
+            exit;
+        }
+
+        $existingRenewal = membershipFindRecentCompletedRenewal(
+            $db,
+            $companyId,
+            (string)$member['id'],
+            (string)$member['membership_plan_id']
+        );
+        if ($existingRenewal) {
+            $db->rollBack();
+            http_response_code(409);
+            echo json_encode([
+                'success' => false,
+                'error'   => 'Medlemmet har allerede en fullført fornyelse i inneværende periode (' . ($existingRenewal['order_id'] ?: $existingRenewal['id']) . ').'
+            ]);
             exit;
         }
 
