@@ -79,6 +79,11 @@ try {
             echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             exit;
         }
+        if ($action === 'duplicates') {
+            $result = portalCustomersFindDuplicates($db, $company, $moduleKeys);
+            echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            exit;
+        }
         throw new InvalidArgumentException('Ukjent handling.');
     }
 
@@ -102,6 +107,41 @@ try {
             (string)($input['customer_id'] ?? ''),
             (string)($input['ledger_id'] ?? ''),
             !empty($input['is_test']),
+            $moduleKeys
+        );
+        echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        exit;
+    }
+    if ($action === 'toggle_duplicate_transaction') {
+        $result = portalCustomerToggleDuplicateTransaction(
+            $db,
+            $company,
+            (string)($input['customer_id'] ?? ''),
+            (string)($input['ledger_id'] ?? ''),
+            !empty($input['is_duplicate']),
+            $moduleKeys
+        );
+        echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        exit;
+    }
+    if ($action === 'edit_pending_transaction') {
+        $result = portalCustomerEditPendingTransaction(
+            $db,
+            $company,
+            (string)($input['customer_id'] ?? ''),
+            (string)($input['ledger_id'] ?? ''),
+            $input,
+            $moduleKeys
+        );
+        echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        exit;
+    }
+    if ($action === 'delete_pending_transaction') {
+        $result = portalCustomerDeletePendingTransaction(
+            $db,
+            $company,
+            (string)($input['customer_id'] ?? ''),
+            (string)($input['ledger_id'] ?? ''),
             $moduleKeys
         );
         echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);

@@ -12,11 +12,13 @@ function ledger_reporting_paid_sql(string $alias = ''): string {
     return "({$p}status = 'active' AND {$p}payment_status = 'completed' AND COALESCE({$p}is_test, 0) = 0)";
 }
 function ledger_reporting_filter_sql(string $filter, string $alias = ''): string {
+    $p = ledger_reporting_prefix($alias);
     $paid = ledger_reporting_paid_sql($alias);
+    $notDup = "LOWER(COALESCE({$p}status, 'active')) <> 'duplicate'";
     return match ($filter) {
         'completed' => $paid,
-        'attempts' => "NOT COALESCE({$paid}, 0)",
-        'all' => '1 = 1',
+        'attempts' => "({$notDup} AND NOT COALESCE({$paid}, 0))",
+        'all' => $notDup,
         default => throw new InvalidArgumentException('Ugyldig betalingsfilter'),
     };
 }

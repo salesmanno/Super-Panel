@@ -84,7 +84,7 @@
         }
 
         let currentQuery = typeof initialOptions.query === 'string' ? initialOptions.query : '';
-        let currentFilter = ['highest_ltv', 'recent', 'needs_followup'].includes(initialOptions.filter)
+        let currentFilter = ['highest_ltv', 'recent', 'needs_followup', 'duplicates'].includes(initialOptions.filter)
             ? initialOptions.filter : 'highest_ltv';
         let requestSerial = 0;
         let debounceTimer = null;
@@ -115,7 +115,8 @@
         const filterDefs = [
             { key: 'highest_ltv', label: 'Høyest LTV' },
             { key: 'recent', label: 'Sist aktive' },
-            { key: 'needs_followup', label: 'Trenger oppfølging' }
+            { key: 'needs_followup', label: 'Trenger oppfølging' },
+            { key: 'duplicates', label: 'Duplikater' }
         ];
         const filterButtons = new Map();
         for (const def of filterDefs) {
@@ -148,8 +149,89 @@
 
         async function load() {
             const serial = ++requestSerial;
-            listHost.replaceChildren(node('p', 'Henter kunder …', 'portal-staff-muted'));
+            listHost.replaceChildren(node('p', currentFilter === 'duplicates' ? 'Søker etter duplikate transaksjoner …' : 'Henter kunder …', 'portal-staff-muted'));
             try {
+                if (currentFilter === 'duplicates') {
+                    const dupData = await apiGet({ action: 'duplicates' });
+                    if (destroyed || serial !== requestSerial) return;
+                    const groups = Array.isArray(dupData.groups) ? dupData.groups : [];
+                    if (!groups.length) {
+                        listHost.replaceChildren(node('p', 'Ingen duplikate transaksjoner funnet på tvers av tilgjengelige moduler.', 'portal-staff-muted pc-empty'));
+                        return;
+                    }
+                    const wrap = node('div', undefined, 'pc-dup-list');
+                    const summaryBanner = node(
+                        'p',
+                        `Fant ${dupData.total_groups || groups.length} grupper med ${dupData.total_extra_rows || 0} ekstra rader (${formatNok(dupData.total_extra_amount || 0)}). Merk duplikater for å utelate dem fra økonomi og LTV.`,
+                        'ps-status'
+                    );
+                    wrap.append(summaryBanner);
+
+                    for (const grp of groups) {
+                        if (currentQuery) {
+                            const needle = currentQuery.toLowerCase();
+                            const hay = `${grp.customer_name} ${grp.module_label} ${grp.date}`.toLowerCase();
+                            if (!hay.includes(needle)) continue;
+                        }
+                        const card = node('div', undefined, 'ps-card');
+                        const head = node('div', undefined, 'pc-breakdown-head');
+                        const headLeft = node('span');
+                        headLeft.append(
+                            node('strong', grp.customer_name),
+                            document.createTextNode(' · '),
+                            node('span', grp.module_label, 'portal-staff-pill'),
+                            document.createTextNode(` · ${grp.date} · ${formatNok(grp.amount)}`)
+                        );
+                        const openCustBtn = node('button', 'Se kunde', 'pc-history-toggle-btn');
+                        openCustBtn.type = 'button';
+                        openCustBtn.addEventListener('click', () => {
+                            openCustomer(String(grp.customer_id), {
+                                returnToOverview: { query: currentQuery, filter: 'duplicates' }
+                            }).catch(err => listHost.prepend(node('p', err.message, 'ps-status')));
+                        });
+                        head.append(headLeft, openCustBtn);
+                        card.append(head);
+
+                        const ul = node('ul', undefined, 'pc-history-list');
+                        ul.style.marginTop = '8px';
+                        for (const ent of (grp.entries || [])) {
+                            const li = node('li', undefined, 'pc-history-item');
+                            const l = node('div', undefined, 'pc-history-main');
+                            l.append(
+                                node('strong', ent.item_name),
+                                node('span', [ent.order_id, ent.date_label, ent.payment_method, ent.payment_status_label].filter(Boolean).join(' · '), 'pc-row-meta')
+                            );
+                            const r = node('div', undefined, 'pc-history-right');
+                            r.append(node('strong', formatNok(ent.amount), 'pc-history-amount'));
+                            const markBtn = node('button', ent.recommended_duplicate ? 'Merk som duplikat (anbefalt)' : 'Merk som duplikat', 'pc-history-toggle-btn');
+                            markBtn.type = 'button';
+                            markBtn.addEventListener('click', async () => {
+                                markBtn.disabled = true;
+                                try {
+                                    await apiPost({
+                                        action: 'toggle_duplicate_transaction',
+                                        customer_id: String(grp.customer_id),
+                                        ledger_id: String(ent.id),
+                                        is_duplicate: true
+                                    });
+                                    window.PortalTopCustomersFilter?.refresh?.();
+                                    await load();
+                                } catch (err) {
+                                    markBtn.disabled = false;
+                                    listHost.prepend(node('p', err.message || 'Kunne ikke merke duplikat.', 'ps-status'));
+                                }
+                            });
+                            r.append(markBtn);
+                            li.append(l, r);
+                            ul.append(li);
+                        }
+                        card.append(ul);
+                        wrap.append(card);
+                    }
+                    listHost.replaceChildren(wrap);
+                    return;
+                }
+
                 const data = await apiGet({
                     action: 'overview',
                     q: currentQuery,
@@ -345,10 +427,13 @@
             return;
         }
 
-        const isPendingEntry = entry => !entry.is_test && (entry.payment_status_tone === 'warn' || entry.payment_status_tone === 'danger');
+        const isPendingEntry = entry => !entry.is_test && !entry.is_duplicate && (entry.payment_status_tone === 'warn' || entry.payment_status_tone === 'danger');
         const pendingEntries = history.filter(isPendingEntry);
         const testEntries = history.filter(entry => Boolean(entry.is_test));
+        const duplicateEntries = history.filter(entry => Boolean(entry.is_duplicate || entry.suspected_duplicate));
         const canToggleTest = Boolean(detail.permissions?.can_toggle_test);
+        const canToggleDuplicate = Boolean(detail.permissions?.can_toggle_duplicate);
+        const canManagePending = Boolean(detail.permissions?.can_manage_pending);
         const customerId = detail.customer?.id || '';
 
         const statusBanner = node('p', options.statusMessage || '', 'ps-status');
@@ -385,9 +470,12 @@
                     ? pendingEntries
                     : activeFilter === '__test__'
                         ? testEntries
-                        : history.filter(h => h.module === activeFilter);
+                        : activeFilter === '__dup__'
+                            ? duplicateEntries
+                            : history.filter(h => h.module === activeFilter);
             for (const entry of visible) {
-                const li = node('li', undefined, entry.is_test ? 'pc-history-item is-test' : 'pc-history-item');
+                const muted = Boolean(entry.is_test || entry.is_duplicate);
+                const li = node('li', undefined, muted ? 'pc-history-item is-test' : 'pc-history-item');
                 const left = node('div', undefined, 'pc-history-main');
                 const titleLine = node('div', undefined, 'pc-history-title');
                 titleLine.append(
@@ -397,7 +485,12 @@
                 if (entry.is_test) {
                     titleLine.append(node('span', 'Test-transaksjon', 'ps-badge ps-badge-muted'));
                 }
-                const subParts = [entry.date_label, entry.payment_method].filter(Boolean);
+                if (entry.is_duplicate) {
+                    titleLine.append(node('span', 'Duplikat', 'ps-badge ps-badge-muted'));
+                } else if (entry.suspected_duplicate) {
+                    titleLine.append(node('span', 'Mulig duplikat', 'ps-badge pc-badge-warn'));
+                }
+                const subParts = [entry.date_label, entry.payment_method, entry.order_id].filter(Boolean);
                 left.append(titleLine);
                 if (subParts.length) {
                     left.append(node('span', subParts.join(' · '), 'pc-row-meta'));
@@ -405,7 +498,7 @@
 
                 const right = node('div', undefined, 'pc-history-right');
                 right.append(node('strong', formatNok(entry.amount), 'pc-history-amount'));
-                const toneClass = entry.is_test
+                const toneClass = muted
                     ? 'ps-badge ps-badge-muted'
                     : entry.payment_status_tone === 'ok'
                         ? 'ps-badge ps-badge-ok'
@@ -414,7 +507,153 @@
                             : entry.payment_status_tone === 'danger'
                                 ? 'ps-badge pc-badge-danger'
                                 : 'ps-badge ps-badge-muted';
-                right.append(node('span', entry.is_test ? 'Test (utelatt)' : entry.payment_status_label, toneClass));
+                const statusLabel = entry.is_duplicate
+                    ? 'Duplikat (utelatt)'
+                    : entry.is_test
+                        ? 'Test (utelatt)'
+                        : entry.payment_status_label;
+                right.append(node('span', statusLabel, toneClass));
+
+                const actionsWrap = node('div', undefined, 'pc-history-actions');
+                actionsWrap.style.display = 'flex';
+                actionsWrap.style.flexWrap = 'wrap';
+                actionsWrap.style.gap = '6px';
+                actionsWrap.style.justifyContent = 'flex-end';
+                actionsWrap.style.marginTop = '4px';
+
+                if (canManagePending && entry.can_edit_pending && entry.id && customerId) {
+                    const editBtn = node('button', 'Rediger', 'pc-history-toggle-btn');
+                    editBtn.type = 'button';
+                    editBtn.addEventListener('click', () => {
+                        const existingForm = li.querySelector('.pc-pending-edit-form');
+                        if (existingForm) { existingForm.remove(); return; }
+                        const form = node('form', undefined, 'pc-pending-edit-form');
+                        form.style.cssText = 'width:100%;margin-top:8px;padding:10px;border:1px solid #d5e2ee;border-radius:10px;background:#f7fafd;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));';
+                        const nameIn = node('input');
+                        nameIn.type = 'text';
+                        nameIn.value = entry.item_name || '';
+                        nameIn.placeholder = 'Beskrivelse';
+                        nameIn.required = true;
+                        nameIn.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;';
+
+                        const amtIn = node('input');
+                        amtIn.type = 'number';
+                        amtIn.step = '0.01';
+                        amtIn.min = '0';
+                        amtIn.value = String(entry.selling_price ?? entry.amount ?? 0);
+                        amtIn.placeholder = 'Beløp (kr)';
+                        amtIn.required = true;
+                        amtIn.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;';
+
+                        const methodIn = node('input');
+                        methodIn.type = 'text';
+                        methodIn.value = entry.payment_method || '';
+                        methodIn.placeholder = 'Betalingsmetode (vipps, faktura, cash …)';
+                        methodIn.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;';
+
+                        const statusSel = node('select');
+                        statusSel.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;background:#fff;';
+                        for (const [val, lbl] of [['pending', 'Venter på betaling'], ['completed', 'Betalt'], ['declined', 'Avslått']]) {
+                            const opt = node('option', lbl);
+                            opt.value = val;
+                            if (val === (entry.payment_status || 'pending')) opt.selected = true;
+                            statusSel.append(opt);
+                        }
+
+                        const btnRow = node('div');
+                        btnRow.style.cssText = 'grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;';
+                        const cancelBtn = node('button', 'Avbryt', 'pc-history-toggle-btn');
+                        cancelBtn.type = 'button';
+                        cancelBtn.addEventListener('click', () => form.remove());
+                        const saveBtn = node('button', 'Lagre endringer', 'ps-btn');
+                        saveBtn.type = 'submit';
+                        btnRow.append(cancelBtn, saveBtn);
+                        form.append(nameIn, amtIn, methodIn, statusSel, btnRow);
+
+                        form.addEventListener('submit', async (ev) => {
+                            ev.preventDefault();
+                            saveBtn.disabled = true;
+                            statusBanner.hidden = true;
+                            try {
+                                const res = await apiPost({
+                                    action: 'edit_pending_transaction',
+                                    customer_id: customerId,
+                                    ledger_id: entry.id,
+                                    item_name: nameIn.value.trim(),
+                                    selling_price: Number(amtIn.value),
+                                    payment_method: methodIn.value.trim(),
+                                    payment_status: statusSel.value
+                                });
+                                window.PortalTopCustomersFilter?.refresh?.();
+                                if (res.detail && typeof options.onDetailUpdated === 'function') {
+                                    options.onDetailUpdated(res.detail, res.message || '');
+                                }
+                            } catch (err) {
+                                saveBtn.disabled = false;
+                                statusBanner.textContent = err.message || 'Kunne ikke lagre endringene.';
+                                statusBanner.hidden = false;
+                            }
+                        });
+                        li.style.flexWrap = 'wrap';
+                        li.append(form);
+                    });
+
+                    const delBtn = node('button', 'Slett', 'pc-history-toggle-btn');
+                    delBtn.type = 'button';
+                    delBtn.style.color = '#b02a37';
+                    delBtn.addEventListener('click', async () => {
+                        if (!window.confirm(`Slette den ventende transaksjonen «${entry.item_name}» (${formatNok(entry.amount)})?`)) return;
+                        delBtn.disabled = true;
+                        statusBanner.hidden = true;
+                        try {
+                            const res = await apiPost({
+                                action: 'delete_pending_transaction',
+                                customer_id: customerId,
+                                ledger_id: entry.id
+                            });
+                            window.PortalTopCustomersFilter?.refresh?.();
+                            if (res.detail && typeof options.onDetailUpdated === 'function') {
+                                options.onDetailUpdated(res.detail, res.message || '');
+                            }
+                        } catch (err) {
+                            delBtn.disabled = false;
+                            statusBanner.textContent = err.message || 'Kunne ikke slette transaksjonen.';
+                            statusBanner.hidden = false;
+                        }
+                    });
+                    actionsWrap.append(editBtn, delBtn);
+                }
+
+                if (canToggleDuplicate && entry.id && customerId) {
+                    const dupBtn = node(
+                        'button',
+                        entry.is_duplicate ? 'Fjern duplikatmerke' : 'Merk som duplikat',
+                        'pc-history-toggle-btn'
+                    );
+                    dupBtn.type = 'button';
+                    dupBtn.dataset.pcToggleDuplicate = entry.id;
+                    dupBtn.addEventListener('click', async () => {
+                        dupBtn.disabled = true;
+                        statusBanner.hidden = true;
+                        try {
+                            const res = await apiPost({
+                                action: 'toggle_duplicate_transaction',
+                                customer_id: customerId,
+                                ledger_id: entry.id,
+                                is_duplicate: !entry.is_duplicate
+                            });
+                            window.PortalTopCustomersFilter?.refresh?.();
+                            if (res.detail && typeof options.onDetailUpdated === 'function') {
+                                options.onDetailUpdated(res.detail, res.message || '');
+                            }
+                        } catch (err) {
+                            dupBtn.disabled = false;
+                            statusBanner.textContent = err.message || 'Kunne ikke oppdatere duplikatstatus.';
+                            statusBanner.hidden = false;
+                        }
+                    });
+                    actionsWrap.append(dupBtn);
+                }
 
                 if (canToggleTest && entry.id && customerId) {
                     const toggleBtn = node(
@@ -444,7 +683,11 @@
                             statusBanner.hidden = false;
                         }
                     });
-                    right.append(toggleBtn);
+                    actionsWrap.append(toggleBtn);
+                }
+
+                if (actionsWrap.childElementCount > 0) {
+                    right.append(actionsWrap);
                 }
 
                 li.append(left, right);
@@ -452,11 +695,14 @@
             }
         };
 
-        if (uniqueModules.length > 1 || pendingEntries.length > 0 || testEntries.length > 0) {
+        if (uniqueModules.length > 1 || pendingEntries.length > 0 || testEntries.length > 0 || duplicateEntries.length > 0) {
             const bar = node('div', undefined, 'pc-filter-bar');
             const pills = [{ key: 'all', label: `Alle (${history.length})` }];
             if (pendingEntries.length > 0) {
                 pills.push({ key: '__pending__', label: `Trenger tilsyn (${pendingEntries.length})` });
+            }
+            if (duplicateEntries.length > 0) {
+                pills.push({ key: '__dup__', label: `Duplikater (${duplicateEntries.length})` });
             }
             if (testEntries.length > 0) {
                 pills.push({ key: '__test__', label: `Test (${testEntries.length})` });

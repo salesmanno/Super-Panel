@@ -219,7 +219,7 @@ function portalCustomersPaidLedgerPredicate(string $alias = 'l', bool $excludeTe
     $testSql = $excludeTest ? " AND COALESCE({$alias}.is_test, 0) = 0" : '';
     return "({$alias}.transaction_type IS NULL OR LOWER({$alias}.transaction_type) = 'income')"
         . " AND LOWER(COALESCE({$alias}.payment_status, '')) IN ('completed', 'paid')"
-        . " AND LOWER(COALESCE({$alias}.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')"
+        . " AND LOWER(COALESCE({$alias}.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive', 'duplicate')"
         . $testSql
         . " AND COALESCE({$alias}.selling_price, 0) > 0";
 }
@@ -296,6 +296,9 @@ function portalCustomersFormatDisplayName(array $row): string {
 function portalCustomersPaymentStatusLabel(?string $paymentStatus, ?string $ledgerStatus = null): array {
     $ps = strtolower(trim((string)$paymentStatus));
     $st = strtolower(trim((string)$ledgerStatus));
+    if ($st === 'duplicate') {
+        return ['label' => 'Duplikat (utelatt)', 'tone' => 'muted'];
+    }
     if (in_array($st, ['refunded'], true) || $ps === 'refunded') {
         return ['label' => 'Refundert', 'tone' => 'muted'];
     }
@@ -500,7 +503,7 @@ function portalCustomersTop(PDO $db, string $companyId, array $moduleKeys, ?int 
               AND l.customer_id IN ({$cMarks})
               AND (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
               AND LOWER(COALESCE(l.payment_status, '')) IN ('pending', 'unpaid', 'initiated', 'declined', 'failed')
-              AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')
+              AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive', 'duplicate')
               {$notTestSql}
               {$scopeSql}
             GROUP BY l.customer_id
@@ -624,7 +627,7 @@ function portalCustomersOverview(
                 MAX(CASE WHEN {$paidSql} THEN COALESCE(l.transaction_date, l.created_at) END) AS last_active_at,
                 SUM(CASE WHEN (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
                               AND LOWER(COALESCE(l.payment_status, '')) IN ('pending', 'declined', 'failed')
-                              AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive')
+                              AND LOWER(COALESCE(l.status, 'active')) NOT IN ('cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive', 'duplicate')
                               {$notTestSql}
                          THEN 1 ELSE 0 END) AS pending_count
             FROM unified_ledger l
@@ -960,6 +963,26 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
         $ledgerRows = $lStmt->fetchAll(PDO::FETCH_ASSOC);
 
         $moduleBuckets = [];
+        // Pre-scan active non-test rows to detect suspected duplicates within this customer's history
+        $orderCounts = [];
+        $dayKeyCounts = [];
+        foreach ($ledgerRows as $r0) {
+            $st0 = strtolower(trim((string)($r0['status'] ?? 'active')));
+            if (!empty($r0['is_test']) || in_array($st0, ['cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive', 'duplicate'], true)) {
+                continue;
+            }
+            $oid0 = trim((string)($r0['order_id'] ?? ''));
+            if ($oid0 !== '') {
+                $orderCounts[$oid0] = ($orderCounts[$oid0] ?? 0) + 1;
+            }
+            $p0 = round((float)($r0['selling_price'] ?? 0), 2);
+            $d0 = substr((string)($r0['event_date'] ?? ''), 0, 10);
+            if ($p0 > 0 && $d0 !== '') {
+                $dk0 = portalCustomersNormalizeModuleKey((string)($r0['module_source'] ?? '')) . '|' . number_format($p0, 2, '.', '') . '|' . $d0;
+                $dayKeyCounts[$dk0] = ($dayKeyCounts[$dk0] ?? 0) + 1;
+            }
+        }
+
         foreach ($ledgerRows as $row) {
             $rawModule = (string)($row['module_source'] ?? '');
             $normModule = portalCustomersNormalizeModuleKey($rawModule);
@@ -968,12 +991,25 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
             $ps = strtolower(trim((string)($row['payment_status'] ?? '')));
             $st = strtolower(trim((string)($row['status'] ?? 'active')));
             $isTest = !empty($row['is_test']);
+            $isDuplicate = ($st === 'duplicate');
+            $isInactive = in_array($st, ['cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive', 'duplicate'], true);
             $isPaid = !$isTest
+                && !$isInactive
                 && in_array($ps, ['completed', 'paid'], true)
-                && !in_array($st, ['cancelled', 'canceled', 'refunded', 'void', 'deleted', 'inactive'], true)
                 && $price > 0;
+            $isPending = !$isTest
+                && !$isInactive
+                && in_array($ps, ['pending', 'unpaid', 'initiated', 'draft'], true);
 
-            $orderKey = trim((string)($row['order_id'] ?? '')) !== '' ? (string)$row['order_id'] : (string)$row['id'];
+            $oid = trim((string)($row['order_id'] ?? ''));
+            $dayStr = substr((string)($row['event_date'] ?? ''), 0, 10);
+            $dayKey = $normModule . '|' . number_format(round($price, 2), 2, '.', '') . '|' . $dayStr;
+            $suspectedDup = !$isTest && !$isInactive && (
+                ($oid !== '' && ($orderCounts[$oid] ?? 0) > 1)
+                || ($price > 0 && $dayStr !== '' && ($dayKeyCounts[$dayKey] ?? 0) > 1)
+            );
+
+            $orderKey = $oid !== '' ? $oid : (string)$row['id'];
             if ($isPaid) {
                 $totalLtv += $price;
                 $paidOrdersSet[$orderKey] = true;
@@ -995,16 +1031,24 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
             $statusInfo = portalCustomersPaymentStatusLabel($row['payment_status'] ?? null, $row['status'] ?? null);
             $history[] = [
                 'id' => (string)$row['id'],
+                'order_id' => $oid ?: null,
                 'module' => $normModule,
                 'module_label' => $moduleLabel,
                 'item_name' => (string)($row['item_name'] ?? 'Kjøp'),
                 'quantity' => max(1, (int)($row['quantity'] ?? 1)),
                 'amount' => (int)round($price),
+                'selling_price' => round($price, 2),
                 'payment_method' => $row['payment_method'] ?: null,
+                'payment_status' => $ps,
+                'ledger_status' => $st,
                 'payment_status_label' => $statusInfo['label'],
                 'payment_status_tone' => $statusInfo['tone'],
                 'is_paid' => $isPaid,
+                'is_pending' => $isPending,
                 'is_test' => $isTest,
+                'is_duplicate' => $isDuplicate,
+                'suspected_duplicate' => $suspectedDup,
+                'can_edit_pending' => $isPending,
                 'date_label' => portalCustomersFormatNorwegianDateTime($row['event_date'] ?? null),
             ];
         }
@@ -1087,6 +1131,8 @@ function portalCustomerDetail(PDO $db, string $companyId, string $customerId, ar
             'can_see_email' => $canSeeEmail,
             'has_ledger_access' => !$blockedLedger,
             'can_toggle_test' => !$blockedLedger && $hasIsTest,
+            'can_toggle_duplicate' => !$blockedLedger,
+            'can_manage_pending' => !$blockedLedger,
         ],
     ];
 }
@@ -1171,6 +1217,363 @@ function portalCustomerToggleTestTransaction(
         'ledger_id' => $ledgerId,
         'is_test' => $isTest,
         'detail' => $detail,
+    ];
+}
+
+/**
+ * Mark or unmark a unified_ledger transaction as a duplicate (status = 'duplicate' vs 'active').
+ * Marked duplicates are excluded from both Economy reporting and LTV calculations.
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomerToggleDuplicateTransaction(
+    PDO $db,
+    string $companyId,
+    string $customerId,
+    string $ledgerId,
+    bool $isDuplicate,
+    array $moduleKeys,
+    ?int $nowTs = null
+): array {
+    $customerId = trim($customerId);
+    $ledgerId = trim($ledgerId);
+    if ($customerId === '' || strlen($customerId) > 100 || $ledgerId === '' || strlen($ledgerId) > 100) {
+        throw new InvalidArgumentException('Ugyldig transaksjon eller kunde.');
+    }
+
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blockedLedger] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if ($blockedLedger) {
+        throw new DomainException('Du har ikke tilgang til å endre transaksjoner.');
+    }
+
+    $findStmt = $db->prepare("
+        SELECT l.id, l.item_name, l.module_source, COALESCE(l.status, 'active') AS status
+        FROM unified_ledger l
+        WHERE l.id = ?
+          AND l.company_id = ?
+          AND l.customer_id = ?
+          {$scopeSql}
+        LIMIT 1
+    ");
+    $findStmt->execute(array_merge([$ledgerId, $companyId, $customerId], $scopeParams));
+    $row = $findStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        throw new OutOfBoundsException('Transaksjonen ble ikke funnet for valgt kunde.');
+    }
+
+    $prevStatus = strtolower(trim((string)($row['status'] ?? 'active')));
+    $nextStatus = $isDuplicate ? 'duplicate' : 'active';
+    if ($nextStatus !== $prevStatus) {
+        $updStmt = $db->prepare("
+            UPDATE unified_ledger
+            SET status = ?
+            WHERE id = ? AND company_id = ? AND customer_id = ?
+        ");
+        $updStmt->execute([$nextStatus, $ledgerId, $companyId, $customerId]);
+
+        try {
+            require_once __DIR__ . '/tenant_audit.php';
+            tenantAuditChange(
+                $db,
+                $companyId,
+                (string)($row['module_source'] ?: 'economy'),
+                'update',
+                'unified_ledger',
+                $ledgerId,
+                (string)($row['item_name'] ?? 'Transaksjon'),
+                ['status' => $prevStatus],
+                ['status' => $nextStatus]
+            );
+        } catch (Throwable $ignored) {
+        }
+    }
+
+    $detail = portalCustomerDetail($db, $companyId, $customerId, $moduleKeys, $nowTs);
+    return [
+        'message' => $isDuplicate
+            ? 'Transaksjonen er merket som duplikat og utelatt fra økonomi og LTV.'
+            : 'Duplikatmerket er fjernet fra transaksjonen.',
+        'ledger_id' => $ledgerId,
+        'is_duplicate' => $isDuplicate,
+        'detail' => $detail,
+    ];
+}
+
+/**
+ * Edit a pending/unpaid unified_ledger transaction from LTV.
+ * Already paid/completed transactions cannot be edited here.
+ *
+ * @param string[] $moduleKeys
+ * @param array<string, mixed> $changes
+ */
+function portalCustomerEditPendingTransaction(
+    PDO $db,
+    string $companyId,
+    string $customerId,
+    string $ledgerId,
+    array $changes,
+    array $moduleKeys,
+    ?int $nowTs = null
+): array {
+    $customerId = trim($customerId);
+    $ledgerId = trim($ledgerId);
+    if ($customerId === '' || strlen($customerId) > 100 || $ledgerId === '' || strlen($ledgerId) > 100) {
+        throw new InvalidArgumentException('Ugyldig transaksjon eller kunde.');
+    }
+
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blockedLedger] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if ($blockedLedger) {
+        throw new DomainException('Du har ikke tilgang til å redigere transaksjoner.');
+    }
+
+    $findStmt = $db->prepare("
+        SELECT l.id, l.item_name, l.selling_price, l.payment_method, l.payment_status, l.status, l.module_source
+        FROM unified_ledger l
+        WHERE l.id = ? AND l.company_id = ? AND l.customer_id = ?
+          {$scopeSql}
+        LIMIT 1
+    ");
+    $findStmt->execute(array_merge([$ledgerId, $companyId, $customerId], $scopeParams));
+    $row = $findStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        throw new OutOfBoundsException('Transaksjonen ble ikke funnet for valgt kunde.');
+    }
+
+    $curPs = strtolower(trim((string)($row['payment_status'] ?? '')));
+    $curSt = strtolower(trim((string)($row['status'] ?? 'active')));
+    if (!in_array($curPs, ['pending', 'unpaid', 'initiated', 'draft'], true) || $curSt !== 'active') {
+        throw new DomainException('Bare ventende transaksjoner kan redigeres her.');
+    }
+
+    $itemName = trim((string)($changes['item_name'] ?? $row['item_name']));
+    if ($itemName === '' || mb_strlen($itemName, 'UTF-8') > 255) {
+        throw new InvalidArgumentException('Beskrivelse må være mellom 1 og 255 tegn.');
+    }
+
+    $priceRaw = $changes['selling_price'] ?? $row['selling_price'];
+    if (!is_numeric($priceRaw) || (float)$priceRaw < 0) {
+        throw new InvalidArgumentException('Beløp må være et gyldig tall (0 eller høyere).');
+    }
+    $price = round((float)$priceRaw, 2);
+
+    $paymentMethod = trim((string)($changes['payment_method'] ?? ($row['payment_method'] ?? '')));
+    if (mb_strlen($paymentMethod, 'UTF-8') > 50) {
+        throw new InvalidArgumentException('Ugyldig betalingsmetode.');
+    }
+
+    $nextPs = strtolower(trim((string)($changes['payment_status'] ?? $curPs)));
+    if (!in_array($nextPs, ['pending', 'completed', 'declined'], true)) {
+        throw new InvalidArgumentException('Ugyldig betalingsstatus.');
+    }
+
+    $upd = $db->prepare("
+        UPDATE unified_ledger
+        SET item_name = ?, selling_price = ?, payment_method = ?, payment_status = ?
+        WHERE id = ? AND company_id = ? AND customer_id = ?
+    ");
+    $upd->execute([$itemName, $price, $paymentMethod !== '' ? $paymentMethod : null, $nextPs, $ledgerId, $companyId, $customerId]);
+
+    try {
+        require_once __DIR__ . '/tenant_audit.php';
+        tenantAuditChange(
+            $db,
+            $companyId,
+            (string)($row['module_source'] ?: 'economy'),
+            'update',
+            'unified_ledger',
+            $ledgerId,
+            $itemName,
+            [
+                'item_name' => $row['item_name'],
+                'selling_price' => (float)$row['selling_price'],
+                'payment_method' => $row['payment_method'],
+                'payment_status' => $curPs,
+            ],
+            [
+                'item_name' => $itemName,
+                'selling_price' => $price,
+                'payment_method' => $paymentMethod !== '' ? $paymentMethod : null,
+                'payment_status' => $nextPs,
+            ]
+        );
+    } catch (Throwable $ignored) {
+    }
+
+    $detail = portalCustomerDetail($db, $companyId, $customerId, $moduleKeys, $nowTs);
+    return [
+        'message' => 'Ventende transaksjon er oppdatert.',
+        'ledger_id' => $ledgerId,
+        'detail' => $detail,
+    ];
+}
+
+/**
+ * Delete a pending/unpaid unified_ledger transaction from LTV.
+ * Already paid/completed transactions cannot be deleted.
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomerDeletePendingTransaction(
+    PDO $db,
+    string $companyId,
+    string $customerId,
+    string $ledgerId,
+    array $moduleKeys,
+    ?int $nowTs = null
+): array {
+    $customerId = trim($customerId);
+    $ledgerId = trim($ledgerId);
+    if ($customerId === '' || strlen($customerId) > 100 || $ledgerId === '' || strlen($ledgerId) > 100) {
+        throw new InvalidArgumentException('Ugyldig transaksjon eller kunde.');
+    }
+
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blockedLedger] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if ($blockedLedger) {
+        throw new DomainException('Du har ikke tilgang til å slette transaksjoner.');
+    }
+
+    $findStmt = $db->prepare("
+        SELECT l.id, l.item_name, l.selling_price, l.payment_status, l.status, l.module_source
+        FROM unified_ledger l
+        WHERE l.id = ? AND l.company_id = ? AND l.customer_id = ?
+          {$scopeSql}
+        LIMIT 1
+    ");
+    $findStmt->execute(array_merge([$ledgerId, $companyId, $customerId], $scopeParams));
+    $row = $findStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        throw new OutOfBoundsException('Transaksjonen ble ikke funnet for valgt kunde.');
+    }
+
+    $curPs = strtolower(trim((string)($row['payment_status'] ?? '')));
+    $curSt = strtolower(trim((string)($row['status'] ?? 'active')));
+    if (!in_array($curPs, ['pending', 'unpaid', 'initiated', 'draft'], true) || $curSt !== 'active') {
+        throw new DomainException('Bare ventende transaksjoner kan slettes her.');
+    }
+
+    $del = $db->prepare("DELETE FROM unified_ledger WHERE id = ? AND company_id = ? AND customer_id = ?");
+    $del->execute([$ledgerId, $companyId, $customerId]);
+
+    try {
+        require_once __DIR__ . '/tenant_audit.php';
+        tenantAuditChange(
+            $db,
+            $companyId,
+            (string)($row['module_source'] ?: 'economy'),
+            'delete',
+            'unified_ledger',
+            $ledgerId,
+            (string)($row['item_name'] ?? 'Ventende transaksjon'),
+            ['selling_price' => (float)$row['selling_price'], 'payment_status' => $curPs, 'status' => $curSt],
+            null
+        );
+    } catch (Throwable $ignored) {
+    }
+
+    $detail = portalCustomerDetail($db, $companyId, $customerId, $moduleKeys, $nowTs);
+    return [
+        'message' => 'Ventende transaksjon er slettet.',
+        'ledger_id' => $ledgerId,
+        'detail' => $detail,
+    ];
+}
+
+/**
+ * Find suspected duplicate active transactions across the company's allowed modules
+ * so admins can review and mark them as duplicates right from LTV.
+ *
+ * @param string[] $moduleKeys
+ */
+function portalCustomersFindDuplicates(PDO $db, string $companyId, array $moduleKeys): array {
+    $allowedSources = portalCustomersAllowedLedgerSources($moduleKeys);
+    [$scopeSql, $scopeParams, $blockedLedger] = portalCustomersLedgerScopeClause($allowedSources, 'l');
+    if ($blockedLedger) {
+        return ['groups' => [], 'total_extra_rows' => 0, 'total_extra_amount' => 0];
+    }
+
+    $hasIsTest = portalCustomersLedgerHasIsTest($db);
+    $notTestSql = $hasIsTest ? " AND COALESCE(l.is_test, 0) = 0" : '';
+    $emailSql = tenantCustomerContactSql('c', 'email');
+
+    $stmt = $db->prepare("
+        SELECT
+            l.id, l.customer_id, l.order_id, l.module_source, l.item_name,
+            l.selling_price, l.payment_method, l.payment_status, l.status,
+            COALESCE(l.transaction_date, l.created_at) AS event_date,
+            l.created_at,
+            c.first_name, c.last_name, c.company_name, {$emailSql} AS email
+        FROM unified_ledger l
+        INNER JOIN tenant_customers c ON c.id = l.customer_id AND c.company_id = l.company_id
+        WHERE l.company_id = ?
+          AND l.customer_id IS NOT NULL AND l.customer_id <> ''
+          AND (l.transaction_type IS NULL OR LOWER(l.transaction_type) = 'income')
+          AND LOWER(COALESCE(l.status, 'active')) = 'active'
+          AND COALESCE(l.selling_price, 0) > 0
+          {$notTestSql}
+          {$scopeSql}
+        ORDER BY COALESCE(l.transaction_date, l.created_at) ASC, l.created_at ASC, l.id ASC
+    ");
+    $stmt->execute(array_merge([$companyId], $scopeParams));
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $buckets = [];
+    foreach ($rows as $r) {
+        $cid = (string)$r['customer_id'];
+        $mod = portalCustomersNormalizeModuleKey((string)($r['module_source'] ?? ''));
+        $amt = number_format(round((float)$r['selling_price'], 2), 2, '.', '');
+        $day = substr((string)($r['event_date'] ?? ''), 0, 10);
+        $key = "{$cid}|{$mod}|{$amt}|{$day}";
+        $buckets[$key][] = $r;
+    }
+
+    $groups = [];
+    $extraRows = 0;
+    $extraAmount = 0.0;
+    foreach ($buckets as $key => $list) {
+        if (count($list) < 2) {
+            continue;
+        }
+        $first = $list[0];
+        $amt = round((float)$first['selling_price'], 2);
+        $extraRows += count($list) - 1;
+        $extraAmount += (count($list) - 1) * $amt;
+        $entries = [];
+        foreach ($list as $idx => $r) {
+            $statusInfo = portalCustomersPaymentStatusLabel($r['payment_status'] ?? null, $r['status'] ?? null);
+            $oid = (string)($r['order_id'] ?? '');
+            $entries[] = [
+                'id' => (string)$r['id'],
+                'order_id' => $oid ?: null,
+                'item_name' => (string)($r['item_name'] ?? 'Kjøp'),
+                'amount' => (int)round((float)$r['selling_price']),
+                'payment_method' => $r['payment_method'] ?: null,
+                'payment_status_label' => $statusInfo['label'],
+                'date_label' => portalCustomersFormatNorwegianDateTime($r['event_date'] ?? null),
+                'created_label' => portalCustomersFormatNorwegianDateTime($r['created_at'] ?? null),
+                'recommended_duplicate' => $idx > 0 || str_starts_with($oid, 'MMR-'),
+            ];
+        }
+        $groups[] = [
+            'customer_id' => (string)$first['customer_id'],
+            'customer_name' => portalCustomersFormatDisplayName($first),
+            'module' => portalCustomersNormalizeModuleKey((string)($first['module_source'] ?? '')),
+            'module_label' => portalCustomersModuleLabel((string)($first['module_source'] ?? '')),
+            'date' => portalCustomersFormatNorwegianDateTime(substr((string)($first['event_date'] ?? ''), 0, 10)),
+            'amount' => (int)round($amt),
+            'count' => count($list),
+            'entries' => $entries,
+        ];
+    }
+
+    usort($groups, static fn(array $a, array $b): int => ($b['amount'] * $b['count']) <=> ($a['amount'] * $a['count']));
+    return [
+        'groups' => array_slice($groups, 0, 80),
+        'total_groups' => count($groups),
+        'total_extra_rows' => $extraRows,
+        'total_extra_amount' => (int)round($extraAmount),
     ];
 }
 
