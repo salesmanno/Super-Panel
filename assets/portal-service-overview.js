@@ -336,10 +336,10 @@
                 </section>
                 <section class="pso-card">
                     <div class="pso-card-head">
-                        <h3 class="pso-card-title">Kalender-heatmap · gjennomførte fornyelser</h3>
-                        <span class="pso-card-note">Siste 12 måneder · 4 uker per måned</span>
+                        <h3 class="pso-card-title">Kalender-heatmap · kommende fornyelser</h3>
+                        <span class="pso-card-note">Alle ${esc(t.active_members)} aktive medlemmer · 4 uker per måned</span>
                     </div>
-                    ${renderCalendarHeatmap(t.renewal_heatmap, t.heatmap_start, t.heatmap_end, 'Ingen fullførte fornyelser registrert siste 12 måneder.', 'fornyelser')}
+                    ${renderCalendarHeatmap(overview.upcoming?.upcoming_heatmap, overview.upcoming?.heatmap_start, overview.upcoming?.heatmap_end, 'Ingen aktive medlemmer med registrert utløpsdato.', 'kommende fornyelser')}
                 </section>`;
         }
 
