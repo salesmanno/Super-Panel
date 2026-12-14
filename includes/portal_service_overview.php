@@ -399,7 +399,8 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
     }
 
     // Completed renewals for this plan
-    $q = $db->prepare("SELECT mmr.id, mmr.membership_member_id, mmr.completed_at, mmr.created_at, mmr.status, mmr.amount
+    $q = $db->prepare("SELECT mmr.id, mmr.membership_member_id, mmr.completed_at, mmr.created_at, mmr.expires_at, mmr.status, mmr.amount,
+            mm.status AS member_status, mm.cancellation_active
         FROM membership_members_renew mmr
         INNER JOIN membership_members mm ON mm.id = mmr.membership_member_id AND mm.company_id = mmr.company_id
         WHERE mmr.company_id = ? AND mmr.membership_plan_id = ?");
@@ -411,13 +412,11 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
     $renewalHeatmap = [];
     $latestRenewalAt = null;
     $pendingRenewals = 0;
+    $nowTs = (new DateTimeImmutable('now', new DateTimeZone('Europe/Oslo')))->format('Y-m-d H:i:s');
 
+    // First pass: collect completed renewals
     foreach ($renewals as $r) {
         $st = strtolower(trim((string)($r['status'] ?? '')));
-        if (in_array($st, ['pending', 'payment_pending'], true)) {
-            $pendingRenewals++;
-            continue;
-        }
         if ($st !== 'completed') continue;
 
         $totalRenewals++;
@@ -430,6 +429,17 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
         if ($day !== '' && $day >= $dHeatmapStart && $day <= $today) {
             $renewalHeatmap[$day] = ($renewalHeatmap[$day] ?? 0) + 1;
         }
+    }
+
+    // Second pass: count only live, non-expired pending renewals for non-cancelled members without a completed renewal
+    foreach ($renewals as $r) {
+        $st = strtolower(trim((string)($r['status'] ?? '')));
+        if (!in_array($st, ['pending', 'payment_pending'], true)) continue;
+        if (!empty($r['cancellation_active']) || strtolower(trim((string)($r['member_status'] ?? ''))) === 'cancelled') continue;
+        if (isset($uniqueRenewed[(string)$r['membership_member_id']])) continue;
+        $expAt = trim((string)($r['expires_at'] ?? ''));
+        if ($expAt !== '' && $expAt < $nowTs) continue;
+        $pendingRenewals++;
     }
 
     ksort($renewalHeatmap);

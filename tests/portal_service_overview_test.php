@@ -26,7 +26,7 @@ CREATE TABLE rental_objects (id TEXT, company_id TEXT, object_name TEXT, categor
 CREATE TABLE rental_schedule (id TEXT, company_id TEXT, rental_object_id TEXT, start_date TEXT, end_date TEXT, status TEXT, approved INT, payment_status TEXT, rental_fee REAL, customer_name TEXT, customer_email TEXT, created_at TEXT);
 CREATE TABLE membership_plans (id TEXT, company_id TEXT, name TEXT, price REAL, billing_cycle INT, is_active INT);
 CREATE TABLE membership_members (id TEXT, company_id TEXT, membership_plan_id TEXT, customer_id TEXT, join_date TEXT, expiration_date TEXT, status TEXT, payment_status TEXT, cancellation_active INT, created_at TEXT);
-CREATE TABLE membership_members_renew (id TEXT, company_id TEXT, membership_member_id TEXT, membership_plan_id TEXT, order_id TEXT, payment_method TEXT, status TEXT, amount REAL, completed_at TEXT, created_at TEXT);
+CREATE TABLE membership_members_renew (id TEXT, company_id TEXT, membership_member_id TEXT, membership_plan_id TEXT, order_id TEXT, payment_method TEXT, status TEXT, amount REAL, completed_at TEXT, expires_at TEXT, created_at TEXT);
 CREATE TABLE sales_products (id TEXT, company_id TEXT, name TEXT, selling_price REAL, stock_quantity INT, visibility TEXT);
 CREATE TABLE sales_orders (id TEXT, company_id TEXT, status TEXT, created_at TEXT);
 CREATE TABLE sales_orders_items (id TEXT, order_id TEXT, product_id TEXT, quantity INT, line_total REAL);
@@ -86,10 +86,11 @@ $db->exec("INSERT INTO membership_members VALUES
     ('m5','c1','p1','cust5','2026-05-01','2027-05-01','cancelled','paid',1,'2026-05-01 09:00:00')
 ");
 $db->exec("INSERT INTO membership_members_renew VALUES
-    ('rn1','c1','m1','p1','ORD-1','vipps','completed',500,'2026-11-15 12:00:00','2026-11-15 11:00:00'),
-    ('rn2','c1','m1','p1','ORD-2','vipps','completed',500,'2026-12-10 12:00:00','2026-12-10 11:00:00'),
-    ('rn3','c1','m2','p1','ORD-3','vipps','completed',500,'2026-12-10 14:00:00','2026-12-10 13:00:00'),
-    ('rn4','c1','m3','p1','ORD-4','vipps','pending',500,NULL,'2026-12-12 10:00:00')
+    ('rn1','c1','m1','p1','ORD-1','vipps','completed',500,'2026-11-15 12:00:00',NULL,'2026-11-15 11:00:00'),
+    ('rn2','c1','m1','p1','ORD-2','vipps','completed',500,'2026-12-10 12:00:00',NULL,'2026-12-10 11:00:00'),
+    ('rn3','c1','m2','p1','ORD-3','vipps','completed',500,'2026-12-10 14:00:00',NULL,'2026-12-10 13:00:00'),
+    ('rn4','c1','m3','p1','ORD-4','vipps','pending',500,NULL,'2026-12-31 23:59:59','2026-12-12 10:00:00'),
+    ('rn5','c1','m3','p1','ORD-5','vipps','payment_pending',500,NULL,'2026-03-03 10:00:00','2026-03-03 08:00:00')
 ");
 
 $mem = portalOverviewMembership($db, 'c1', 'p1', $today);

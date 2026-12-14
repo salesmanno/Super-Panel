@@ -138,7 +138,7 @@ function tenantNoticePendingRows(PDO $db, string $company, array $service, array
             'event_registration' => "r.approval_status = 'pending'",
             'service_booking' => "r.status IN ('pending','waiting') AND COALESCE(s.price, 0) <= 0",
             'membership' => "r.status = 'pending' AND (r.cancellation_active IS NULL OR r.cancellation_active = 0)",
-            'membership_renewal' => "r.status IN ('pending', 'payment_pending')",
+            'membership_renewal' => "r.status IN ('pending', 'payment_pending') AND (r.expires_at IS NULL OR r.expires_at >= NOW()) AND (mm.cancellation_active IS NULL OR mm.cancellation_active = 0) AND LOWER(COALESCE(mm.status, '')) <> 'cancelled' AND NOT EXISTS (SELECT 1 FROM membership_members_renew r2 WHERE r2.company_id = r.company_id AND r2.membership_member_id = r.membership_member_id AND r2.membership_plan_id = r.membership_plan_id AND r2.status = 'completed')",
             default => '0=1',
         };
         $parts[] = "SELECT '$module' AS module_key, '$kind' AS source_type, r.id AS resource_id,
