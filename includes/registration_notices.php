@@ -120,7 +120,76 @@ function tenantNoticeVerify(string $token, string $company): array {
     return $p;
 }
 
-function tenantNoticeDetails(PDO $db, string $company, array $service, int $offset=0, ?string $snapshot=null): array {
+/** Fetch actionable pending mottak items for one service, even if already acknowledged earlier. */
+function tenantNoticePendingRows(PDO $db, string $company, array $service, array $seenKeys): array {
+    $modules = tenantNotificationModules($db, $company);
+    $mod = $service['module'] === 'reservations' ? 'reservation' : $service['module'];
+    if (!in_array($mod, $modules, true)) return [];
+
+    $parts = [];
+    $params = [];
+    foreach (tenantNoticeSources() as $kind => $spec) {
+        if (!in_array($kind, ['rental_request', 'event_registration', 'service_booking'], true)) continue;
+        [$module, $from, $serviceId, $title, $status, $payment, $customer, $guest, $amount, $quantity, $extra] = $spec;
+        if ($module !== $mod) continue;
+        $companyExpr = 'r.company_id';
+        $pendingCond = match ($kind) {
+            'rental_request' => "r.status = 'pending' AND (r.approved = 0 OR r.approved IS NULL)",
+            'event_registration' => "r.approval_status = 'pending'",
+            'service_booking' => "r.status IN ('pending','waiting') AND COALESCE(s.price, 0) <= 0",
+            default => '0=1',
+        };
+        $parts[] = "SELECT '$module' AS module_key, '$kind' AS source_type, r.id AS resource_id,
+            $serviceId AS service_id, $title AS title, $status AS status, $payment AS payment_status,
+            $customer AS customer_id, $guest AS guest_name, $amount AS amount, $quantity AS quantity,
+            r.created_at AS created_at, $companyExpr AS company_id
+            FROM $from
+            WHERE $companyExpr = ? AND $serviceId = ? AND ($pendingCond)"
+            . ($extra !== "''" ? " AND ($extra)" : '');
+        $params[] = $company;
+        $params[] = $service['id'];
+    }
+    if (!$parts) return [];
+
+    require_once __DIR__ . '/tenant_customer_contacts.php';
+    $email = tenantCustomerContactSql('c', 'email');
+    $phone = tenantCustomerContactSql('c', 'phone');
+    $sql = implode(' UNION ALL ', $parts);
+    $q = $db->prepare("SELECT n.*, c.first_name, c.last_name, $email AS email, $phone AS phone
+        FROM ($sql) n LEFT JOIN tenant_customers c ON c.id = n.customer_id AND c.company_id = n.company_id
+        ORDER BY n.created_at DESC, n.source_type, n.resource_id LIMIT 100");
+    $q->execute($params);
+    $raw = $q->fetchAll(PDO::FETCH_ASSOC);
+    if (!$raw) return [];
+
+    $filtered = [];
+    foreach ($raw as $r) {
+        $k = $r['source_type'] . ':' . $r['resource_id'];
+        if (isset($seenKeys[$k])) continue;
+        $filtered[] = $r;
+    }
+    if (!$filtered) return [];
+
+    require_once __DIR__ . '/registration_notice_details.php';
+    $rows = tenantNoticeEnrichDetails($db, $company, $filtered);
+    foreach ($rows as &$r) {
+        $paid = in_array(strtolower((string)$r['payment_status']), ['paid', 'completed', 'betalt'], true);
+        $pending = in_array($r['status'], ['pending', 'waiting'], true);
+        $r['can_decide'] = !$paid && $pending && (in_array($r['source_type'], ['event_registration', 'rental_request'], true)
+            || ($r['source_type'] === 'service_booking' && (float)$r['amount'] <= 0));
+        $r['customer_name'] = $r['customer_name'] ?? (trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: ($r['guest_name'] ?: 'Kunde'));
+        $r['is_unread'] = false;
+        $r['is_pending'] = true;
+        $r['receipt'] = tenantNoticeSign(['admin' => (string)$_SESSION['tenant_admin_id'], 'company' => $company,
+            'module' => $mod, 'service' => $service['id'], 'expires' => time() + 3600,
+            'rows' => [[$r['source_type'], $r['resource_id'], $r['_notice_created_at']]]]);
+        unset($r['company_id'], $r['customer_id'], $r['guest_name'], $r['first_name'], $r['last_name'], $r['_notice_created_at']);
+    }
+    unset($r);
+    return $rows;
+}
+
+function tenantNoticeDetails(PDO $db, string $company, array $service, int $offset=0, ?string $snapshot=null, bool $includePending=false): array {
     require_once __DIR__.'/tenant_customer_contacts.php';
     if ($snapshot) {
         $p=tenantNoticeVerify($snapshot,$company);
@@ -152,11 +221,26 @@ function tenantNoticeDetails(PDO $db, string $company, array $service, int $offs
     $token=tenantNoticeSign(['admin'=>(string)$_SESSION['tenant_admin_id'],'company'=>$company,
         'module'=>$service['module'],'service'=>$service['id'],'expires'=>time()+3600,
         'rows'=>array_map(static fn($r)=>[$r['source_type'],$r['resource_id'],$r['_notice_created_at']],$rows)]);
-    foreach ($rows as &$row) unset($row['_notice_created_at']);
+    foreach ($rows as &$row) {
+        $row['is_unread'] = true;
+        $row['is_pending'] = in_array($row['status'], ['pending', 'waiting'], true);
+        unset($row['_notice_created_at']);
+    }
     unset($row);
+    $unreadCount = count($rows);
+    if ($includePending && $offset === 0) {
+        $seenKeys = [];
+        foreach ($rows as $row) {
+            $seenKeys[$row['source_type'] . ':' . $row['resource_id']] = true;
+        }
+        $extraPending = tenantNoticePendingRows($db, $company, $service, $seenKeys);
+        if ($extraPending) {
+            $rows = array_merge($rows, $extraPending);
+        }
+    }
     $snapshot??=tenantNoticeSign(['admin'=>(string)$_SESSION['tenant_admin_id'],'company'=>$company,
         'module'=>$service['module'],'service'=>$service['id'],'expires'=>time()+3600,'rows'=>[],'before'=>$before]);
-    return ['rows'=>$rows,'receipt'=>$token,'snapshot'=>$snapshot,'more'=>$more,'next_offset'=>$offset+count($rows)];
+    return ['rows'=>$rows,'unread_count'=>$unreadCount,'receipt'=>$token,'snapshot'=>$snapshot,'more'=>$more,'next_offset'=>$offset+$unreadCount];
 }
 
 function tenantNoticeAcknowledge(PDO $db,string $company,array $tokens): void {

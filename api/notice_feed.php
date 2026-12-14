@@ -32,7 +32,8 @@ try {
         $service=['module'=>$_GET['module'],'id'=>$_GET['service_id']];
     }
     if (isset($_GET['snapshot']) && (!is_string($_GET['snapshot']) || strlen($_GET['snapshot'])>5000)) throw new InvalidArgumentException('Ugyldig liste.');
-    $details=$service?tenantNoticeDetails($db,$company,$service,min(100000,max(0,(int)($_GET['offset']??0))),$_GET['snapshot']??null):null;
+    $includePending = isset($_GET['include_pending']) && $_GET['include_pending'] === '1';
+    $details=$service?tenantNoticeDetails($db,$company,$service,min(100000,max(0,(int)($_GET['offset']??0))),$_GET['snapshot']??null,$includePending):null;
     $otherPolls=$service?[]:array_values(array_filter(tenantPendingNotifications($db,$company),
         static fn($p)=>!in_array($p['action_type'],['new_booking','new_reservation','ticket_purchase','new_member','rental_booking','event_registration'],true)));
     echo json_encode(['success'=>true,'services'=>$service?null:tenantNoticeSummary($db,$company),

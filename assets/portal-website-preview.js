@@ -288,6 +288,10 @@
                 if (!await closeServiceView()) return;
                 serviceView?.cleanup?.();
                 serviceView = null;
+                if (window.PortalServiceOverview?.open) {
+                    await window.PortalServiceOverview.open(item);
+                    return;
+                }
                 if (!allRegistrations) {
                     if (!window.TenantNotifications?.openIfNew) throw new Error('Registreringslisten kunne ikke lastes. Last administrasjonen på nytt.');
                     const opened = await window.TenantNotifications.openIfNew(item.module,item.source_id,{
