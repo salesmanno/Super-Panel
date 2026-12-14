@@ -350,6 +350,8 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
     $win60 = 0;
     $win90 = 0;
     $upcomingHeatmap = [];
+    $maxUpcomingExp = $dPlus365;
+    $activeWithoutExpiry = 0;
 
     foreach ($members as $m) {
         $exp = substr((string)($m['expiration_date'] ?? ''), 0, 10);
@@ -373,8 +375,13 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
 
         if ($exp === '' || $exp >= $today) {
             $activeCount++;
-            if ($exp !== '' && $exp <= $dPlus365) {
+            if ($exp === '') {
+                $activeWithoutExpiry++;
+            } else {
                 $upcomingHeatmap[$exp] = ($upcomingHeatmap[$exp] ?? 0) + 1;
+                if ($exp > $maxUpcomingExp) {
+                    $maxUpcomingExp = $exp;
+                }
             }
             if ($exp !== '' && $exp <= $dPlus90) {
                 if ($exp <= $dPlus30) {
@@ -453,8 +460,10 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
         ],
         'upcoming' => [
             'heatmap_start' => $today,
-            'heatmap_end' => $dPlus365,
+            'heatmap_end' => $maxUpcomingExp,
             'upcoming_heatmap' => (object)$upcomingHeatmap,
+            'active_total' => $activeCount,
+            'active_without_expiry' => $activeWithoutExpiry,
             'windows' => [
                 ['label' => 'Neste 30 dager', 'days' => 30, 'count' => $win30, 'expected_amount' => round($win30 * $planPrice, 2)],
                 ['label' => '31–60 dager', 'days' => 60, 'count' => $win60, 'expected_amount' => round($win60 * $planPrice, 2)],

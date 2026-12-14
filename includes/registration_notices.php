@@ -129,7 +129,7 @@ function tenantNoticePendingRows(PDO $db, string $company, array $service, array
     $parts = [];
     $params = [];
     foreach (tenantNoticeSources() as $kind => $spec) {
-        if (!in_array($kind, ['rental_request', 'event_registration', 'service_booking'], true)) continue;
+        if (!in_array($kind, ['rental_request', 'event_registration', 'service_booking', 'membership', 'membership_renewal'], true)) continue;
         [$module, $from, $serviceId, $title, $status, $payment, $customer, $guest, $amount, $quantity, $extra] = $spec;
         if ($module !== $mod) continue;
         $companyExpr = 'r.company_id';
@@ -137,6 +137,8 @@ function tenantNoticePendingRows(PDO $db, string $company, array $service, array
             'rental_request' => "r.status = 'pending' AND (r.approved = 0 OR r.approved IS NULL)",
             'event_registration' => "r.approval_status = 'pending'",
             'service_booking' => "r.status IN ('pending','waiting') AND COALESCE(s.price, 0) <= 0",
+            'membership' => "r.status = 'pending' AND (r.cancellation_active IS NULL OR r.cancellation_active = 0)",
+            'membership_renewal' => "r.status IN ('pending', 'payment_pending')",
             default => '0=1',
         };
         $parts[] = "SELECT '$module' AS module_key, '$kind' AS source_type, r.id AS resource_id,

@@ -106,14 +106,22 @@
             return `<p class="pso-card-note">${esc(emptyLabel)}</p>`;
         }
 
-        // Build list of months covered by [start..end], each split into 4 week blocks (1-7, 8-14, 15-21, 22-end)
+        // Ensure end covers every key present in counts so no member expiry is ever silently dropped
+        let effectiveEnd = end;
+        for (const iso of Object.keys(counts)) {
+            if (!Number(counts[iso] || 0)) continue;
+            const d = new Date(`${iso}T12:00:00`);
+            if (!Number.isNaN(d.getTime()) && d > effectiveEnd) effectiveEnd = d;
+        }
+
+        // Build list of months covered by [start..effectiveEnd], each split into 4 week blocks (1-7, 8-14, 15-21, 22-end)
         const months = [];
         let cursorY = start.getFullYear();
         let cursorM = start.getMonth();
-        const endY = end.getFullYear();
-        const endM = end.getMonth();
+        const endY = effectiveEnd.getFullYear();
+        const endM = effectiveEnd.getMonth();
         let guard = 0;
-        while ((cursorY < endY || (cursorY === endY && cursorM <= endM)) && guard < 18) {
+        while ((cursorY < endY || (cursorY === endY && cursorM <= endM)) && guard < 36) {
             const daysInMonth = new Date(cursorY, cursorM + 1, 0).getDate();
             const ym = `${cursorY}-${String(cursorM + 1).padStart(2, '0')}`;
             months.push({
@@ -677,7 +685,7 @@
         body.innerHTML = '<div class="pso-state-box">Henter oversikt og mottak …</div>';
 
         const updateNyttBadge = () => {
-            const count = Math.max(state.noticeRows.length, Number(state.overview?.pending_count || 0));
+            const count = state.noticeRows.length;
             const highlight = count > 0;
             nyttTab.classList.toggle('is-highlighted', highlight);
             nyttBadge.hidden = !highlight;
@@ -1009,7 +1017,7 @@
 
             updateNyttBadge();
             if (autoSelectTab) {
-                const hasAttention = state.noticeRows.length > 0 || Number(state.overview?.pending_count || 0) > 0;
+                const hasAttention = state.noticeRows.length > 0;
                 setTab(hasAttention ? 'nytt' : 'totalt');
             } else {
                 renderBody();
