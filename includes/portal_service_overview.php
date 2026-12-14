@@ -328,6 +328,7 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
     $dPlus30 = $dToday->modify('+30 days')->format('Y-m-d');
     $dPlus60 = $dToday->modify('+60 days')->format('Y-m-d');
     $dPlus90 = $dToday->modify('+90 days')->format('Y-m-d');
+    $dPlus365 = $dToday->modify('+364 days')->format('Y-m-d');
     $dHeatmapStart = $dToday->modify('-364 days')->format('Y-m-d');
 
     $q = $db->prepare("SELECT id, join_date, expiration_date, status, payment_status, cancellation_active, created_at
@@ -372,8 +373,10 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
 
         if ($exp === '' || $exp >= $today) {
             $activeCount++;
-            if ($exp !== '' && $exp <= $dPlus90) {
+            if ($exp !== '' && $exp <= $dPlus365) {
                 $upcomingHeatmap[$exp] = ($upcomingHeatmap[$exp] ?? 0) + 1;
+            }
+            if ($exp !== '' && $exp <= $dPlus90) {
                 if ($exp <= $dPlus30) {
                     $expiringSoon30++;
                     $win30++;
@@ -450,7 +453,7 @@ function portalOverviewMembership(PDO $db, string $company, string $planId, stri
         ],
         'upcoming' => [
             'heatmap_start' => $today,
-            'heatmap_end' => $dPlus90,
+            'heatmap_end' => $dPlus365,
             'upcoming_heatmap' => (object)$upcomingHeatmap,
             'windows' => [
                 ['label' => 'Neste 30 dager', 'days' => 30, 'count' => $win30, 'expected_amount' => round($win30 * $planPrice, 2)],

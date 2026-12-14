@@ -97,73 +97,93 @@
         return m === 'reservations' ? 'reservation' : m;
     }
 
-    /** Build an accessible, zero-PII calendar heatmap (7 rows = Mon..Sun, columns = weeks). */
+    /** Build an accessible, zero-PII monthly calendar heatmap grouped into 4 weekly blocks per month. */
     function renderCalendarHeatmap(mapObj, startIso, endIso, emptyLabel, noun) {
         const counts = mapObj && typeof mapObj === 'object' ? mapObj : {};
-        const values = Object.values(counts).map(Number).filter((n) => n > 0);
-        const maxVal = values.length ? Math.max(...values) : 0;
-
         const start = new Date(`${startIso}T12:00:00`);
         const end = new Date(`${endIso}T12:00:00`);
         if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
             return `<p class="pso-card-note">${esc(emptyLabel)}</p>`;
         }
 
-        // Pad start back to Monday (ISO weekday 0..6)
-        const startDow = (start.getDay() + 6) % 7;
-        const gridStart = new Date(start);
-        gridStart.setDate(gridStart.getDate() - startDow);
-
-        const cells = [];
-        const monthSpans = [];
-        let cur = new Date(gridStart);
-        let col = 0;
-        let lastMonth = -1;
+        // Build list of months covered by [start..end], each split into 4 week blocks (1-7, 8-14, 15-21, 22-end)
+        const months = [];
+        let cursorY = start.getFullYear();
+        let cursorM = start.getMonth();
+        const endY = end.getFullYear();
+        const endM = end.getMonth();
         let guard = 0;
-        while (cur <= end && guard < 420) {
-            const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
-            const inRange = cur >= start && cur <= end;
-            const row = (cur.getDay() + 6) % 7;
-            if (row === 0) {
-                const m = cur.getMonth();
-                if (m !== lastMonth) {
-                    monthSpans.push({ col, label: MONTHS_NO[m] });
-                    lastMonth = m;
-                }
-                col++;
-            }
-            if (!inRange) {
-                cells.push('<span class="pso-hm-cell is-empty" aria-hidden="true"></span>');
-            } else {
-                const c = Number(counts[iso] || 0);
-                let level = 0;
-                if (c > 0 && maxVal > 0) {
-                    const ratio = c / maxVal;
-                    level = ratio <= 0.25 ? 1 : ratio <= 0.5 ? 2 : ratio <= 0.75 ? 3 : 4;
-                }
-                const label = `${fmtDate(iso)}: ${c} ${noun}`;
-                cells.push(`<button type="button" class="pso-hm-cell" data-level="${level}" data-hm-info="${esc(label)}" title="${esc(label)}" aria-label="${esc(label)}"></button>`);
-            }
-            cur.setDate(cur.getDate() + 1);
+        while ((cursorY < endY || (cursorY === endY && cursorM <= endM)) && guard < 18) {
+            const daysInMonth = new Date(cursorY, cursorM + 1, 0).getDate();
+            const ym = `${cursorY}-${String(cursorM + 1).padStart(2, '0')}`;
+            months.push({
+                year: cursorY,
+                month: cursorM,
+                ym,
+                label: `${MONTHS_NO[cursorM]} ${String(cursorY).slice(2)}`,
+                fullLabel: `${MONTHS_NO[cursorM]} ${cursorY}`,
+                daysInMonth,
+                weeks: [0, 0, 0, 0],
+            });
+            cursorM++;
+            if (cursorM > 11) { cursorM = 0; cursorY++; }
             guard++;
         }
 
-        const totalHits = values.reduce((a, b) => a + b, 0);
+        const monthIndex = new Map(months.map((m) => [m.ym, m]));
+        let totalHits = 0;
+        for (const [iso, rawVal] of Object.entries(counts)) {
+            const val = Number(rawVal || 0);
+            if (!val) continue;
+            const m = String(iso).match(/^(\d{4}-\d{2})-(\d{2})$/);
+            if (!m) continue;
+            const bucket = monthIndex.get(m[1]);
+            if (!bucket) continue;
+            const day = parseInt(m[2], 10);
+            const wk = day <= 7 ? 0 : day <= 14 ? 1 : day <= 21 ? 2 : 3;
+            bucket.weeks[wk] += val;
+            totalHits += val;
+        }
+
+        const maxWeek = Math.max(0, ...months.flatMap((m) => m.weeks));
+        const weekRanges = (daysInMonth) => ['01.–07.', '08.–14.', '15.–21.', `22.–${daysInMonth}.`];
+
+        const monthCards = months.map((m) => {
+            const mTotal = m.weeks.reduce((a, b) => a + b, 0);
+            const ranges = weekRanges(m.daysInMonth);
+            const cellsHtml = m.weeks.map((c, idx) => {
+                let level = 0;
+                if (c > 0 && maxWeek > 0) {
+                    const ratio = c / maxWeek;
+                    level = ratio <= 0.25 ? 1 : ratio <= 0.5 ? 2 : ratio <= 0.75 ? 3 : 4;
+                }
+                const info = `${m.fullLabel} · Uke ${idx + 1} (${ranges[idx]}): ${c} ${noun}`;
+                return `<button type="button" class="pso-hm-cell" data-level="${level}" data-hm-info="${esc(info)}" title="${esc(info)}" aria-label="${esc(info)}">${c > 0 ? esc(c) : ''}</button>`;
+            }).join('');
+
+            return `<div class="pso-hm-month">
+                <div class="pso-hm-month-head">
+                    <span>${esc(m.label)}</span>
+                    ${mTotal > 0 ? `<span class="pso-hm-month-total">${esc(mTotal)}</span>` : ''}
+                </div>
+                <div class="pso-hm-weeks" role="group" aria-label="${esc(m.fullLabel)}">${cellsHtml}</div>
+            </div>`;
+        }).join('');
+
         const defaultInfo = totalHits > 0
-            ? `${totalHits} ${noun} i perioden (${fmtDate(startIso)} – ${fmtDate(endIso)}). Trykk på en rute for dato.`
+            ? `${totalHits} ${noun} fordelt per uke (4 uker/mnd). Trykk på en rute for detaljer.`
             : emptyLabel;
 
         return `
             <div class="pso-heatmap-wrap" data-pso-heatmap>
-                <div class="pso-heatmap-months">${monthSpans.map((ms) => `<span style="margin-right:10px">${esc(ms.label)}</span>`).join('')}</div>
-                <div class="pso-heatmap-grid" role="group" aria-label="Kalender-heatmap for ${esc(noun)}">${cells.join('')}</div>
+                <div class="pso-hm-months-grid" role="group" aria-label="Kalender-heatmap for ${esc(noun)}">${monthCards}</div>
                 <div class="pso-heatmap-foot">
                     <span data-hm-readout>${esc(defaultInfo)}</span>
                     <span class="pso-hm-scale" aria-hidden="true">
                         Færre
-                        <span style="background:#eaf0f6"></span>
-                        <span style="background:#b9e4d3"></span>
-                        <span style="background:#67c29f"></span>
+                        <span style="background:#e6eef5"></span>
+                        <span style="background:#c5eadb"></span>
+                        <span style="background:#6ec4a2"></span>
                         <span style="background:#1f8a5b"></span>
                         <span style="background:#0f5132"></span>
                         Flere
@@ -309,7 +329,7 @@
                 <section class="pso-card">
                     <div class="pso-card-head">
                         <h3 class="pso-card-title">Kalender-heatmap · gjennomførte fornyelser</h3>
-                        <span class="pso-card-note">Siste 12 måneder</span>
+                        <span class="pso-card-note">Siste 12 måneder · 4 uker per måned</span>
                     </div>
                     ${renderCalendarHeatmap(t.renewal_heatmap, t.heatmap_start, t.heatmap_end, 'Ingen fullførte fornyelser registrert siste 12 måneder.', 'fornyelser')}
                 </section>`;
@@ -465,9 +485,9 @@
                 <section class="pso-card">
                     <div class="pso-card-head">
                         <h3 class="pso-card-title">Kalender-heatmap · kommende fornyelser</h3>
-                        <span class="pso-card-note">Neste 90 dager</span>
+                        <span class="pso-card-note">Neste 12 måneder · 4 uker per måned</span>
                     </div>
-                    ${renderCalendarHeatmap(u.upcoming_heatmap, u.heatmap_start, u.heatmap_end, 'Ingen medlemskap som forfaller de neste 90 dagene.', 'kommende fornyelser')}
+                    ${renderCalendarHeatmap(u.upcoming_heatmap, u.heatmap_start, u.heatmap_end, 'Ingen medlemskap som forfaller de neste 12 månedene.', 'kommende fornyelser')}
                 </section>`;
         }
 
