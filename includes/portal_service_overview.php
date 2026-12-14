@@ -313,7 +313,7 @@ function portalOverviewRental(PDO $db, string $company, string $objectId, string
 }
 
 function portalOverviewMembership(PDO $db, string $company, string $planId, string $today): array {
-    $q = $db->prepare('SELECT id, name, price, duration_months, is_active FROM membership_plans WHERE id = ? AND company_id = ? LIMIT 1');
+    $q = $db->prepare('SELECT id, name, price, billing_cycle, is_active FROM membership_plans WHERE id = ? AND company_id = ? LIMIT 1');
     $q->execute([$planId, $company]);
     $plan = $q->fetch(PDO::FETCH_ASSOC);
     if (!$plan) {
@@ -636,7 +636,7 @@ function portalOverviewReservation(PDO $db, string $company, string $serviceId, 
 }
 
 function portalOverviewSales(PDO $db, string $company, string $productId, string $today): array {
-    $q = $db->prepare('SELECT id, name, price, stock_quantity, visibility FROM sales_products WHERE id = ? AND company_id = ? LIMIT 1');
+    $q = $db->prepare('SELECT id, name, selling_price, stock_quantity, visibility FROM sales_products WHERE id = ? AND company_id = ? LIMIT 1');
     $q->execute([$productId, $company]);
     $prod = $q->fetch(PDO::FETCH_ASSOC);
     if (!$prod) {
@@ -713,7 +713,7 @@ function portalOverviewSales(PDO $db, string $company, string $productId, string
         'service' => [
             'id' => (string)$prod['id'],
             'name' => (string)$prod['name'],
-            'price' => isset($prod['price']) ? (float)$prod['price'] : null,
+            'price' => isset($prod['selling_price']) ? (float)$prod['selling_price'] : null,
         ],
         'pending_count' => count($unshippedOrders),
         'tot' => [

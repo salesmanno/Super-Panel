@@ -23,10 +23,10 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec("
 CREATE TABLE rental_objects (id TEXT, company_id TEXT, object_name TEXT, category TEXT, rental_price REAL, is_available INT);
 CREATE TABLE rental_schedule (id TEXT, company_id TEXT, rental_object_id TEXT, start_date TEXT, end_date TEXT, status TEXT, approved INT, payment_status TEXT, rental_fee REAL, customer_name TEXT, customer_email TEXT, created_at TEXT);
-CREATE TABLE membership_plans (id TEXT, company_id TEXT, name TEXT, price REAL, duration_months INT, is_active INT);
+CREATE TABLE membership_plans (id TEXT, company_id TEXT, name TEXT, price REAL, billing_cycle INT, is_active INT);
 CREATE TABLE membership_members (id TEXT, company_id TEXT, membership_plan_id TEXT, customer_id TEXT, join_date TEXT, expiration_date TEXT, status TEXT, payment_status TEXT, cancellation_active INT, created_at TEXT);
 CREATE TABLE membership_members_renew (id TEXT, company_id TEXT, membership_member_id TEXT, membership_plan_id TEXT, status TEXT, amount REAL, completed_at TEXT, created_at TEXT);
-CREATE TABLE sales_products (id TEXT, company_id TEXT, name TEXT, price REAL, stock_quantity INT, visibility TEXT);
+CREATE TABLE sales_products (id TEXT, company_id TEXT, name TEXT, selling_price REAL, stock_quantity INT, visibility TEXT);
 CREATE TABLE sales_orders (id TEXT, company_id TEXT, status TEXT, created_at TEXT);
 CREATE TABLE sales_orders_items (id TEXT, order_id TEXT, product_id TEXT, quantity INT, line_total REAL);
 CREATE TABLE events_eventdata (id TEXT, company_id TEXT, title TEXT, start_date TEXT, end_date TEXT, start_time TEXT, end_time TEXT, ticket_price REAL, max_attendees INT, is_active INT);
