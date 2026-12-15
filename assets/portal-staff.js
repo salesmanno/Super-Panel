@@ -89,6 +89,11 @@
                     node('p', person.email || ''),
                     node('p', Number(person.is_active) === 1 ? 'Aktiv' : 'Inaktiv')
                 );
+                if (Number(person.noreply_recipient) === 1) {
+                    const cardBadges = node('div', undefined, 'portal-staff-card-badges');
+                    cardBadges.append(node('span', 'noreply_recipient', 'ps-badge ps-badge-accent'));
+                    card.append(cardBadges);
+                }
                 const gear = node('button', undefined, 'portal-staff-gear');
                 gear.type = 'button';
                 gear.innerHTML = '<i class="bi bi-gear" aria-hidden="true"></i>';
@@ -131,6 +136,9 @@
             if (profile.account.username) badges.append(node('span', '@' + profile.account.username, 'ps-badge ps-badge-muted'));
         } else {
             badges.append(node('span', 'Uten Super-bruker', 'ps-badge ps-badge-muted'));
+        }
+        if (Number(person.noreply_recipient) === 1) {
+            badges.append(node('span', 'Noreply-mottaker', 'ps-badge ps-badge-accent'));
         }
         info.append(badges);
         headerEl.append(avatar, info);
@@ -512,7 +520,7 @@
         const host = node('section', undefined, 'portal-staff-modal ps-compact');
         const inputs = {};
         let pending = false, baseline = '';
-        const signature = () => JSON.stringify(Object.values(inputs).map(input => input.value));
+        const signature = () => JSON.stringify(Object.values(inputs).map(input => input.type === 'checkbox' ? input.checked : input.value));
         const canClose = () => !pending && (signature() === baseline || window.confirm('Forkaste ulagrede ansattendringer?'));
         const modalTitle = !person ? 'Legg til ansatt' : (profile.is_self ? 'Min ansattprofil' : 'Ansattprofil');
 
@@ -603,6 +611,57 @@
             form.append(emgDetails);
         }
 
+        const canEditNoreply = profile
+            ? Boolean(profile.can_manage_noreply)
+            : (readData().is_supervisor === true || readData().can_manage_company === true);
+        const showNoreplyBox = profile
+            ? (profile.has_noreply_recipient !== false && (canEditNoreply || Number(person?.noreply_recipient) === 1 || Number(person?.is_active) === 0))
+            : canEditNoreply;
+        let noreplyBox = null;
+        let noreplyHint = null;
+        const syncNoreplyUi = () => {
+            if (!noreplyBox || !inputs.noreply_recipient) return;
+            const checked = Boolean(inputs.noreply_recipient.checked);
+            const editable = profile ? Boolean(profile.can_manage_noreply) : canEditNoreply;
+            inputs.noreply_recipient.disabled = !editable;
+            noreplyBox.classList.toggle('is-active', checked);
+            noreplyBox.classList.toggle('is-disabled', !editable);
+            if (!noreplyHint) return;
+            if (person && Number(person.is_active) !== 1) {
+                noreplyHint.textContent = 'Kun aktive ansatte kan velges som noreply-mottaker.';
+                return;
+            }
+            const cur = profile?.current_noreply_recipient || null;
+            if (checked) {
+                if (cur && person && String(cur.id) !== String(person.id)) {
+                    noreplyHint.textContent = `Lagring flytter noreply_recipient fra ${cur.name} til denne ansatte (én per bedrift).`;
+                } else {
+                    noreplyHint.textContent = 'Valgt som bedriftens noreply-mottaker (én per bedrift).';
+                }
+            } else if (cur && (!person || String(cur.id) !== String(person.id))) {
+                const label = cur.email ? `${cur.name} (${cur.email})` : cur.name;
+                noreplyHint.textContent = `Gjeldende mottaker: ${label}. Velger du denne ansatte, flyttes rollen hit.`;
+            } else {
+                noreplyHint.textContent = 'Én aktiv ansatt per bedrift kan velges som noreply-mottaker.';
+            }
+        };
+        if (showNoreplyBox) {
+            noreplyBox = node('label', undefined, 'ps-toggle-box');
+            const cb = node('input');
+            cb.type = 'checkbox';
+            cb.name = 'noreply_recipient';
+            cb.checked = Number(person?.noreply_recipient) === 1;
+            inputs.noreply_recipient = cb;
+            const textWrap = node('span', undefined, 'ps-toggle-text');
+            textWrap.append(node('strong', 'Noreply-mottaker (noreply_recipient)'));
+            noreplyHint = node('span', '');
+            textWrap.append(noreplyHint);
+            noreplyBox.append(cb, textWrap);
+            cb.addEventListener('change', syncNoreplyUi);
+            syncNoreplyUi();
+            form.append(noreplyBox);
+        }
+
         const actions = node('div', undefined, 'ps-form-foot');
         const save = node('button', person ? 'Lagre endringer' : 'Lagre ansatt', 'ps-btn ps-btn-primary');
         save.type = 'submit';
@@ -619,6 +678,10 @@
             const rebuildTabs = nextProfile => {
                 profile = nextProfile;
                 person = nextProfile.staff;
+                if (inputs.noreply_recipient) {
+                    inputs.noreply_recipient.checked = Number(person?.noreply_recipient) === 1;
+                    syncNoreplyUi();
+                }
                 renderHeader(headEl, profile);
                 renderAccessPane(accessPane, profile, rebuildTabs);
                 renderActivityPane(activityPane, profile);
@@ -647,15 +710,27 @@
             form.querySelectorAll('button,input').forEach(el => { el.disabled = true; });
             status.textContent = 'Lagrer …';
             try {
+                const payloadValues = {};
+                for (const [key, input] of Object.entries(inputs)) {
+                    if (input.type === 'checkbox') {
+                        if (key === 'noreply_recipient' && profile && !profile.can_manage_noreply) continue;
+                        payloadValues[key] = input.checked ? 1 : 0;
+                    } else {
+                        payloadValues[key] = input.value;
+                    }
+                }
                 const state = await request({
                     action,
                     id: person?.id || '',
                     version: person?.version,
-                    values: Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]))
+                    values: payloadValues
                 });
                 if (state.profile) {
                     profile = state.profile;
                     person = state.profile.staff;
+                    if (inputs.noreply_recipient) {
+                        inputs.noreply_recipient.checked = Number(person?.noreply_recipient) === 1;
+                    }
                     renderHeader(headEl, profile);
                 } else if (state.staff) {
                     person = state.staff.find(row => String(row.id) === String(state.id)) || person;
@@ -670,6 +745,7 @@
             } finally {
                 pending = false;
                 form.querySelectorAll('button,input').forEach(el => { el.disabled = false; });
+                syncNoreplyUi();
             }
         }
 

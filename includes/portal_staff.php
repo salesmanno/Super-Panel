@@ -60,9 +60,24 @@ function portalStaffFields(array $input,?array $columns=null): array {
 function portalStaffSelectList(PDO $db): string {
     $wanted=['id','first_name','last_name','email','phone','job_title','department',
         'address_street','address_zip','address_city','address_state','address_country',
-        'emergency_contact_name','emergency_contact_phone','is_active'];
+        'emergency_contact_name','emergency_contact_phone','is_active','noreply_recipient'];
     $available=portalStaffColumns($db);
     return implode(',',array_values(array_intersect($wanted,$available)));
+}
+
+function portalStaffCurrentNoreplyRecipient(PDO $db,string $company): ?array {
+    $columns=portalStaffColumns($db);
+    if (!in_array('noreply_recipient',$columns,true)) return null;
+    $q=$db->prepare('SELECT id,first_name,last_name,email FROM tenant_staff WHERE company_id=? AND noreply_recipient=1 AND is_active=1 ORDER BY id LIMIT 1');
+    $q->execute([$company]);
+    $row=$q->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return null;
+    $name=trim((string)($row['first_name']??'').' '.(string)($row['last_name']??'')) ?: (string)($row['email']??'');
+    return [
+        'id'=>(string)$row['id'],
+        'name'=>$name,
+        'email'=>(string)($row['email']??''),
+    ];
 }
 
 function portalStaffRowVersion(PDO $db,string $company,string $staffId): string {
@@ -185,6 +200,9 @@ function portalStaffProfile(PDO $db,string $company,string $staffId): array {
         }
     }
 
+    $viewerIsManager=$viewerIsSupervisor || tenantCompanyManagerAllowed($db,$company);
+    $hasNoreplyCol=in_array('noreply_recipient',portalStaffColumns($db),true);
+
     return [
         'staff'=>$staff,
         'account'=>$account,
@@ -193,6 +211,9 @@ function portalStaffProfile(PDO $db,string $company,string $staffId): array {
         'activity_total'=>$activityTotal,
         'is_self'=>$isSelf,
         'viewer_is_supervisor'=>$viewerIsSupervisor,
+        'has_noreply_recipient'=>$hasNoreplyCol,
+        'can_manage_noreply'=>$hasNoreplyCol && $viewerIsManager && (int)($staff['is_active']??0)===1,
+        'current_noreply_recipient'=>$hasNoreplyCol ? portalStaffCurrentNoreplyRecipient($db,$company) : null,
         'can_edit'=>true,
         'can_manage_modules'=>$viewerIsSupervisor && $account!==null && $account['tenant_supervisor']===0,
         'can_transfer_supervisor'=>$viewerIsSupervisor && !$isSelf && $account!==null && $account['is_active'] && $account['tenant_supervisor']===0,
@@ -218,14 +239,14 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
     $q->execute([$company]);
 
     $action=(string)($input['action'] ?? '');
-    $allowedActions=['create','update','deactivate','change_password','set_password','request_password_reset','module_grant','module_revoke','modules_set','transfer_supervisor'];
+    $allowedActions=['create','update','deactivate','set_noreply_recipient','change_password','set_password','request_password_reset','module_grant','module_revoke','modules_set','transfer_supervisor'];
     if (!in_array($action,$allowedActions,true)) throw new InvalidArgumentException('Ugyldig ansatthandling.');
 
     $id=(string)($input['id'] ?? '');
     if ($action!=='create' && ($id==='' || strlen($id)>36)) throw new InvalidArgumentException('Velg en gyldig ansatt.');
     $isSelf=$id!=='' && $selfStaffId!=='' && hash_equals($selfStaffId,$id);
 
-    if (in_array($action,['create','deactivate','set_password','request_password_reset','module_grant','module_revoke','modules_set','transfer_supervisor'],true) && !$isManager) {
+    if (in_array($action,['create','deactivate','set_noreply_recipient','set_password','request_password_reset','module_grant','module_revoke','modules_set','transfer_supervisor'],true) && !$isManager) {
         throw new DomainException('Kun firmaveileder kan utføre denne handlingen.');
     }
     if ($action==='update' && !$isManager && !$isSelf) {
@@ -454,6 +475,50 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
         }
     }
 
+    if ($action==='set_noreply_recipient') {
+        $columns=portalStaffColumns($db);
+        if (!in_array('noreply_recipient',$columns,true)) {
+            throw new DomainException('noreply_recipient er ikke tilgjengelig i databasen ennå.');
+        }
+        $q=$db->prepare('SELECT * FROM tenant_staff WHERE id=? AND company_id=? FOR UPDATE');
+        $q->execute([$id,$company]);
+        $staff=$q->fetch(PDO::FETCH_ASSOC);
+        if (!$staff) throw new DomainException('Den ansatte finnes ikke i denne bedriften.');
+        $raw=$input['enabled'] ?? $input['noreply_recipient'] ?? false;
+        $nextVal=(filter_var($raw,FILTER_VALIDATE_BOOLEAN) || (is_numeric($raw) && (int)$raw===1)) ? 1 : 0;
+        if ($nextVal===1 && (int)($staff['is_active']??0)!==1) {
+            throw new DomainException('Kun aktive ansatte kan velges som noreply-mottaker.');
+        }
+        $prevVal=(int)($staff['noreply_recipient']??0)===1 ? 1 : 0;
+        $clearedOther=0;
+        if ($nextVal===1) {
+            $clr=$db->prepare('UPDATE tenant_staff SET noreply_recipient=0 WHERE company_id=? AND id<>? AND noreply_recipient=1');
+            $clr->execute([$company,$id]);
+            $clearedOther=$clr->rowCount();
+        }
+        $changed=$nextVal!==$prevVal || $clearedOther>0;
+        if ($nextVal!==$prevVal) {
+            $db->prepare('UPDATE tenant_staff SET noreply_recipient=? WHERE id=? AND company_id=?')
+                ->execute([$nextVal,$id,$company]);
+        }
+        if ($changed) {
+            require_once __DIR__.'/tenant_audit.php';
+            tenantAuditRecord($db,$company,'company','update','tenant_staff',$id,
+                trim((string)($staff['first_name']??'').' '.(string)($staff['last_name']??'')),
+                ['noreply_recipient'=>$prevVal],
+                ['noreply_recipient'=>$nextVal,'cleared_previous_count'=>$clearedOther],
+                'success',[],tenantAuditActor($db,$company));
+        }
+        return [
+            'id'=>$id,
+            'changed'=>$changed,
+            'noreply_recipient'=>$nextVal,
+            'message'=>$nextVal===1
+                ? 'Valgt som bedriftens noreply-mottaker.'
+                : 'Fjernet som bedriftens noreply-mottaker.',
+        ];
+    }
+
     $old=[];
     if ($action!=='create') {
         $q=$db->prepare('SELECT * FROM tenant_staff WHERE id=? AND company_id=? FOR UPDATE');
@@ -466,6 +531,7 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
         }
     }
     $columns=portalStaffColumns($db);
+    $hasNoreplyCol=in_array('noreply_recipient',$columns,true);
     if ($action==='deactivate') {
         $q=$db->prepare('SELECT id,tenant_supervisor,is_active FROM tenant_admins WHERE tenant_staff_id=? AND company_id=? FOR UPDATE');
         $q->execute([$id,$company]);
@@ -477,14 +543,34 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
             }
         }
         $values=['is_active'=>0];
+        if ($hasNoreplyCol) $values['noreply_recipient']=0;
     } else {
-        $values=portalStaffFields($input['values']??[],$columns);
+        $rawValues=$input['values']??[];
+        $values=portalStaffFields($rawValues,$columns);
         // A deployed optional legacy name must not override the edited names.
         if (in_array('name',$columns,true)) $values['name']=$values['first_name'].' '.$values['last_name'];
+        if ($hasNoreplyCol && is_array($rawValues) && array_key_exists('noreply_recipient',$rawValues)) {
+            $rawNoreply=$rawValues['noreply_recipient'];
+            $nextNoreply=(filter_var($rawNoreply,FILTER_VALIDATE_BOOLEAN) || (is_numeric($rawNoreply) && (int)$rawNoreply===1)) ? 1 : 0;
+            $prevNoreply=$action==='create' ? 0 : ((int)($old['noreply_recipient']??0)===1 ? 1 : 0);
+            if ($nextNoreply!==$prevNoreply) {
+                if (!$isManager) {
+                    throw new DomainException('Kun firmaveileder kan velge noreply-mottaker.');
+                }
+                if ($nextNoreply===1 && $action==='update' && (int)($old['is_active']??0)!==1) {
+                    throw new DomainException('Kun aktive ansatte kan velges som noreply-mottaker.');
+                }
+            }
+            $values['noreply_recipient']=$nextNoreply;
+        }
     }
     if ($action==='create') {
         $id=portalStaffUuid();
         $values=['id'=>$id,'company_id'=>$company]+$values+['is_active'=>1];
+        if ($hasNoreplyCol && (int)($values['noreply_recipient']??0)===1) {
+            $db->prepare('UPDATE tenant_staff SET noreply_recipient=0 WHERE company_id=? AND noreply_recipient=1')
+                ->execute([$company]);
+        }
         $insertColumns=array_keys($values);
         $db->prepare('INSERT INTO tenant_staff ('.implode(',',$insertColumns).') VALUES ('.implode(',',array_fill(0,count($insertColumns),'?')).')')
             ->execute(array_values($values));
@@ -492,6 +578,11 @@ function portalStaffChange(PDO $db,string $company,array $input): array {
     } else {
         $changed=false;
         foreach($values as $key=>$value) if ((string)($old[$key]??'')!==(string)$value) $changed=true;
+        if ($hasNoreplyCol && (int)($values['noreply_recipient']??0)===1) {
+            $clr=$db->prepare('UPDATE tenant_staff SET noreply_recipient=0 WHERE company_id=? AND id<>? AND noreply_recipient=1');
+            $clr->execute([$company,$id]);
+            if ($clr->rowCount()>0) $changed=true;
+        }
         if ($changed) {
             $db->prepare('UPDATE tenant_staff SET '.implode(',',array_map(fn($key)=>$key.'=?',array_keys($values))).' WHERE id=? AND company_id=?')
                 ->execute([...array_values($values),$id,$company]);

@@ -26,7 +26,7 @@ function refuse(callable $run,string $message): void {
 $db=new StaffFixturePDO;
 foreach([
     'tenant_companies(id VARCHAR(36) PRIMARY KEY,name TEXT,is_active INT)',
-    'tenant_staff(id VARCHAR(36) PRIMARY KEY,company_id TEXT,name TEXT,first_name TEXT,last_name TEXT,email TEXT,phone TEXT,job_title TEXT,department TEXT,address_street TEXT,address_zip TEXT,address_city TEXT,address_country TEXT,is_active INT)',
+    'tenant_staff(id VARCHAR(36) PRIMARY KEY,company_id TEXT,name TEXT,first_name TEXT,last_name TEXT,email TEXT,phone TEXT,job_title TEXT,department TEXT,address_street TEXT,address_zip TEXT,address_city TEXT,address_country TEXT,is_active INT,noreply_recipient INT DEFAULT 0)',
     'tenant_admins(id VARCHAR(36) PRIMARY KEY,company_id TEXT,tenant_staff_id TEXT,username TEXT,email TEXT,password_hash TEXT,role TEXT,is_active INT,tenant_supervisor INT)',
     'tenant_admin_sessions(tenant_admin_id TEXT,session_id TEXT,is_active INT,logout_at TEXT)',
     'system_modules(id TEXT,name TEXT,module_key TEXT,is_active INT)',
@@ -39,9 +39,9 @@ $bossHash=password_hash('BossPassword123!',PASSWORD_DEFAULT);
 $adaHash=password_hash('AdaPassword123!',PASSWORD_DEFAULT);
 $db->exec("INSERT INTO tenant_companies VALUES('a','Firma A',1),('b','Firma B',1);
 INSERT INTO tenant_staff VALUES
-('boss','a','Veileder','Vei','Leder','boss@example.test','','','','','','','',1),
-('staff','a','Gammelt navn','Ada','Eksempel','ada@example.test','','','','Storgata 1','0150','Oslo','Norge',1),
-('other','b','Annen','Annen','Bedrift','other@example.test','','','','','','','',1);");
+('boss','a','Veileder','Vei','Leder','boss@example.test','','','','','','','',1,0),
+('staff','a','Gammelt navn','Ada','Eksempel','ada@example.test','','','','Storgata 1','0150','Oslo','Norge',1,0),
+('other','b','Annen','Annen','Bedrift','other@example.test','','','','','','','',1,1);");
 $stmt=$db->prepare("INSERT INTO tenant_admins VALUES(?,?,?,?,?,?,?,?,?)");
 $stmt->execute(['admin','a','boss','veileder','boss@example.test',$bossHash,'admin',1,1]);
 $stmt->execute(['account','a','staff','ada','ada@example.test',$adaHash,'admin',1,0]);
@@ -128,13 +128,34 @@ refuse(fn()=>portalStaffProfile($db,'a','staff'),'Demoted supervisor still allow
 $_SESSION['tenant_admin_id']='account';
 $bossProfile=portalStaffProfile($db,'a','boss');
 ok($bossProfile['viewer_is_supervisor'] && $bossProfile['can_transfer_supervisor'],'New supervisor cannot view/transfer back');
-$new=change($db,['action'=>'create','values'=>$values]);
+$new=change($db,['action'=>'create','values'=>array_replace($values,['noreply_recipient'=>1])]);
 ok(strlen($new['id'])===36 && row($db,$new['id'])['company_id']==='a','Wrong new staff scope/id');
+ok((int)row($db,$new['id'])['noreply_recipient']===1,'New staff noreply_recipient not set');
+ok((int)row($db,'other')['noreply_recipient']===1,'Other company noreply_recipient was modified');
+
+// Switching noreply_recipient to another active staff clears the previous one in the same company
+$sw=change($db,['action'=>'set_noreply_recipient','id'=>'boss','enabled'=>true]);
+ok($sw['changed'] && (int)row($db,'boss')['noreply_recipient']===1 && (int)row($db,$new['id'])['noreply_recipient']===0,'Only one noreply_recipient per company allowed');
+ok((int)row($db,'other')['noreply_recipient']===1,'Cross-tenant noreply_recipient leaked');
+$pNew=portalStaffProfile($db,'a',$new['id']);
+ok($pNew['can_manage_noreply'] && $pNew['current_noreply_recipient']['id']==='boss','current_noreply_recipient profile info wrong');
+
+// Switching back via update clears boss, and deactivating clears noreply_recipient
+$updNr=change($db,['action'=>'update','id'=>$new['id'],'version'=>version($db,$new['id']),'values'=>array_replace($values,['noreply_recipient'=>1])]);
+ok($updNr['changed'] && (int)row($db,$new['id'])['noreply_recipient']===1 && (int)row($db,'boss')['noreply_recipient']===0,'Update did not transfer noreply_recipient');
 $removed=change($db,['action'=>'deactivate','id'=>$new['id'],'version'=>version($db,$new['id'])]);
-ok($removed['changed'] && (int)row($db,$new['id'])['is_active']===0,'Staff not deactivated');
+ok($removed['changed'] && (int)row($db,$new['id'])['is_active']===0 && (int)row($db,$new['id'])['noreply_recipient']===0,'Staff not deactivated or noreply_recipient not cleared');
+refuse(fn()=>change($db,['action'=>'set_noreply_recipient','id'=>$new['id'],'enabled'=>true]),'Inactive staff allowed as noreply_recipient');
+
+// Non-manager cannot change noreply_recipient
+$_SESSION['tenant_admin_id']='admin';
+refuse(fn()=>change($db,['action'=>'set_noreply_recipient','id'=>'boss','enabled'=>true]),'Non-manager allowed set_noreply_recipient');
+refuse(fn()=>change($db,['action'=>'update','id'=>'boss','version'=>version($db,'boss'),'values'=>array_replace($values,['first_name'=>'Vei','last_name'=>'Leder','email'=>'boss@example.test','noreply_recipient'=>1])]),'Non-manager allowed noreply_recipient via update');
+$_SESSION['tenant_admin_id']='account';
+
 ok(row($db,'other')['first_name']==='Annen','Other company modified');
 $db->exec('DROP TABLE audit_logs');
 refuse(fn()=>change($db,['action'=>'update','id'=>$new['id'],'version'=>version($db,$new['id']),
     'values'=>array_replace($values,['first_name'=>'Rollback'])]),'Audit failure accepted');
 ok(row($db,$new['id'])['first_name']==='Ada','Audit failure did not roll back edit');
-echo "Staff fixture passed: self/supervisor profile, address fields, module grants, password change/reset, supervisor transfer, tenant scope, CSRF, stale edits, CRUD, and audit rollback.\n";
+echo "Staff fixture passed: self/supervisor profile, noreply_recipient (1 per company), address fields, module grants, password change/reset, supervisor transfer, tenant scope, CSRF, stale edits, CRUD, and audit rollback.\n";
