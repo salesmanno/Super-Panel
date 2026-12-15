@@ -522,37 +522,43 @@
                 actionsWrap.style.marginTop = '4px';
 
                 if (canManagePending && entry.can_edit_pending && entry.id && customerId) {
-                    const editBtn = node('button', 'Rediger', 'pc-history-toggle-btn');
+                    const editBtn = node('button', 'Endre betalingsstatus', 'pc-history-toggle-btn');
                     editBtn.type = 'button';
-                    editBtn.addEventListener('click', () => {
+                    editBtn.setAttribute('aria-expanded', 'false');
+                    editBtn.addEventListener('click', (clickEv) => {
+                        clickEv.preventDefault();
+                        clickEv.stopPropagation();
                         const existingForm = li.querySelector('.pc-pending-edit-form');
-                        if (existingForm) { existingForm.remove(); return; }
+                        if (existingForm) {
+                            existingForm.remove();
+                            li.classList.remove('is-editing');
+                            editBtn.textContent = 'Endre betalingsstatus';
+                            editBtn.setAttribute('aria-expanded', 'false');
+                            return;
+                        }
+                        // Close any other open edit form in this list so the active one is unmistakably clear
+                        listEl.querySelectorAll('.pc-pending-edit-form').forEach(other => {
+                            const parentLi = other.closest('.pc-history-item');
+                            other.remove();
+                            if (parentLi) {
+                                parentLi.classList.remove('is-editing');
+                                const otherBtn = parentLi.querySelector('[data-pc-edit-pending]');
+                                if (otherBtn) {
+                                    otherBtn.textContent = 'Endre betalingsstatus';
+                                    otherBtn.setAttribute('aria-expanded', 'false');
+                                }
+                            }
+                        });
+
                         const form = node('form', undefined, 'pc-pending-edit-form');
-                        form.style.cssText = 'width:100%;margin-top:8px;padding:10px;border:1px solid #d5e2ee;border-radius:10px;background:#f7fafd;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));';
-                        const nameIn = node('input');
-                        nameIn.type = 'text';
-                        nameIn.value = entry.item_name || '';
-                        nameIn.placeholder = 'Beskrivelse';
-                        nameIn.required = true;
-                        nameIn.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;';
 
-                        const amtIn = node('input');
-                        amtIn.type = 'number';
-                        amtIn.step = '0.01';
-                        amtIn.min = '0';
-                        amtIn.value = String(entry.selling_price ?? entry.amount ?? 0);
-                        amtIn.placeholder = 'Beløp (kr)';
-                        amtIn.required = true;
-                        amtIn.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;';
-
-                        const methodIn = node('input');
-                        methodIn.type = 'text';
-                        methodIn.value = entry.payment_method || '';
-                        methodIn.placeholder = 'Betalingsmetode (vipps, faktura, cash …)';
-                        methodIn.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;';
+                        const mkLbl = (labelText, control) => {
+                            const wrap = node('label', undefined, 'pc-pending-field');
+                            wrap.append(node('span', labelText), control);
+                            return wrap;
+                        };
 
                         const statusSel = node('select');
-                        statusSel.style.cssText = 'padding:6px 8px;border:1px solid #bfd2e3;border-radius:7px;font:inherit;background:#fff;';
                         for (const [val, lbl] of [['pending', 'Venter på betaling'], ['completed', 'Betalt'], ['declined', 'Avslått']]) {
                             const opt = node('option', lbl);
                             opt.value = val;
@@ -560,19 +566,53 @@
                             statusSel.append(opt);
                         }
 
-                        const btnRow = node('div');
-                        btnRow.style.cssText = 'grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;';
+                        const methodIn = node('input');
+                        methodIn.type = 'text';
+                        methodIn.value = entry.payment_method || '';
+                        methodIn.placeholder = 'vipps, faktura, cash …';
+
+                        const amtIn = node('input');
+                        amtIn.type = 'number';
+                        amtIn.step = '0.01';
+                        amtIn.min = '0';
+                        amtIn.value = String(entry.selling_price ?? entry.amount ?? 0);
+                        amtIn.required = true;
+
+                        const nameIn = node('input');
+                        nameIn.type = 'text';
+                        nameIn.value = entry.item_name || '';
+                        nameIn.required = true;
+
+                        const formError = node('p', '', 'pc-email-error');
+                        formError.hidden = true;
+
+                        const btnRow = node('div', undefined, 'pc-pending-actions');
                         const cancelBtn = node('button', 'Avbryt', 'pc-history-toggle-btn');
                         cancelBtn.type = 'button';
-                        cancelBtn.addEventListener('click', () => form.remove());
-                        const saveBtn = node('button', 'Lagre endringer', 'ps-btn');
+                        cancelBtn.addEventListener('click', () => {
+                            form.remove();
+                            li.classList.remove('is-editing');
+                            editBtn.textContent = 'Endre betalingsstatus';
+                            editBtn.setAttribute('aria-expanded', 'false');
+                        });
+                        const saveBtn = node('button', 'Lagre status', 'ps-btn ps-btn-primary');
                         saveBtn.type = 'submit';
                         btnRow.append(cancelBtn, saveBtn);
-                        form.append(nameIn, amtIn, methodIn, statusSel, btnRow);
+
+                        form.append(
+                            mkLbl('Betalingsstatus', statusSel),
+                            mkLbl('Betalingsmetode', methodIn),
+                            mkLbl('Beløp (kr)', amtIn),
+                            mkLbl('Beskrivelse', nameIn),
+                            formError,
+                            btnRow
+                        );
 
                         form.addEventListener('submit', async (ev) => {
                             ev.preventDefault();
                             saveBtn.disabled = true;
+                            saveBtn.textContent = 'Lagrer …';
+                            formError.hidden = true;
                             statusBanner.hidden = true;
                             try {
                                 const res = await apiPost({
@@ -590,13 +630,20 @@
                                 }
                             } catch (err) {
                                 saveBtn.disabled = false;
-                                statusBanner.textContent = err.message || 'Kunne ikke lagre endringene.';
-                                statusBanner.hidden = false;
+                                saveBtn.textContent = 'Lagre status';
+                                formError.textContent = err.message || 'Kunne ikke lagre endringene.';
+                                formError.hidden = false;
                             }
                         });
-                        li.style.flexWrap = 'wrap';
+
+                        li.classList.add('is-editing');
                         li.append(form);
+                        editBtn.textContent = 'Lukk';
+                        editBtn.setAttribute('aria-expanded', 'true');
+                        form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        statusSel.focus();
                     });
+                    editBtn.dataset.pcEditPending = entry.id;
 
                     const delBtn = node('button', 'Slett', 'pc-history-toggle-btn');
                     delBtn.type = 'button';

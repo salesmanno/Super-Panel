@@ -236,9 +236,15 @@
 .pc-dl dt { color:#5a7186; font-weight:600; }
 .pc-dl dd { margin:0; color:#18334a; overflow-wrap:anywhere; }
 .pc-notes { margin:4px 0 0; padding:8px 10px; border-radius:7px; background:#f7fafd; border:1px solid #e1ebf4; font-size:12px; color:#2b4a66; white-space:pre-line; }
-.pc-history-list,.pc-email-list { list-style:none; margin:0; padding:0; display:grid; gap:7px; max-height:340px; overflow:auto; }
+.pc-history-list,.pc-email-list { list-style:none; margin:0; padding:0; display:grid; gap:7px; max-height:460px; overflow:auto; }
 .pc-history-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid #dce6f0; border-radius:9px; background:#fff; }
+.pc-history-item.is-editing { flex-wrap:wrap; align-items:stretch; border-color:#244d7a; background:#fbfdff; }
 .pc-history-item.is-test { background:#f8fafc; border-style:dashed; opacity:.78; }
+.pc-pending-edit-form { flex:1 0 100%; width:100%; box-sizing:border-box; margin-top:8px; padding:10px; border:1px solid #c5d8ea; border-radius:9px; background:#f2f7fc; display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pc-pending-field { display:grid; gap:4px; font-size:11px; font-weight:600; color:#2b4a66; }
+.pc-pending-field input,.pc-pending-field select { width:100%; min-width:0; box-sizing:border-box; padding:6px 8px; border:1px solid #b8cde0; border-radius:7px; background:#fff; color:#18334a; font:400 12px/1.35 system-ui; }
+.pc-pending-edit-form .pc-email-error { grid-column:1/-1; }
+.pc-pending-actions { grid-column:1/-1; display:flex; gap:8px; justify-content:flex-end; align-items:center; }
 .pc-history-main { min-width:0; display:grid; gap:3px; }
 .pc-history-title { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:#18334a; }
 .pc-history-right { display:grid; gap:4px; justify-items:end; white-space:nowrap; }
@@ -264,6 +270,8 @@
     .pc-dl { grid-template-columns:1fr; gap:2px; }
     .pc-dl dt { margin-top:4px; }
     .pc-history-item { flex-direction:column; align-items:flex-start; }
+    .pc-history-item.is-editing { flex-wrap:nowrap; align-items:stretch; }
+    .pc-pending-edit-form { grid-template-columns:1fr; }
     .pc-history-right { justify-items:start; }
 }
 @media(max-width:600px) {
